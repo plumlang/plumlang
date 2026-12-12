@@ -1,0 +1,17 @@
+# Hooks for pre-commit (https://pre-commit.com); see docs/pre-commit.md.
+# They run the plum already installed on the machine (`language: system`),
+# so install Plumlang first: https://plum.elixpo.com/docs/install/
+
+- id: plum-fmt
+  name: plum fmt
+  description: Format Plumlang files with `plum fmt`.
+  entry: plum fmt
+  language: system
+  files: \.plum$
+
+- id: plum-check
+  name: plum check
+  description: Report the errors in each Plumlang file with `plum check`.
+  entry: tools/pre-commit/plum-check.sh
+  language: script
+  files: \.plum$
