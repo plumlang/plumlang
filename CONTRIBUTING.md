@@ -110,6 +110,12 @@ to every commit; sign off with `git commit -s`. There is no separate CLA.
 See [LICENSE](LICENSE), [NOTICE](LICENSES/NOTICE) and
 [TRADEMARKS.md](TRADEMARKS.md).
 
+## Maintainers
+
+[docs/maintaining.md](docs/maintaining.md) is for the people who run the project:
+the repositories, releases, accounts and secrets, outside listings, and what
+comes next.
+
 ## Questions
 
 Open a thread in [Discussions](https://github.com/plumlang/plumlang/discussions),
