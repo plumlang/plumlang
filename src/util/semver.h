@@ -11,10 +11,13 @@
  * has no leading zeros). Orchard's versions are the plain ones, without
  * prerelease or build.
  *
- * A range is one requirement, as plum.toml writes them: "^1.2", "~1.2.3",
- * "=1.0.0", ">=2.1", "*", or a bare "1.2" (as ^). Parts left out are
- * zeros. With prerelease ranges allowed, a full version in a range may
- * have a prerelease ("^1.0.0-beta").
+ * A range is a requirement, as plum.toml writes them: "^1.2", "~1.2.3",
+ * "=1.0.0", ">=2.1", ">2.1", "<3", "<=2.4", "*", or a bare "1.2" (as ^),
+ * or several of them with commas between, all of which must hold
+ * (">=1.2, <1.5"). Parts left out are zeros, except that "<=1.2" and
+ * ">1.2" mean every 1.2.x. With prerelease ranges allowed, a full version
+ * in a range may have a prerelease ("^1.0.0-beta"), except after '>',
+ * '<' and "<=".
  */
 #ifndef PLUM_UTIL_SEMVER_H
 #define PLUM_UTIL_SEMVER_H

@@ -556,7 +556,7 @@ branch cmd_add(args: list[str]) {
     }
     if plant r = range {
         if not pkg.is_range(r) {
-            throw fail("E0907", "'{r}' isn't a version range", "use ^1.2, ~1.2.3, =1.2.3, >=1.2 or *")
+            throw fail("E0907", "'{r}' isn't a version range", "use ^1.2, ~1.2.3, =1.2.3, >=1.2, <2, \">=1.2, <1.5\" or *")
         }
     }
     plant manifest = pkg.manifest(".")

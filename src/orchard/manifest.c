@@ -396,7 +396,8 @@ static void check_manifest(PlumManifest *m) {
         }
         if (!plum_range_parse(d->str, &r)) {
             plum_diag_error(&m->diags, d->value_span, "E0907",
-                            "\"%s\" isn't a version range; use ^1.2, ~1.2.3, =1.2.3, >=1.2 or *",
+                            "\"%s\" isn't a version range; use ^1.2, ~1.2.3, =1.2.3, >=1.2, <2, "
+                            "\">=1.2, <1.5\" or *",
                             d->str);
             continue;
         }

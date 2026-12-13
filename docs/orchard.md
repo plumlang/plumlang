@@ -124,7 +124,8 @@ reported at its line and column with a code (E0901 to E0911 in
 
 ### Version ranges
 
-One requirement per dependency:
+One range per dependency; a range may join several requirements with
+commas, and a version must meet them all:
 
 | Range | Means | Example |
 |---|---|---|
@@ -132,6 +133,10 @@ One requirement per dependency:
 | `~1.2.3` | the same minor version | `>=1.2.3, <1.3.0`; `~1` is `<2.0.0` |
 | `=1.2.3` | exactly | `=1.2` is any `1.2.x` |
 | `>=1.2` | at least | |
+| `>1.2` | above | `>=1.3.0`; `>1.2.3` is `>=1.2.4` |
+| `<2.0` | below | `<2.0.0` |
+| `<=1.2` | at most | `<1.3.0`; `<=1.2.3` is `<1.2.4` |
+| `>=1.2, <1.5` | all of them at once | `1.2.0` up to, not including, `1.5.0` |
 | `*` | any version | |
 | `1.2` | the same as `^1.2` | |
 

@@ -278,7 +278,7 @@ manifest "an unknown key"   '[package]\nnmae = "x1"\nname = "x1"\nversion = "1.0
 manifest "a missing entry"  '[package]\nname = "x1"\nversion = "1.0.0"\n' "E0904.*no entry"
 manifest "a bad name"       '[package]\nname = "X"\nversion = "1.0.0"\nentry = "lib.plum"\n' "E0905"
 manifest "a bad version"    '[package]\nname = "x1"\nversion = "1.0"\nentry = "lib.plum"\n' "plum.toml:3:11: error\[E0906\]"
-manifest "a bad range"      '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "lib.plum"\n[dependencies]\ncolors = "<2"\n' "E0907"
+manifest "a bad range"      '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "lib.plum"\n[dependencies]\ncolors = "<<2"\n' "E0907"
 manifest "an unsafe entry"  '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "../lib.plum"\n' "E0911"
 cd "$app" || exit 1
 printf 'garbage\n' >plum.lock

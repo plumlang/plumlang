@@ -1235,7 +1235,9 @@ supported.
 
 A version range that isn't one of `^1.2` (compatible: the same left-most
 non-zero number), `~1.2.3` (the same minor version), `=1.2.3` (exactly),
-`>=1.2` (at least) or `*` (any). A bare version, `"1.2"`, means `^1.2`.
+`>=1.2` (at least), `>1.2` (above), `<2` (below), `<=1.2` (at most) or
+`*` (any), or several of those with commas between (`">=1.2, <1.5"`)
+that some version meets. A bare version, `"1.2"`, means `^1.2`.
 
 ### E0908
 
