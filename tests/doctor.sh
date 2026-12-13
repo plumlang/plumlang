@@ -83,8 +83,14 @@ check "network" 0 '^OK +Orchard reachable: 2 packages listed' -- "$doctor" docto
 mv "$tmp/orchard/search.json" "$tmp/search.json"
 check "network, no index" 1 '^FAIL +Orchard reachable: .*no such file' -- "$doctor" doctor --network
 mv "$tmp/search.json" "$tmp/orchard/search.json"
-PLUM_ORCHARD=ftp://example.com check "orchard scheme" 1 "^FAIL +Orchard: ftp://example.com \(PLUM_ORCHARD\) isn't a URL" -- "$doctor" doctor
-PLUM_ORCHARD=http://example.com check "orchard http" 0 '^WARN +Orchard: http://example.com .*plain HTTP' -- "$doctor" doctor
+# (A variable set on a function's line stays set after it in some shells,
+# so each is set, used and put back.)
+orchard=$PLUM_ORCHARD
+PLUM_ORCHARD=ftp://example.com
+check "orchard scheme" 1 "^FAIL +Orchard: ftp://example.com \(PLUM_ORCHARD\) isn't a URL" -- "$doctor" doctor
+PLUM_ORCHARD=http://example.com
+check "orchard http" 0 '^WARN +Orchard: http://example.com .*plain HTTP' -- "$doctor" doctor
+PLUM_ORCHARD=$orchard
 
 # PATH: not there; another plum first; another plum later.
 PATH="$base_path"
@@ -113,7 +119,10 @@ fi
 
 # TLS: a bundle without certificates.
 printf 'not a certificate\n' >"$tmp/empty.pem"
-SSL_CERT_FILE=$(native "$tmp/empty.pem") check "no CAs" 1 '^FAIL +TLS: no trusted CA certificates in .*empty\.pem \(SSL_CERT_FILE\)' -- "$doctor" doctor
+cas=$SSL_CERT_FILE
+SSL_CERT_FILE=$(native "$tmp/empty.pem")
+check "no CAs" 1 '^FAIL +TLS: no trusted CA certificates in .*empty\.pem \(SSL_CERT_FILE\)' -- "$doctor" doctor
+SSL_CERT_FILE=$cas
 
 # Editors: the VS Code extension's folder.
 mkdir -p "$HOME/.vscode/extensions/plum-lang.plum-lang-1.0.0"
