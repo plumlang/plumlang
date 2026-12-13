@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_stats.plum:3: ValueError: stats.median: the list is empty
+  in <main>, line 3

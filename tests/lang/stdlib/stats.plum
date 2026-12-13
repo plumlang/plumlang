@@ -1,0 +1,87 @@
+# stats: ints and floats, the num results, numerics that a naive sum of
+# squares or a plain sum gets wrong, NAN and infinity, and every error.
+seed stats
+
+plant ages = [30, 41, 25, 41]
+drop(stats.mean(ages), stats.median(ages), stats.mode(ages))
+drop(stats.min(ages), stats.max(ages))
+drop(stats.variance(ages), stats.pvariance(ages))
+drop(stats.stdev(ages), stats.pstdev(ages))
+
+# a float list, and a list literal that mixes them
+plant temps = [21.5, 19.0, 23.25, 19.0]
+drop(stats.mean(temps), stats.median(temps), stats.mode(temps), stats.min(temps), stats.max(temps))
+drop(stats.mean([1, 2.5]), stats.max([1, 2.5]))
+
+# num results: int for an int list, float for a float list
+plant m: int = stats.mode([3, 1, 3])
+plant lo: int = stats.min([3, 1, 3])
+plant hi: float = stats.max([0.5, 0.25])
+drop(m, lo, hi, type_of(stats.mode([1])), type_of(stats.mode([1.0])))
+plant bytes: list[byte] = [byte(7), byte(7), byte(9)]
+drop(stats.mode(bytes), stats.mean(bytes))
+
+# one value
+drop(stats.mean([5]), stats.median([5]), stats.mode([5]), stats.pvariance([5]), stats.pstdev([5]))
+drop(stats.percentile([5], 0), stats.percentile([5], 100))
+
+# median: odd and even counts, unsorted input
+drop(stats.median([3, 1, 2]), stats.median([4, 1, 3, 2]), stats.median([-1.5, 2.5]))
+
+# mode: the first of equally common values
+drop(stats.mode([1, 2, 2, 1]), stats.mode([5, 4, 3]), stats.mode([0.1, 0.2, 0.2]))
+
+# percentiles, interpolated between neighbours
+plant xs = [15, 20, 35, 40, 50]
+for p in [0, 10, 25, 40, 50, 75, 90, 100] {
+    drop(p, stats.percentile(xs, p))
+}
+drop(stats.percentile([1, 2, 3, 4], 25.0), stats.percentile([1, 2, 3, 4], 62.5))
+
+# numerics: large offsets keep their variance, large values don't overflow
+plant offset = [1e9 + 4, 1e9 + 7, 1e9 + 13, 1e9 + 16]
+drop(stats.variance(offset), stats.variance([4, 7, 13, 16]))
+drop(stats.mean([1e308, 1e308, 1e308]), stats.median([1.7e308, 1.7e308]))
+drop(stats.mean([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]))
+drop(stats.mean([1e16, 1.0, -1e16]))
+drop(stats.mean([9007199254740993, 9007199254740993]))
+drop(stats.pvariance([2.5, 2.5, 2.5]), stats.stdev([1, 1]))
+
+# NAN and infinity
+root NAN = 0.0 / 0.0
+root INF = 1.0 / 0.0
+drop(stats.mean([1.0, NAN]), stats.median([NAN, 1.0]), stats.percentile([1.0, NAN], 50))
+drop(stats.min([1.0, NAN, 0.0]), stats.max([NAN, 1.0]), stats.variance([1.0, NAN]))
+drop(stats.mean([1.0, INF]), stats.mean([INF, -INF]), stats.variance([1.0, INF]))
+drop(stats.min([INF, -INF]), stats.max([INF, -INF]), stats.median([INF, 1.0, -INF]))
+drop(stats.mode([NAN, 1.0, NAN]))
+
+# every error
+plant empty: list[int] = []
+plant attempts: list[(list[int]) -> str] = [
+    (v) => "{stats.mean(v)}", (v) => "{stats.median(v)}", (v) => "{stats.mode(v)}",
+    (v) => "{stats.variance(v)}", (v) => "{stats.pvariance(v)}", (v) => "{stats.stdev(v)}",
+    (v) => "{stats.pstdev(v)}", (v) => "{stats.percentile(v, 50)}", (v) => "{stats.min(v)}",
+    (v) => "{stats.max(v)}",
+]
+for f in attempts {
+    try {
+        drop(f(empty))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+for f in [(v: list[int]) => stats.variance(v), (v: list[int]) => stats.stdev(v)] {
+    try {
+        drop(f([7]))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+for p in [-1.0, 100.5, NAN] {
+    try {
+        drop(stats.percentile([1, 2], p))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}

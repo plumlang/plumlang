@@ -1,0 +1,5 @@
+seed stats
+plant names = ["Ada", "Bo"]
+drop(stats.mean(names))
+drop(stats.max([good, bad]))
+drop(stats.percentile([1, 2], "50"))

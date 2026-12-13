@@ -1,0 +1,3 @@
+seed stats
+plant scores: list[int] = []
+drop(stats.median(scores))

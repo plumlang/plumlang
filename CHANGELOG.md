@@ -18,6 +18,7 @@ Format for a new entry:
 
 - **Stdlib**: a `crypto` module (#232), on the vendored Mbed TLS: `digest` (SHA-256/384/512/224, SHA3-256/384/512/224, and SHA-1 marked legacy) and `hmac` as hex like `hash.sha256`, constant-time `equal`, `pbkdf2` and `hkdf`, `random_bytes` and `token` (URL-safe) from the system's secure random source, and `new_key`, `seal` and `open` for authenticated encryption with AES-GCM or ChaCha20-Poly1305, a fresh random nonce made for each message. Works in the WebAssembly build. Mbed TLS's SHA-3 and PBKDF2 are now built in (`src/stdlib/tls/crypto_user_config.h`). `docs/stdlib/crypto.md`; golden tests with the FIPS, RFC and NIST test vectors.
 - **Stdlib**: a `diff` module (#241): `lines` (every line marked `"  "`, `"- "` or `"+ "`), `unified` (a unified diff that `patch` and `git apply` read, with file names and context lines, and `\ No newline at end of file`), and `ratio` (0.0 to 1.0, by characters). Myers' O(ND) algorithm in linear space, so the edit is a shortest one. `docs/stdlib/diff.md`, golden tests.
+- **Stdlib**: `stats` module: `mean`, `median`, `mode`, `variance` and `stdev` (of a sample), `pvariance` and `pstdev` (of a population), `percentile`, `min` and `max` of a `list[int]` or `list[float]`. Compensated sums and the corrected two-pass variance keep their digits; an empty list is a `ValueError`, and a `NAN` value gives a `NAN` result (docs/stdlib/stats.md). A native function's `list[num]` parameter now takes a list of ints or of floats (#240).
 
 ## v2.4.0 — 2026-12-13
 
