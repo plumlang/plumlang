@@ -1,0 +1,3 @@
+seed ini
+plant config = ini.parse("[server]\nhost = example.com\nport\n")
+drop(config)

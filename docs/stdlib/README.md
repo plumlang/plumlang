@@ -35,6 +35,8 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`crypto`](crypto.md) | hashes (SHA-2, SHA-3), HMAC, PBKDF2 and HKDF, secure random bytes, authenticated encryption |
 | [`diff`](diff.md) | line diffs (Myers), unified diffs and a similarity ratio |
 | [`stats`](stats.md) | averages, spread and percentiles of lists of numbers |
+| [`dotenv`](dotenv.md) | read .env files into a map or the environment |
+| [`ini`](ini.md) | read and write INI configuration files |
 
 `plum stdlib` lists every module's functions with their signatures, and
 `plum stdlib math` one module's (`plum stdlib list` the methods of lists). The reference table on each page is

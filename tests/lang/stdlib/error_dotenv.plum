@@ -1,0 +1,3 @@
+seed dotenv
+plant env = dotenv.parse("A=1\nB \"2\"\n")
+drop(env)

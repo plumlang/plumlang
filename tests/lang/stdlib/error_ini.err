@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_ini.plum:2: ParseError: ini.parse: line 3: expected key = value, or a [section]
+  in <main>, line 2

@@ -1,0 +1,47 @@
+DB_HOST=[localhost]
+DB_PORT=[6543]
+GREETING=[Hello
+"world"]
+RAW=[no $HOME, no \n: as written]
+EMPTY=[]
+QUOTED_EMPTY=[]
+HASH=[a#b]
+SPACED=[two words]
+URL=[http://${DB_HOST}:$DB_PORT/db]
+COST=[$5 and $DB_PORT]
+LITERAL=[${DB_HOST}]
+MULTI=[line one
+line two]
+dotted.name=[1]
+-- expanded
+http://localhost:5432/db $5 and 5432 ${DB_HOST} no $HOME, no \n: as written
+{"A": "||"}
+{"A": "$ alone, $\{ open, $\{A $1"}
+{"A": "1", "B": "11"} {"B": "", "A": "1"}
+{"A": "1", "B": "x\ny", "C": "3"} {"A": "1"}
+{:} {:} {"export": "1", "exports": "2"}
+{"A": "1", "B": "1# not a comment", "C": "q", "D": "s"}
+{"PLUM_DOTENV_A": "from file", "PLUM_DOTENV_B": "b", "HOME_ISH": "$PLUM_DOTENV_A"}
+from file b $PLUM_DOTENV_A
+from file c
+changed
+{"PLUM_DOTENV_D": "changed!"} changed!
+good
+dotenv.parse: line 1: expected NAME=value; there is no '=' after the name
+dotenv.parse: line 1: expected NAME=value; a name starts with a letter or _
+dotenv.parse: line 1: expected NAME=value; there is no '=' after the name
+dotenv.parse: line 1: a name is letters, digits, _ and . only
+dotenv.parse: line 1: expected NAME=value; a name starts with a letter or _
+dotenv.parse: line 1: the value in single quotes has no closing quote
+dotenv.parse: line 1: the value in double quotes has no closing quote
+dotenv.parse: line 1: only a # comment may follow the closing quote
+dotenv.parse: line 1: only a # comment may follow the closing quote
+dotenv.parse: line 3: expected NAME=value; there is no '=' after the name
+dotenv.parse: line 1: the value in double quotes has no closing quote
+dotenv.parse: line 1: expected NAME=value; there is no '=' after the name
+dotenv.load: line 2: expected NAME=value; there is no '=' after the name
+dotenv.load("DIR/missing.env"): No such file or directory
+dotenv.load("DIR"): this is a directory
+dotenv.load: the path is empty or has a zero byte
+good
+dotenv.load: the value of ZERO holds a zero byte, which an environment variable can't
