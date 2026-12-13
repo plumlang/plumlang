@@ -2,6 +2,7 @@
 # default, templates checked when they're loaded, and errors with the
 # template line.
 seed template
+seed fs
 
 plant data: Json = {
     "name": "Ada <Lovelace> & \"co\" 'x'",
@@ -58,7 +59,9 @@ show("line one\r\n" + r"{% if flag %}" + "\r\nline two\r\n" + r"{% end %}" + "\r
 show(r"""{% if flag %}  {{ n }}  {% end %}   (two tags on a line stay)""")
 
 drop("== includes and load")
-plant files = template.load("tests/lang/stdlib/template_files")
+plant dir = "tests/lang/stdlib/template_files"
+drop(fs.is_dir(dir))
+plant files = template.load(dir)
 drop(files.keys())
 drop(template.render(files, "welcome.txt", {"user": {"name": "Ada", "plan": "free", "trial_days": 3}}, html: bad))
 drop(template.render(files, "welcome.txt", {"user": {"name": "Bob", "plan": "pro", "trial_days": 0}, "team": "Plum"}, html: bad))

@@ -38,6 +38,7 @@ line two
 
   5     (two tags on a line stay)
 == includes and load
+good
 ["config.toml.tmpl", "emails/footer.txt", "welcome.txt"]
 Hello Ada,
 

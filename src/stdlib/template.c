@@ -361,7 +361,7 @@ static void trim(Parser *p) {
         while (a < next->end && blank(s[a])) {
             a++;
         }
-        size_t eol;
+        size_t eol = 0;
         if (a == p->len) {
             eol = 0;
         } else if (a < next->end && s[a] == '\n') {
@@ -1080,7 +1080,7 @@ static Template *parse_template(PlumNative *n, const char *name, const char *src
     p.t = t;
     p.src = src;
     p.len = len;
-    bool ok;
+    bool ok = false;
     if (memchr(src, '\0', len) != NULL) {
         ok = fail_at(&p, (size_t)((const char *)memchr(src, '\0', len) - src),
                      "the template holds a zero byte");
@@ -1370,8 +1370,8 @@ static bool apply_filter(Render *r, const Template *t, const Expr *e, Val *v) {
         return true;
     }
     case F_JOIN: {
-        const PlumValue *items;
-        size_t len;
+        const PlumValue *items = NULL;
+        size_t len = 0;
         if (plum_is_obj(x, PLUM_OBJ_LIST)) {
             items = plum_as_list(x)->items;
             len = plum_as_list(x)->len;
