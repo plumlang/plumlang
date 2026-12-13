@@ -1,0 +1,4 @@
+# A match with the kind's name must still cover every case (#346).
+kind Shape { Circle(r: float), Point }
+plant s = Shape.Circle(1.0)
+drop(match s { Shape.Circle(r) => r })

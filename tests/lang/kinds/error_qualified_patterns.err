@@ -1,0 +1,10 @@
+tests/lang/kinds/error_qualified_patterns.plum:5:16: error[E0309]: Shape has no case 'Square'
+5 | drop(match s { Shape.Square(r) => r, else => 0.0 })
+  |                ^~~~~~~~~~~~
+tests/lang/kinds/error_qualified_patterns.plum:6:16: error[E0309]: a case pattern names a kind case, like Circle(r) or Shape.Circle(r); 'Circle' isn't one
+6 | drop(match s { s.Circle(r) => r, else => 0.0 })
+  |                ^~~~~~~~
+tests/lang/kinds/error_qualified_patterns.plum:7:16: error[E0301]: unknown name 'Circle'
+7 | drop(match s { Circle.Point(r) => r, else => 0.0 })
+  |                ^~~~~~
+3 errors

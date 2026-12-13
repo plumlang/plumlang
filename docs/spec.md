@@ -1194,6 +1194,12 @@ plant heading = Direction.North
 
 `match` on a kind must cover every case.
 
+A case pattern may name its kind, as the value is written: `Shape.Circle(r)`
+is the same pattern as `Circle(r)`, and `Direction.North` the same as
+`North`. A kind from a module is named with the module too,
+`shapes.Shape.Circle(r)`. Naming the kind is the way to match a case whose
+name isn't brought into the file on its own.
+
 A kind's values are values like numbers and strings: two are equal when
 they are the same case with equal contents (`Shape.Rect(2.0, 3.0) ==
 Shape.Rect(2.0, 3.0)`), and they print as written: `Direction.North`,
