@@ -56,6 +56,14 @@ bool plum_ty_is_numeric(const PlumTy *t) {
     return t->kind == PLUM_TY_INT || t->kind == PLUM_TY_FLOAT || t->kind == PLUM_TY_BYTE;
 }
 
+/* The same tree, trait or kind: one declaration, or the same built-in
+ * (Error, ValueError, ...), which each module resolves to a symbol of its
+ * own (#291). */
+static bool same_decl(const PlumSymbol *a, const PlumSymbol *b) {
+    return a == b || (a != NULL && b != NULL && a->decl == NULL && b->decl == NULL &&
+                      a->kind == b->kind && strcmp(a->name, b->name) == 0);
+}
+
 bool plum_ty_equal(const PlumTy *a, const PlumTy *b) {
     if (plum_ty_is_loose(a) || plum_ty_is_loose(b)) {
         return true;
@@ -87,7 +95,7 @@ bool plum_ty_equal(const PlumTy *a, const PlumTy *b) {
     case PLUM_TY_TREE:
     case PLUM_TY_TRAIT:
     case PLUM_TY_KIND:
-        return a->as.decl == b->as.decl;
+        return same_decl(a->as.decl, b->as.decl);
     case PLUM_TY_HANDLE:
         return strcmp(a->as.handle, b->as.handle) == 0;
     default:
@@ -122,7 +130,7 @@ void plum_lineage(const PlumSymbol *decl, bool traits_only, PlumLineage *out) {
 }
 
 bool plum_tree_extends(const PlumSymbol *decl, const PlumSymbol *ancestor) {
-    if (decl == ancestor) {
+    if (same_decl(decl, ancestor)) {
         return true;
     }
     /* A built-in error tree extends Error, and so does whatever extends one. */
@@ -131,7 +139,7 @@ bool plum_tree_extends(const PlumSymbol *decl, const PlumSymbol *ancestor) {
     plum_lineage(decl, false, &all);
     bool found = false;
     for (size_t i = 0; i < all.len && !found; i++) {
-        found = all.items[i] == ancestor || (builtin_error && all.items[i]->decl == NULL &&
+        found = same_decl(all.items[i], ancestor) || (builtin_error && all.items[i]->decl == NULL &&
                                              all.items[i]->kind == PLUM_SYM_TREE);
     }
     plum_array_free(&all);
