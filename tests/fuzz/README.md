@@ -22,6 +22,7 @@ or corrupt memory; every failure must be a clear error.
 | `xml` | XML text | `xml.parse` (with and without `keep_space`), the tree helpers, `xml.stringify` (which must read back) |
 | `markdown` | Markdown text | `markdown.to_html`, safe (no raw tag or `javascript:` link may come out) and with `html: good` |
 | `template` | template text | `template.render_text`, and `check` and `render` with includes |
+| `websocket` | network bytes | the frame parser in C (`src/stdlib/websocket.c`) with its invariants, then the `websocket` server (as a client's frames) and client (as a server's frames) |
 
 Run them with clang (Linux or macOS):
 
