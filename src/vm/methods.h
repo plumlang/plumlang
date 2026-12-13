@@ -6,7 +6,8 @@
  * X(ID, receiver, name, changes the receiver)
  *
  * The rows named "... (by equals)" have no name a program can write: the
- * compiler picks them for lists of objects with equals (spec 8.5).
+ * compiler picks them for lists of objects with equals (spec 8.5), and
+ * "sum (of floats)" for list[float], whose empty sum is 0.0.
  *
  * A method that changes its receiver, called on a variable (`xs.push(1)`),
  * works on the variable's own value in place, copying it first only if
@@ -32,6 +33,10 @@
     X(LIST_FIRST, LIST, "first", false)                          \
     X(LIST_LAST, LIST, "last", false)                            \
     X(LIST_REPEAT, LIST, "repeat", false)                        \
+    X(LIST_MAX, LIST, "max", false)                              \
+    X(LIST_MIN, LIST, "min", false)                              \
+    X(LIST_SUM, LIST, "sum", false)                              \
+    X(LIST_SUM_FLOAT, LIST, "sum (of floats)", false)            \
     X(LIST_JOIN, LIST, "join", false)                            \
     X(LIST_MAP, LIST, "map", false)                              \
     X(LIST_FILTER, LIST, "filter", false)                        \
@@ -40,6 +45,8 @@
     X(LIST_ALL, LIST, "all", false)                              \
     X(LIST_FIND, LIST, "find", false)                            \
     X(LIST_SORTED_BY, LIST, "sorted_by", false)                  \
+    X(LIST_MAX_BY, LIST, "max_by", false)                        \
+    X(LIST_MIN_BY, LIST, "min_by", false)                        \
     X(LIST_CONTAINS_EQUALS, LIST, "contains (by equals)", false) \
     X(LIST_INDEX_OF_EQUALS, LIST, "index_of (by equals)", false) \
     X(LIST_EQUAL_ITEMS, LIST, "== (by equals)", false)           \

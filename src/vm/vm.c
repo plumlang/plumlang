@@ -947,6 +947,34 @@ static bool equal_by_equals(VM *vm, PlumValue a, PlumValue b, bool *same) {
     return true;
 }
 
+/*
+ * max() or min() of a list of objects, by their compare(): the first of
+ * equal ones. The caller owns `list`, so compare() can't change it.
+ */
+static bool extreme_of_objects(VM *vm, const PlumList *list, bool max, PlumValue *result) {
+    size_t best = 0;
+    for (size_t i = 1; i < list->len; i++) {
+        PlumValue pair[2] = {list->items[i], list->items[best]};
+        PlumFunction *fn = method_of(plum_as_object(pair[0])->tree, vm->compare);
+        PlumValue r;
+        if (fn == NULL) {
+            runtime_error(vm, PLUM_ERROR_ERROR, "internal error: %s has no compare",
+                          plum_as_object(pair[0])->tree->name);
+            return false;
+        }
+        if (!call_value(vm, plum_obj(&fn->obj), pair, 2, &r)) {
+            return false;
+        }
+        int64_t c = plum_as_int(r);
+        plum_release_int(r);
+        if (max ? c > 0 : c < 0) {
+            best = i;
+        }
+    }
+    *result = plum_retain(list->items[best]);
+    return true;
+}
+
 /* Does sort() or sorted() on this list order objects, by their compare()? */
 static bool sorts_objects(PlumMethod m, PlumValue list) {
     if (m != PLUM_METHOD_LIST_SORT && m != PLUM_METHOD_LIST_SORTED) {
@@ -1076,6 +1104,29 @@ static bool run_higher_order(VM *vm, PlumMethod m, PlumList *list, const PlumVal
             }
         }
         *result = m == PLUM_METHOD_LIST_FIND ? plum_none() : plum_bool(m == PLUM_METHOD_LIST_ALL);
+        return true;
+    }
+    case PLUM_METHOD_LIST_MAX_BY:
+    case PLUM_METHOD_LIST_MIN_BY: {
+        /* the first item whose key is largest (smallest) */
+        int want = m == PLUM_METHOD_LIST_MAX_BY ? 1 : -1;
+        PlumValue best_key = plum_none();
+        size_t best = 0;
+        for (size_t i = 0; i < list->len; i++) {
+            if (!call_value(vm, fn, &list->items[i], 1, &r)) {
+                plum_release(best_key);
+                return false;
+            }
+            if (i == 0 || plum_compare_values(r, best_key) == want) {
+                plum_release(best_key);
+                best_key = r;
+                best = i;
+            } else {
+                plum_release(r);
+            }
+        }
+        plum_release(best_key);
+        *result = list->len > 0 ? plum_retain(list->items[best]) : plum_none();
         return true;
     }
     case PLUM_METHOD_LIST_SORTED_BY: {
@@ -3435,6 +3486,22 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
                                PLACE_KIND(op, PLUM_OP_METHOD_LOCAL, PLUM_OP_METHOD_GLOBAL), slot);
             PlumValue result;
             char error[256];
+            if ((m == PLUM_METHOD_LIST_MAX || m == PLUM_METHOD_LIST_MIN) &&
+                plum_as_list(*receiver)->len > 0 &&
+                plum_is_obj(plum_as_list(*receiver)->items[0], PLUM_OBJ_OBJECT)) {
+                /* compare() runs: own the list, then off the stack */
+                PlumValue list = plum_retain(*receiver);
+                unwind_to(vm, vm->top - argc - (op == PLUM_OP_METHOD ? 1 : 0));
+                SAVE_IP();
+                bool done =
+                    extreme_of_objects(vm, plum_as_list(list), m == PLUM_METHOD_LIST_MAX, &result);
+                plum_release(list);
+                if (!done) {
+                    goto thrown;
+                }
+                push(vm, result);
+                break;
+            }
             if (sorts_objects((PlumMethod)m, *receiver)) {
                 /* compare() runs: own the list, then off the stack */
                 PlumValue list = plum_retain(*receiver);

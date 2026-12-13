@@ -400,6 +400,8 @@ static PlumTy *list_method(Checker *c, PlumExpr *e, PlumTy *list, const char *na
                            NULL);
     case PLUM_METHOD_LIST_SORT:
     case PLUM_METHOD_LIST_SORTED:
+    case PLUM_METHOD_LIST_MAX:
+    case PLUM_METHOD_LIST_MIN:
         if (!plum_ty_is_loose(elem) && !plum_ty_is_numeric(elem) && elem->kind != PLUM_TY_STR &&
             !orderable_object(c, elem)) {
             plum_diag_error(c->diags, e->span, "E0415",
@@ -408,8 +410,20 @@ static PlumTy *list_method(Checker *c, PlumExpr *e, PlumTy *list, const char *na
                             name, tx(elem, a));
             return NULL;
         }
+        if (m == PLUM_METHOD_LIST_MAX || m == PLUM_METHOD_LIST_MIN) {
+            return method_type(c, plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, elem), NULL, NULL, false,
+                               NULL, NULL);
+        }
         return method_type(c, m == PLUM_METHOD_LIST_SORT ? c->t.none : list, NULL, NULL, false,
                            NULL, NULL);
+    case PLUM_METHOD_LIST_SUM:
+        if (!plum_ty_is_loose(elem) && !plum_ty_is_numeric(elem)) {
+            plum_diag_error(c->diags, e->span, "E0415",
+                            "sum() adds numbers, but this list holds %s", tx(elem, a));
+            return NULL;
+        }
+        return method_type(c, elem->kind == PLUM_TY_FLOAT ? c->t.floating : c->t.integer, NULL,
+                           NULL, false, NULL, NULL);
     case PLUM_METHOD_LIST_CONTAINS:
         return method_type(c, c->t.boolean, "value", elem, false, NULL, NULL);
     case PLUM_METHOD_LIST_INDEX_OF:
@@ -1062,7 +1076,7 @@ static PlumTy *call_constructor(Checker *c, PlumExpr *call, PlumSymbol *tree) {
 }
 
 /*
- * map, reduce and sorted_by on a list: their result depends on the
+ * map, reduce, sorted_by, max_by and min_by on a list: their result depends on the
  * function given, so they are checked here. Returns NULL for any other call.
  */
 static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
@@ -1072,8 +1086,9 @@ static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
     }
     const char *name = callee->as.field.name;
     bool map = strcmp(name, "map") == 0, reduce = strcmp(name, "reduce") == 0,
-         sorted_by = strcmp(name, "sorted_by") == 0;
-    if (!map && !reduce && !sorted_by) {
+         sorted_by = strcmp(name, "sorted_by") == 0,
+         extreme_by = strcmp(name, "max_by") == 0 || strcmp(name, "min_by") == 0;
+    if (!map && !reduce && !sorted_by && !extreme_by) {
         return NULL;
     }
     PlumTy *list = check_expr(c, callee->as.field.object, NULL);
@@ -1143,10 +1158,10 @@ static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
         if (!plum_ty_is_loose(result) && !plum_ty_is_numeric(result) &&
             result->kind != PLUM_TY_STR) {
             plum_diag_error(c->diags, fn->span, "E0415",
-                            "sorted_by() orders by numbers or strings, but this key gives %s",
+                            "%s() orders by numbers or strings, but this key gives %s", name,
                             tx(result, a));
         }
-        out = list;
+        out = extreme_by ? plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, elem) : list;
     }
     /* The compiler reads the call's parameter count from the callee's type. */
     callee->ty = reduce ? method_type(c, out, "f", f, false, "initial", acc)

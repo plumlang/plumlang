@@ -32,11 +32,25 @@ strings, or objects with a `compare` method; `sorted_by` orders by a key
 that is a number or a string, and keeps items with equal keys in their
 order.
 
+`max` and `min` give the largest and smallest item as `T?` (`none` for
+an empty list), ordering like `sort`: numbers, strings, or objects by
+their `compare`. `max_by` and `min_by` order by a key that is a number or
+a string. All four give the first of equal items. `sum` adds up a list of
+`int` or `byte` (giving an `int`) or of `float` (giving a `float`); an
+empty list sums to `0` or `0.0`.
+
+```plum
+plant widths = ["id", "name", "total"].map((k) => len(k))
+drop(widths.max() ?? 0, widths.sum())                   # 5 11
+drop(["pear", "fig"].min_by((w) => len(w)) ?? "")       # fig
+```
+
 `for i, x in xs.enumerate()` gives each item with its position; it is
 written only as the list of a `for` loop.
 
 ## Errors
 
+- `OverflowError`: `sum` of ints whose total doesn't fit in an `int`.
 - `IndexError`: `pop` on an empty list; `insert` or `remove_at` with an
   index out of range (`insert` takes 0 to `len(xs)`).
 - `ValueError`: `push` or `insert` on a list that already holds 2^27
@@ -62,6 +76,11 @@ written only as the list of a `for` loop.
 | `sort` | `sort(self: list[T])` | sort in place, smallest first (numbers, strings or objects with compare()); gives none (sorted() gives a new list) |
 | `sorted` | `sorted(self: list[T]) -> list[T]` | a sorted copy, smallest first |
 | `sorted_by` | `sorted_by(self: list[T], key: (T) -> K) -> list[T]` | a copy sorted by key(item), a number or a str; equal keys keep their order |
+| `max` | `max(self: list[T]) -> T?` | the largest item (numbers, strings or objects with compare()), the first of equal ones; none if the list is empty |
+| `min` | `min(self: list[T]) -> T?` | the smallest item, the first of equal ones; none if the list is empty |
+| `max_by` | `max_by(self: list[T], key: (T) -> K) -> T?` | the item with the largest key(item), a number or a str; none if the list is empty |
+| `min_by` | `min_by(self: list[T], key: (T) -> K) -> T?` | the item with the smallest key(item); none if the list is empty |
+| `sum` | `sum(self: list[num]) -> num` | the items added up, 0 for an empty list; an int list gives an int, a float list a float |
 | `contains` | `contains(self: list[T], value: T) -> bool` | is value in the list? (the same as value in xs) |
 | `index_of` | `index_of(self: list[T], value: T) -> int?` | the position of the first item equal to value, or none |
 | `join` | `join(self: list[str], separator: str = "") -> str` | the strings one after another, with separator between them |
