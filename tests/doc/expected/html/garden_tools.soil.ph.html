@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="plum doc">
+<title>garden_tools.soil.ph - garden-tools</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--code:#f6f8fa;--link:#6b3fa0;--kw:#8250df}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#9198a1;--line:#3d444d;--code:#161b22;--link:#c4a7f5;--kw:#d2a8ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link)}
+.layout{display:flex;max-width:76rem;margin:0 auto}
+nav{flex:0 0 16rem;padding:1.25rem 1rem;border-right:1px solid var(--line);font-size:.9rem;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow:auto}
+nav ul{list-style:none;padding-left:0;margin:.25rem 0 1rem}
+nav li{margin:.1rem 0;overflow-wrap:anywhere}
+main{flex:1;min-width:0;padding:1.25rem 2rem 4rem}
+code,pre,.sig{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.9em}
+:not(pre)>code{background:var(--code);padding:.1em .3em;border-radius:4px}
+pre{background:var(--code);padding:.75rem 1rem;border-radius:6px;overflow:auto;border:1px solid var(--line)}
+h1 small,.muted{color:var(--muted);font-weight:400}
+h2{border-bottom:1px solid var(--line);padding-bottom:.25rem;margin-top:2.5rem}
+.item{margin:1.75rem 0}
+.sig{font-size:.95rem;font-weight:400;background:var(--code);padding:.5rem .75rem;border-radius:6px;border-left:3px solid var(--kw);margin:.5rem 0;overflow-wrap:anywhere}
+.sig a{text-decoration:none}
+.kw{color:var(--kw);font-weight:600}
+.members{margin-left:1.5rem}
+.members .item{margin:.9rem 0}
+h4.sig{background:none;padding:.15rem .6rem;border-left-width:2px;font-size:.9rem}
+.members .doc p{margin:.25rem 0 .25rem .6rem}
+.doc>:first-child{margin-top:.25rem}
+dt{margin-top:.5rem}
+dd{margin-left:1.25rem}
+input[type=search]{width:100%;padding:.4rem .6rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;margin:.25rem 0 .75rem}
+@media (max-width:50rem){.layout{display:block}nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:1rem}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+<p><a href="index.html"><strong>garden-tools</strong></a> <span class="muted">1.2.0</span></p>
+<form action="index.html" role="search"><input type="search" name="q" placeholder="Search" aria-label="Search"></form>
+<p class="muted">Modules</p>
+<ul>
+<li><a href="garden_tools.html">garden_tools</a></li>
+<li><strong><a href="garden_tools.soil.ph.html">garden_tools.soil.ph</a></strong></li>
+</ul>
+<p class="muted">In garden_tools.soil.ph</p>
+<ul>
+<li><a href="#NEUTRAL">NEUTRAL</a></li>
+<li><a href="#reading">reading</a></li>
+</ul>
+</nav>
+<main>
+<h1><small>module</small> garden_tools.soil.ph</h1>
+<div class="doc">
+<p>Soil acidity, on the pH scale.</p>
+<pre><code class="language-plum">seed garden_tools.soil.ph
+drop(ph.reading(6.5))
+</code></pre>
+<pre><code class="language-output">slightly acidic
+</code></pre>
+</div>
+<h2 id="functions">Functions</h2>
+<section class="item" id="reading">
+<h3 class="sig"><span class="kw">branch</span> <a href="#reading"><strong>reading</strong></a>(value: float) -&gt; str</h3>
+<div class="doc">
+<p>How acid or alkaline soil with pH <code>value</code> is, in words: see
+<a href="#NEUTRAL"><code>NEUTRAL</code></a>.</p>
+<p>This example prints something else than its output block says:</p>
+<pre><code class="language-plum">seed garden_tools.soil.ph { reading }
+drop(reading(8.0))
+</code></pre>
+<pre><code class="language-output">neutral
+</code></pre>
+</div>
+</section>
+<h2 id="constants">Constants</h2>
+<section class="item" id="NEUTRAL">
+<h3 class="sig"><span class="kw">root</span> <a href="#NEUTRAL"><strong>NEUTRAL</strong></a>: float = 7.0</h3>
+<div class="doc">
+<p>The pH of pure water.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

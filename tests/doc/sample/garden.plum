@@ -1,0 +1,142 @@
+## Pots, plants and the soil they grow in.
+##
+## Start with a `Pot`, give it a `Plant`, and `Pot.water` it:
+##
+## ```plum
+## seed garden_tools
+## plant pot = garden_tools.Pot("Basil")
+## pot.water(0.5)
+## drop(pot.describe())
+## ```
+##
+## ```output
+## Basil: 2.0 l, watered 0.5 l
+## ```
+##
+## # Safety
+##
+## Doc comments are *Markdown*, kept **safe**: <script>alert(1)</script>
+## stays text, a [javascript link](javascript:alert(1)) loses its address
+## and a [good link](https://plum.elixpo.com/) keeps it. See
+## <https://github.com/plumlang/plumlang> and `ph.reading` in `soil`.
+##
+## - one item
+## - two items, with `code`
+##
+## 1. first
+## 2. second
+##
+## > A quote.
+
+seed ./soil/ph
+
+## How many litres a pot holds when none is given.
+root DEFAULT_LITRES = 2.0
+
+## The greeting on every label.
+root LABEL: str = "Grown with Plumlang"
+
+## Computed, so its value isn't shown.
+root SEASONS = len(["spring", "summer"])
+
+root _SECRET = 42
+
+## A plant, by its kind of leaf.
+kind Leaf {
+    ## needles, like a pine
+    Needle
+    ## broad, like basil
+    Broad(width: float)
+    Compound(leaflets: int, width: float)
+}
+
+## Anything that can be watered.
+trait Waterable {
+    ## Give it `litres` of water.
+    branch water(litres: float)
+
+    ## How thirsty it is, from 0 to 1.
+    branch thirst() -> float => 0.5
+}
+
+## A pot with a plant in it.
+##
+## `Pot("Basil")` makes one with `DEFAULT_LITRES` of soil.
+tree Pot : Waterable {
+    ## What grows in it.
+    name: str
+    ## Litres of soil.
+    litres: float = DEFAULT_LITRES
+    ## The leaf of what grows in it.
+    leaf: Leaf = Leaf.Broad(2.5)
+    _watered: float = 0.0
+
+    ## Water it: `litres` more, never negative.
+    branch water(litres: float) {
+        ## A `##` in a function body is an ordinary comment: no warning.
+        self._watered += litres
+    }
+
+    ## A line for the label, like `Basil: 2.0 l, watered 0.5 l`.
+    branch describe() -> str => "{self.name}: {self.litres} l, watered {self._watered} l"
+
+    branch _reset() {
+        self._watered = 0.0
+    }
+}
+
+## A pot that knows when it was last watered.
+tree TimedPot : Pot {
+    ## Seconds since the epoch, or `none` before the first watering.
+    last: float? = none
+
+    ## Make one for `name`, with `litres` of soil.
+    branch init(name: str, litres: float = DEFAULT_LITRES) {
+        self.name = name
+        self.litres = litres
+    }
+}
+
+## The soil reading of a pot, through the `soil` module: see
+## `ph.reading` and `garden_tools.soil.ph.NEUTRAL`.
+branch soil_of(pot: Pot, value: float) -> str => ph.reading(value)
+
+## Pots for a list of names, each with `litres` of soil.
+##
+## ```plum no_run
+## seed garden_tools
+## while good {
+##     drop(garden_tools.pots(["Mint"], 1.0))
+## }
+## ```
+##
+## ```plum ignore
+## this is not Plumlang, so it is skipped
+## ```
+branch pots(
+    names: list[str],
+    litres: float = DEFAULT_LITRES,
+) -> list[Pot] {
+    plant out: list[Pot] = []
+    for n in names {
+        out.push(Pot(n, litres: litres))
+    }
+    return out
+}
+
+branch _private_helper() -> int => 7
+
+## Broken: a blank line between this and the declaration.
+
+branch lonely() -> int => 1
+
+## Broken: plant variables aren't documented.
+plant counter = 0
+
+## Broken: this code block is never closed.
+##
+## ```plum
+## drop(1)
+branch unclosed() {}
+
+## Broken: nothing follows.

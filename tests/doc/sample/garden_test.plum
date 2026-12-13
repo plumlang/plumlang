@@ -1,0 +1,5 @@
+seed ./garden
+
+branch test_pot() {
+    assert(garden.Pot("Mint").litres == 2.0)
+}

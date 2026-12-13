@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="plum doc">
+<title>garden_tools - garden-tools</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--code:#f6f8fa;--link:#6b3fa0;--kw:#8250df}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#9198a1;--line:#3d444d;--code:#161b22;--link:#c4a7f5;--kw:#d2a8ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link)}
+.layout{display:flex;max-width:76rem;margin:0 auto}
+nav{flex:0 0 16rem;padding:1.25rem 1rem;border-right:1px solid var(--line);font-size:.9rem;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow:auto}
+nav ul{list-style:none;padding-left:0;margin:.25rem 0 1rem}
+nav li{margin:.1rem 0;overflow-wrap:anywhere}
+main{flex:1;min-width:0;padding:1.25rem 2rem 4rem}
+code,pre,.sig{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.9em}
+:not(pre)>code{background:var(--code);padding:.1em .3em;border-radius:4px}
+pre{background:var(--code);padding:.75rem 1rem;border-radius:6px;overflow:auto;border:1px solid var(--line)}
+h1 small,.muted{color:var(--muted);font-weight:400}
+h2{border-bottom:1px solid var(--line);padding-bottom:.25rem;margin-top:2.5rem}
+.item{margin:1.75rem 0}
+.sig{font-size:.95rem;font-weight:400;background:var(--code);padding:.5rem .75rem;border-radius:6px;border-left:3px solid var(--kw);margin:.5rem 0;overflow-wrap:anywhere}
+.sig a{text-decoration:none}
+.kw{color:var(--kw);font-weight:600}
+.members{margin-left:1.5rem}
+.members .item{margin:.9rem 0}
+h4.sig{background:none;padding:.15rem .6rem;border-left-width:2px;font-size:.9rem}
+.members .doc p{margin:.25rem 0 .25rem .6rem}
+.doc>:first-child{margin-top:.25rem}
+dt{margin-top:.5rem}
+dd{margin-left:1.25rem}
+input[type=search]{width:100%;padding:.4rem .6rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;margin:.25rem 0 .75rem}
+@media (max-width:50rem){.layout{display:block}nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:1rem}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+<p><a href="index.html"><strong>garden-tools</strong></a> <span class="muted">1.2.0</span></p>
+<form action="index.html" role="search"><input type="search" name="q" placeholder="Search" aria-label="Search"></form>
+<p class="muted">Modules</p>
+<ul>
+<li><strong><a href="garden_tools.html">garden_tools</a></strong></li>
+<li><a href="garden_tools.soil.ph.html">garden_tools.soil.ph</a></li>
+</ul>
+<p class="muted">In garden_tools</p>
+<ul>
+<li><a href="#DEFAULT_LITRES">DEFAULT_LITRES</a></li>
+<li><a href="#LABEL">LABEL</a></li>
+<li><a href="#SEASONS">SEASONS</a></li>
+<li><a href="#Leaf">Leaf</a></li>
+<li><a href="#Waterable">Waterable</a></li>
+<li><a href="#Pot">Pot</a></li>
+<li><a href="#TimedPot">TimedPot</a></li>
+<li><a href="#soil_of">soil_of</a></li>
+<li><a href="#pots">pots</a></li>
+<li><a href="#lonely">lonely</a></li>
+<li><a href="#unclosed">unclosed</a></li>
+</ul>
+</nav>
+<main>
+<h1><small>module</small> garden_tools</h1>
+<div class="doc">
+<p>Pots, plants and the soil they grow in.</p>
+<p>Start with a <a href="#Pot"><code>Pot</code></a>, give it a <code>Plant</code>, and <a href="#Pot.water"><code>Pot.water</code></a> it:</p>
+<pre><code class="language-plum">seed garden_tools
+plant pot = garden_tools.Pot(&quot;Basil&quot;)
+pot.water(0.5)
+drop(pot.describe())
+</code></pre>
+<pre><code class="language-output">Basil: 2.0 l, watered 0.5 l
+</code></pre>
+<h2>Safety</h2>
+<p>Doc comments are <em>Markdown</em>, kept <strong>safe</strong>: &lt;script&gt;alert(1)&lt;/script&gt;
+stays text, a javascript link loses its address
+and a <a href="https://plum.elixpo.com/">good link</a> keeps it. See
+<a href="https://github.com/plumlang/plumlang">https://github.com/plumlang/plumlang</a> and <a href="garden_tools.soil.ph.html#reading"><code>ph.reading</code></a> in <code>soil</code>.</p>
+<ul>
+<li>one item</li>
+<li>two items, with <code>code</code></li>
+</ul>
+<ol>
+<li>first</li>
+<li>second</li>
+</ol>
+<blockquote><p>A quote.</p></blockquote>
+</div>
+<h2 id="types">Types</h2>
+<section class="item" id="Leaf">
+<h3 class="sig"><span class="kw">kind</span> <a href="#Leaf"><strong>Leaf</strong></a></h3>
+<div class="doc">
+<p>A plant, by its kind of leaf.</p>
+</div>
+<div class="members">
+<div class="item" id="Leaf.Needle">
+<h4 class="sig"><a href="#Leaf.Needle"><strong>Needle</strong></a></h4>
+<div class="doc">
+<p>needles, like a pine</p>
+</div>
+</div>
+<div class="item" id="Leaf.Broad">
+<h4 class="sig"><a href="#Leaf.Broad"><strong>Broad</strong></a>(width: float)</h4>
+<div class="doc">
+<p>broad, like basil</p>
+</div>
+</div>
+<div class="item" id="Leaf.Compound">
+<h4 class="sig"><a href="#Leaf.Compound"><strong>Compound</strong></a>(leaflets: int, width: float)</h4>
+</div>
+</div>
+</section>
+<section class="item" id="Waterable">
+<h3 class="sig"><span class="kw">trait</span> <a href="#Waterable"><strong>Waterable</strong></a></h3>
+<div class="doc">
+<p>Anything that can be watered.</p>
+</div>
+<div class="members">
+<div class="item" id="Waterable.water">
+<h4 class="sig"><span class="kw">branch</span> <a href="#Waterable.water"><strong>water</strong></a>(litres: float)</h4>
+<div class="doc">
+<p>Give it <code>litres</code> of water.</p>
+</div>
+</div>
+<div class="item" id="Waterable.thirst">
+<h4 class="sig"><span class="kw">branch</span> <a href="#Waterable.thirst"><strong>thirst</strong></a>() -&gt; float</h4>
+<div class="doc">
+<p>How thirsty it is, from 0 to 1.</p>
+</div>
+</div>
+</div>
+</section>
+<section class="item" id="Pot">
+<h3 class="sig"><span class="kw">tree</span> <a href="#Pot"><strong>Pot</strong></a> : <a href="#Waterable">Waterable</a></h3>
+<div class="doc">
+<p>A pot with a plant in it.</p>
+<p><code>Pot(&quot;Basil&quot;)</code> makes one with <a href="#DEFAULT_LITRES"><code>DEFAULT_LITRES</code></a> of soil.</p>
+</div>
+<div class="members">
+<div class="item" id="Pot.name">
+<h4 class="sig"><a href="#Pot.name"><strong>name</strong></a>: str</h4>
+<div class="doc">
+<p>What grows in it.</p>
+</div>
+</div>
+<div class="item" id="Pot.litres">
+<h4 class="sig"><a href="#Pot.litres"><strong>litres</strong></a>: float = DEFAULT_LITRES</h4>
+<div class="doc">
+<p>Litres of soil.</p>
+</div>
+</div>
+<div class="item" id="Pot.leaf">
+<h4 class="sig"><a href="#Pot.leaf"><strong>leaf</strong></a>: <a href="#Leaf">Leaf</a> = <a href="#Leaf.Broad">Leaf.Broad</a>(2.5)</h4>
+<div class="doc">
+<p>The leaf of what grows in it.</p>
+</div>
+</div>
+<div class="item" id="Pot.water">
+<h4 class="sig"><span class="kw">branch</span> <a href="#Pot.water"><strong>water</strong></a>(litres: float)</h4>
+<div class="doc">
+<p>Water it: <a href="#Pot.litres"><code>litres</code></a> more, never negative.</p>
+</div>
+</div>
+<div class="item" id="Pot.describe">
+<h4 class="sig"><span class="kw">branch</span> <a href="#Pot.describe"><strong>describe</strong></a>() -&gt; str</h4>
+<div class="doc">
+<p>A line for the label, like <code>Basil: 2.0 l, watered 0.5 l</code>.</p>
+</div>
+</div>
+</div>
+</section>
+<section class="item" id="TimedPot">
+<h3 class="sig"><span class="kw">tree</span> <a href="#TimedPot"><strong>TimedPot</strong></a> : <a href="#Pot">Pot</a></h3>
+<div class="doc">
+<p>A pot that knows when it was last watered.</p>
+</div>
+<div class="members">
+<div class="item" id="TimedPot.last">
+<h4 class="sig"><a href="#TimedPot.last"><strong>last</strong></a>: float? = none</h4>
+<div class="doc">
+<p>Seconds since the epoch, or <code>none</code> before the first watering.</p>
+</div>
+</div>
+<div class="item" id="TimedPot.init">
+<h4 class="sig"><a href="#TimedPot.init"><strong>TimedPot</strong></a>(name: str, litres: float = DEFAULT_LITRES)</h4>
+<div class="doc">
+<p>Make one for <code>name</code>, with <code>litres</code> of soil.</p>
+</div>
+</div>
+</div>
+</section>
+<h2 id="functions">Functions</h2>
+<section class="item" id="soil_of">
+<h3 class="sig"><span class="kw">branch</span> <a href="#soil_of"><strong>soil_of</strong></a>(pot: <a href="#Pot">Pot</a>, value: float) -&gt; str</h3>
+<div class="doc">
+<p>The soil reading of a pot, through the <code>soil</code> module: see
+<a href="garden_tools.soil.ph.html#reading"><code>ph.reading</code></a> and <a href="garden_tools.soil.ph.html#NEUTRAL"><code>garden_tools.soil.ph.NEUTRAL</code></a>.</p>
+</div>
+</section>
+<section class="item" id="pots">
+<h3 class="sig"><span class="kw">branch</span> <a href="#pots"><strong>pots</strong></a>(names: list[str], litres: float = DEFAULT_LITRES) -&gt; list[<a href="#Pot">Pot</a>]</h3>
+<div class="doc">
+<p>Pots for a list of names, each with <code>litres</code> of soil.</p>
+<pre><code class="language-plum">seed garden_tools
+while good {
+    drop(garden_tools.pots([&quot;Mint&quot;], 1.0))
+}
+</code></pre>
+<pre><code class="language-plum">this is not Plumlang, so it is skipped
+</code></pre>
+</div>
+</section>
+<section class="item" id="lonely">
+<h3 class="sig"><span class="kw">branch</span> <a href="#lonely"><strong>lonely</strong></a>() -&gt; int</h3>
+</section>
+<section class="item" id="unclosed">
+<h3 class="sig"><span class="kw">branch</span> <a href="#unclosed"><strong>unclosed</strong></a>()</h3>
+<div class="doc">
+<p>Broken: this code block is never closed.</p>
+<pre><code class="language-plum">drop(1)
+</code></pre>
+</div>
+</section>
+<h2 id="constants">Constants</h2>
+<section class="item" id="DEFAULT_LITRES">
+<h3 class="sig"><span class="kw">root</span> <a href="#DEFAULT_LITRES"><strong>DEFAULT_LITRES</strong></a>: float = 2.0</h3>
+<div class="doc">
+<p>How many litres a pot holds when none is given.</p>
+</div>
+</section>
+<section class="item" id="LABEL">
+<h3 class="sig"><span class="kw">root</span> <a href="#LABEL"><strong>LABEL</strong></a>: str = &quot;Grown with Plumlang&quot;</h3>
+<div class="doc">
+<p>The greeting on every label.</p>
+</div>
+</section>
+<section class="item" id="SEASONS">
+<h3 class="sig"><span class="kw">root</span> <a href="#SEASONS"><strong>SEASONS</strong></a></h3>
+<div class="doc">
+<p>Computed, so its value isn&#39;t shown.</p>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>

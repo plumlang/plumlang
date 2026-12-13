@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="plum doc">
+<title>garden-tools</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--code:#f6f8fa;--link:#6b3fa0;--kw:#8250df}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#9198a1;--line:#3d444d;--code:#161b22;--link:#c4a7f5;--kw:#d2a8ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link)}
+.layout{display:flex;max-width:76rem;margin:0 auto}
+nav{flex:0 0 16rem;padding:1.25rem 1rem;border-right:1px solid var(--line);font-size:.9rem;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow:auto}
+nav ul{list-style:none;padding-left:0;margin:.25rem 0 1rem}
+nav li{margin:.1rem 0;overflow-wrap:anywhere}
+main{flex:1;min-width:0;padding:1.25rem 2rem 4rem}
+code,pre,.sig{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.9em}
+:not(pre)>code{background:var(--code);padding:.1em .3em;border-radius:4px}
+pre{background:var(--code);padding:.75rem 1rem;border-radius:6px;overflow:auto;border:1px solid var(--line)}
+h1 small,.muted{color:var(--muted);font-weight:400}
+h2{border-bottom:1px solid var(--line);padding-bottom:.25rem;margin-top:2.5rem}
+.item{margin:1.75rem 0}
+.sig{font-size:.95rem;font-weight:400;background:var(--code);padding:.5rem .75rem;border-radius:6px;border-left:3px solid var(--kw);margin:.5rem 0;overflow-wrap:anywhere}
+.sig a{text-decoration:none}
+.kw{color:var(--kw);font-weight:600}
+.members{margin-left:1.5rem}
+.members .item{margin:.9rem 0}
+h4.sig{background:none;padding:.15rem .6rem;border-left-width:2px;font-size:.9rem}
+.members .doc p{margin:.25rem 0 .25rem .6rem}
+.doc>:first-child{margin-top:.25rem}
+dt{margin-top:.5rem}
+dd{margin-left:1.25rem}
+input[type=search]{width:100%;padding:.4rem .6rem;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;margin:.25rem 0 .75rem}
+@media (max-width:50rem){.layout{display:block}nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}main{padding:1rem}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+<p><a href="index.html"><strong>garden-tools</strong></a> <span class="muted">1.2.0</span></p>
+<p class="muted">Modules</p>
+<ul>
+<li><a href="garden_tools.html">garden_tools</a></li>
+<li><a href="garden_tools.soil.ph.html">garden_tools.soil.ph</a></li>
+</ul>
+</nav>
+<main>
+<h1>garden-tools <small>1.2.0</small></h1>
+<p>Pots, plants and soil: the sample package of plum doc&#39;s tests</p>
+<p class="muted">License: Apache-2.0 &middot; <a href="https://github.com/plumlang/plumlang">https://github.com/plumlang/plumlang</a></p>
+<input type="search" id="q" placeholder="Search the API" aria-label="Search the API" autocomplete="off" hidden>
+<ul id="results"></ul>
+<div id="all">
+<h2><a href="garden_tools.html">garden_tools</a></h2>
+<p>Pots, plants and the soil they grow in.</p>
+<dl>
+<dt><span class="kw">root</span> <a href="garden_tools.html#DEFAULT_LITRES">DEFAULT_LITRES</a></dt>
+<dd>How many litres a pot holds when none is given.</dd>
+<dt><span class="kw">root</span> <a href="garden_tools.html#LABEL">LABEL</a></dt>
+<dd>The greeting on every label.</dd>
+<dt><span class="kw">root</span> <a href="garden_tools.html#SEASONS">SEASONS</a></dt>
+<dd>Computed, so its value isn&#39;t shown.</dd>
+<dt><span class="kw">kind</span> <a href="garden_tools.html#Leaf">Leaf</a></dt>
+<dd>A plant, by its kind of leaf.</dd>
+<dt><span class="kw">trait</span> <a href="garden_tools.html#Waterable">Waterable</a></dt>
+<dd>Anything that can be watered.</dd>
+<dt><span class="kw">tree</span> <a href="garden_tools.html#Pot">Pot</a></dt>
+<dd>A pot with a plant in it.</dd>
+<dt><span class="kw">tree</span> <a href="garden_tools.html#TimedPot">TimedPot</a></dt>
+<dd>A pot that knows when it was last watered.</dd>
+<dt><span class="kw">branch</span> <a href="garden_tools.html#soil_of">soil_of</a></dt>
+<dd>The soil reading of a pot, through the <code>soil</code> module: see <a href="garden_tools.soil.ph.html#reading"><code>ph.reading</code></a> and <a href="garden_tools.soil.ph.html#NEUTRAL"><code>garden_tools.soil.ph.NEUTRAL</code></a>.</dd>
+<dt><span class="kw">branch</span> <a href="garden_tools.html#pots">pots</a></dt>
+<dd>Pots for a list of names, each with <code>litres</code> of soil.</dd>
+<dt><span class="kw">branch</span> <a href="garden_tools.html#lonely">lonely</a></dt>
+<dt><span class="kw">branch</span> <a href="garden_tools.html#unclosed">unclosed</a></dt>
+<dd>Broken: this code block is never closed.</dd>
+</dl>
+<h2><a href="garden_tools.soil.ph.html">garden_tools.soil.ph</a></h2>
+<p>Soil acidity, on the pH scale.</p>
+<dl>
+<dt><span class="kw">root</span> <a href="garden_tools.soil.ph.html#NEUTRAL">NEUTRAL</a></dt>
+<dd>The pH of pure water.</dd>
+<dt><span class="kw">branch</span> <a href="garden_tools.soil.ph.html#reading">reading</a></dt>
+<dd>How acid or alkaline soil with pH <code>value</code> is, in words: see <a href="garden_tools.soil.ph.html#NEUTRAL"><code>NEUTRAL</code></a>.</dd>
+</dl>
+</div>
+</main>
+</div>
+<script type="application/json" id="search-index">[
+["garden_tools","module","garden_tools.html","Pots, plants and the soil they grow in."],
+["DEFAULT_LITRES","constant","garden_tools.html#DEFAULT_LITRES","How many litres a pot holds when none is given."],
+["LABEL","constant","garden_tools.html#LABEL","The greeting on every label."],
+["SEASONS","constant","garden_tools.html#SEASONS","Computed, so its value isn't shown."],
+["Leaf","kind","garden_tools.html#Leaf","A plant, by its kind of leaf."],
+["Leaf.Needle","case","garden_tools.html#Leaf.Needle","needles, like a pine"],
+["Leaf.Broad","case","garden_tools.html#Leaf.Broad","broad, like basil"],
+["Leaf.Compound","case","garden_tools.html#Leaf.Compound",""],
+["Waterable","trait","garden_tools.html#Waterable","Anything that can be watered."],
+["Waterable.water","method","garden_tools.html#Waterable.water","Give it litres of water."],
+["Waterable.thirst","method","garden_tools.html#Waterable.thirst","How thirsty it is, from 0 to 1."],
+["Pot","tree","garden_tools.html#Pot","A pot with a plant in it."],
+["Pot.name","field","garden_tools.html#Pot.name","What grows in it."],
+["Pot.litres","field","garden_tools.html#Pot.litres","Litres of soil."],
+["Pot.leaf","field","garden_tools.html#Pot.leaf","The leaf of what grows in it."],
+["Pot.water","method","garden_tools.html#Pot.water","Water it: litres more, never negative."],
+["Pot.describe","method","garden_tools.html#Pot.describe","A line for the label, like Basil: 2.0 l, watered 0.5 l."],
+["TimedPot","tree","garden_tools.html#TimedPot","A pot that knows when it was last watered."],
+["TimedPot.last","field","garden_tools.html#TimedPot.last","Seconds since the epoch, or none before the first watering."],
+["TimedPot.init","method","garden_tools.html#TimedPot.init","Make one for name, with litres of soil."],
+["soil_of","function","garden_tools.html#soil_of","The soil reading of a pot, through the soil module: see ph.reading and garden_tools.soil.ph.NEUTRAL."],
+["pots","function","garden_tools.html#pots","Pots for a list of names, each with litres of soil."],
+["lonely","function","garden_tools.html#lonely",""],
+["unclosed","function","garden_tools.html#unclosed","Broken: this code block is never closed."],
+["garden_tools.soil.ph","module","garden_tools.soil.ph.html","Soil acidity, on the pH scale."],
+["NEUTRAL","constant","garden_tools.soil.ph.html#NEUTRAL","The pH of pure water."],
+["reading","function","garden_tools.soil.ph.html#reading","How acid or alkaline soil with pH value is, in words: see NEUTRAL."]
+]</script>
+<script>
+(function(){
+var q=document.getElementById('q'),r=document.getElementById('results'),all=document.getElementById('all'),idx=JSON.parse(document.getElementById('search-index').textContent);
+q.hidden=false;
+function show(){var t=q.value.trim().toLowerCase();r.textContent='';all.hidden=!!t;if(!t)return;
+var hits=idx.filter(function(e){return e[0].toLowerCase().indexOf(t)>=0;}).concat(idx.filter(function(e){return e[0].toLowerCase().indexOf(t)<0&&e[3].toLowerCase().indexOf(t)>=0;}));
+hits.slice(0,200).forEach(function(e){var li=document.createElement('li'),a=document.createElement('a'),s=document.createElement('span');a.href=e[2];a.textContent=e[0];s.className='muted';s.textContent=' '+e[1]+(e[3]?': '+e[3]:'');li.appendChild(a);li.appendChild(s);r.appendChild(li);});
+if(!hits.length){var li=document.createElement('li');li.textContent='Nothing matches.';r.appendChild(li);}}
+q.addEventListener('input',show);
+var m=/[?&]q=([^&]*)/.exec(location.search);if(m){q.value=decodeURIComponent(m[1].replace(/\+/g,' '));show();}
+})();
+</script>
+</body>
+</html>

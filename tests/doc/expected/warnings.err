@@ -1,0 +1,13 @@
+tests/doc/sample/garden.plum:129:1: warning[W0201]: this doc comment documents nothing: put it on the lines right above a declaration, or use `#` for an ordinary comment
+129 | ## Broken: a blank line between this and the declaration.
+    | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+tests/doc/sample/garden.plum:133:1: warning[W0201]: this doc comment documents nothing: put it on the lines right above a declaration, or use `#` for an ordinary comment
+133 | ## Broken: plant variables aren't documented.
+    | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+tests/doc/sample/garden.plum:138:1: warning[W0202]: this code block in a doc comment is never closed: end it with a `##` line of three backticks
+138 | ## ```plum
+    | ^~~~~~~~~~
+tests/doc/sample/garden.plum:142:1: warning[W0201]: this doc comment documents nothing: put it on the lines right above a declaration, or use `#` for an ordinary comment
+142 | ## Broken: nothing follows.
+    | ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+4 warnings
