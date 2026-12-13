@@ -41,6 +41,20 @@ How JSON and Plumlang values match:
 Writing also takes sets (as arrays) and tree objects (as objects of their
 fields; a weak field is written as what it refers to, or null).
 
+JSON `null` is `none`, so a `Json` that is null and a missing value are
+the same to `??`, `?.` and `if plant`. In particular `try json.parse(text)`
+is `none` both when `text` isn't JSON and when it is `null`; to tell them
+apart, catch the error instead:
+
+```plum
+try {
+    plant doc = json.parse(text)
+    drop(if doc.is_null() { "null" } else { "a value" })
+} catch e: ParseError {
+    drop("not JSON: {e.message}")
+}
+```
+
 ## Errors
 
 - `ParseError` from `parse`: the message gives the line and column, like
