@@ -16,7 +16,6 @@ Format for a new entry:
 
 ## Unreleased
 
-- **Docs**: docs/stdlib/json.md says that JSON `null` is `none`, so `try json.parse("null")` can't be told from a failure; catch `ParseError` to tell them apart (#271, which stays open for a fix).
 - **Changed**: assigning to a part of a string (`s[0] = "P"`, `s[0..2] += "x"`, `names[0][0] = "A"`) is error E0304 from `plum check` as well as `plum run`, with a hint to build a new string; `plum check` accepted it and `plum run` reported it as E0601, not supported yet (#268).
 - **Orchard**: `plum publish` in a package below the top of its git repository puts the package's directory in the publish link and suggests the tag `NAME-vVERSION`, so one repository can hold many packages (`--directory DIR` and `--tag TAG` choose others; docs/orchard.md, "Several packages in one repository").
 - **Packaging**: the Docker Hub image is `elixpo/plumlang` (it was to be `plumlang/plum`); `ghcr.io/plumlang/plum` is unchanged.
@@ -32,6 +31,7 @@ Format for a new entry:
 - **Language**: raw strings `r"..."` and `r"""..."""`: no escapes and no interpolation, for regular expressions, JSON and Windows paths (spec 2.6, with the alternatives considered) (#197).
 - **Language**: `match` arms may be separated by commas, so a short match fits on one line: `match t { Name(n) => n, else => "" }`; a trailing comma is allowed. `plum fmt` keeps a one-line match on one line when it fits in 100 characters and has no block arms, and otherwise puts one arm per line (#192).
 - **Language**: a format's width and precision can come from an int expression: `"{name:<{width}}"`, `"{x:>{w}.{digits}f}"`. A width outside 0 to 4096 or a precision outside 0 to 100 is a `ValueError` when the string is made; a `{...}` anywhere else in a format is E0220. New instruction `TO_STRING_SIZED` (#193).
+- **Docs**: docs/stdlib/json.md says that JSON `null` is `none`, so `try json.parse("null")` can't be told from a failure; catch `ParseError` to tell them apart (#271, which stays open for a fix).
 - **Language**: ranges take a step in `for` loops and `list(...)`: `for n in 99..=1 step -1`, `0..100 step 2`, `list(10..0 step -3)`. `step` is a keyword only right after a range. A step of 0 is E0431 when written as a number and a `ValueError` otherwise; a step elsewhere (a slice, `in`, a pattern) is E0431. Plain `a..b` loops compile as before. New instructions `FOR_STEP` and `FOR_STEP_NEXT` (#194).
 - **Compiler**: new warning W0402 for a `for` loop or `list(...)` over a range of numbers that is empty, like `for n in 99..0`, with how to count down (#194).
 - **Docs**: docs/bytecode.md's instruction table lists the instructions whose description takes two lines in opcodes.h (it left them out, so the numbers after them were off) (#194).
