@@ -60,6 +60,8 @@ static const PlumNativeFunction list_reference[] = {
     {"first", "(self: list[T]) -> T?", NULL, "the first item, or none if the list is empty"},
     {"last", "(self: list[T]) -> T?", NULL, "the last item, or none if the list is empty"},
     {"clear", "(self: list[T])", NULL, "remove every item (in place)"},
+    {"repeat", "(self: list[T], times: int) -> list[T]", NULL,
+     "the items that many times over: [0].repeat(3) is [0, 0, 0]"},
     {"reverse", "(self: list[T])", NULL,
      "reverse the order of the items in place; gives none (reversed() gives a new list)"},
     {"reversed", "(self: list[T]) -> list[T]", NULL, "a copy with the items in reverse order"},
@@ -223,8 +225,9 @@ static bool run_table_method(PlumMethod m, PlumValue *receiver, const PlumValue 
 }
 
 bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, int argc,
-                     PlumValue *result, char *error, size_t error_size) {
+                     PlumValue *result, PlumErrorKind *kind, char *error, size_t error_size) {
     *result = plum_none();
+    *kind = PLUM_ERROR_INDEX;
     if (methods[m].receiver != PLUM_RECEIVER_LIST) {
         if (run_table_method(m, receiver, args, result)) {
             return true;
@@ -292,6 +295,31 @@ bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, i
             *result = plum_retain(list->items[m == PLUM_METHOD_LIST_FIRST ? 0 : list->len - 1]);
         }
         return true;
+    case PLUM_METHOD_LIST_REPEAT: {
+        int64_t times = plum_as_int(args[0]);
+        *kind = PLUM_ERROR_VALUE;
+        if (times < 0) {
+            snprintf(error, error_size, "repeat(%lld): the count must be 0 or more",
+                     (long long)times);
+            return false;
+        }
+        if (list->len > 0 && (uint64_t)times > PLUM_MAX_LIST / list->len) {
+            snprintf(error, error_size,
+                     "repeat(%lld): the list would have more than %zu items, the most a list "
+                     "can hold",
+                     (long long)times, PLUM_MAX_LIST);
+            return false;
+        }
+        size_t n = list->len * (size_t)times;
+        PlumList *out = plum_list_new(n);
+        for (int64_t t = 0; list->len > 0 && t < times; t++) {
+            for (size_t i = 0; i < list->len; i++) {
+                out->items[out->len++] = plum_retain(list->items[i]);
+            }
+        }
+        *result = plum_obj(&out->obj);
+        return true;
+    }
     case PLUM_METHOD_LIST_REVERSED: {
         PlumList *copy = plum_list_new(list->len);
         for (size_t i = list->len; i > 0; i--) {
@@ -329,6 +357,7 @@ bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, i
             }
         }
         if (total > PLUM_MAX_STRING) {
+            *kind = PLUM_ERROR_VALUE;
             snprintf(error, error_size,
                      "join: the text would be longer than %zu bytes, the most a str can hold",
                      PLUM_MAX_STRING);

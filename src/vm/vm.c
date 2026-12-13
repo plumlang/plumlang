@@ -772,6 +772,29 @@ static bool call_builtin(VM *vm, PlumBuiltin id, int argc) {
         }
         result = read_line();
         break;
+    case PLUM_BUILTIN_LIST: {
+        /* list(low..high), or ..= when args[2] is good */
+        int64_t low = plum_as_int(args[0]), high = plum_as_int(args[1]);
+        bool inclusive = plum_as_bool(args[2]);
+        uint64_t count = 0;
+        if (high > low || (inclusive && high == low)) {
+            count = (uint64_t)high - (uint64_t)low + (inclusive ? 1u : 0u); /* wraps for INT64 */
+            if (count == 0 || count > PLUM_MAX_LIST) {
+                runtime_error(vm, PLUM_ERROR_VALUE,
+                              "list(%lld..%s%lld): the list would have more than %zu items, the "
+                              "most a list can hold",
+                              (long long)low, inclusive ? "=" : "", (long long)high, PLUM_MAX_LIST);
+                return false;
+            }
+        }
+        PlumList *out = plum_list_new((size_t)count);
+        for (uint64_t i = 0; i < count; i++) {
+            out->items[i] = plum_int(low + (int64_t)i);
+        }
+        out->len = (size_t)count;
+        result = plum_obj(&out->obj);
+        break;
+    }
     case PLUM_BUILTIN_COUNT:
         break;
     }
@@ -3466,11 +3489,12 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
                 SAVE_IP();
                 goto thrown;
             }
+            PlumErrorKind kind;
             bool ok = plum_run_method((PlumMethod)m, receiver, &vm->stack[vm->top - argc], argc,
-                                      &result, error, sizeof error);
+                                      &result, &kind, error, sizeof error);
             unwind_to(vm, vm->top - argc - (op == PLUM_OP_METHOD ? 1 : 0));
             if (!ok) {
-                FAIL(PLUM_ERROR_INDEX, "%s", error);
+                FAIL(kind, "%s", error);
             }
             push(vm, result);
             break;
@@ -3604,11 +3628,12 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
                 SAVE_IP();
                 goto thrown;
             }
+            PlumErrorKind kind;
             bool ok = plum_run_method((PlumMethod)m, receiver, &vm->stack[vm->top - (size_t)argc],
-                                      argc, &result, error, sizeof error);
+                                      argc, &result, &kind, error, sizeof error);
             unwind_to(vm, vm->top - (size_t)argc - (size_t)depth - under);
             if (!ok) {
-                FAIL(PLUM_ERROR_INDEX, "%s", error);
+                FAIL(kind, "%s", error);
             }
             push(vm, result);
             break;

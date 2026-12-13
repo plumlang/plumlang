@@ -21,6 +21,8 @@ Format for a new entry:
 - **CLI**: `plum stdlib list`, `map` and `set` list the methods of collections with their signatures and what they do, like `str`; the same text is on new pages docs/stdlib/list.md, map.md and set.md, and in the language server's completion and hover (#195).
 - **Language**: `list.reversed()` gives a reversed copy, beside `sorted()`. Using the `none` of a method that changes a collection in place says why: `xs.reverse().join("")` is "none has no field or method 'join': reverse() changes the list in place and gives none; use reversed() for a new list", and `plant ys = xs.sort()` says the same. New warning W0401 when `drop` is given a call that gives no value (`drop(xs.sort())` prints `none`) (#196).
 - **Language**: `list.first()` and `list.last()` give the first and last item as `T?` (`none` for an empty list). Indexes are never negative, for lists, strings and `Json` alike (spec 3.4); a negative index written as a number (`xs[-1]`, `j.at(-1)`) is now a compile error, E0430, that points to `last()` (#199).
+- **Language**: `[x].repeat(n)` makes a list of `n` copies (like `str.repeat`; `[x] * n` is an error that says so), and `list(a..b)` / `list(a..=b)` a `list[int]` of a range's numbers. Both throw `ValueError` past the list size limit (spec 11.4) (#198).
+- **Changed**: `join` making a text longer than a `str` can hold throws `ValueError`, as spec 11.4 says; it threw `IndexError` (#198).
 - **Changed**: `Json.at(-1)` gives null like any index out of range; it gave the last item before. Write `j.at(j.len() - 1)` (#199).
 ## v2.3.0 — 2026-11-26
 

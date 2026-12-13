@@ -279,7 +279,8 @@ typedef enum PlumOpcode {
     X(TYPE_OF, "type_of") \
     X(ASSERT, "assert")   \
     X(EXIT, "exit")       \
-    X(ASK, "ask")
+    X(ASK, "ask")         \
+    X(LIST, "list")
 
 typedef enum PlumBuiltin {
 #define PLUM_BUILTIN_ENUM(name, text) PLUM_BUILTIN_##name,

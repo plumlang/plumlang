@@ -31,6 +31,7 @@
     X(LIST_REVERSED, LIST, "reversed", false)                    \
     X(LIST_FIRST, LIST, "first", false)                          \
     X(LIST_LAST, LIST, "last", false)                            \
+    X(LIST_REPEAT, LIST, "repeat", false)                        \
     X(LIST_JOIN, LIST, "join", false)                            \
     X(LIST_MAP, LIST, "map", false)                              \
     X(LIST_FILTER, LIST, "filter", false)                        \
@@ -75,10 +76,10 @@ typedef enum PlumMethodReceiver {
  * variable's own slot, so a changing method copies a shared list into it
  * first, or a stack slot for a temporary. `args` are borrowed. On success
  * stores the result (with its own reference) and returns true; otherwise
- * writes the reason into `error`.
+ * writes the reason into `error`, and the error to throw into `kind`.
  */
 bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, int argc,
-                     PlumValue *result, char *error, size_t error_size);
+                     PlumValue *result, PlumErrorKind *kind, char *error, size_t error_size);
 
 /* Does method `m` call a function it is given (map, filter, ...)? The VM
  * runs those itself, since they call back into Plumlang code. */

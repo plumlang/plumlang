@@ -392,6 +392,8 @@ static PlumTy *list_method(Checker *c, PlumExpr *e, PlumTy *list, const char *na
         return method_type(c, c->t.none, NULL, NULL, false, NULL, NULL);
     case PLUM_METHOD_LIST_REVERSED:
         return method_type(c, list, NULL, NULL, false, NULL, NULL);
+    case PLUM_METHOD_LIST_REPEAT:
+        return method_type(c, list, "times", c->t.integer, false, NULL, NULL);
     case PLUM_METHOD_LIST_FIRST:
     case PLUM_METHOD_LIST_LAST:
         return method_type(c, plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, elem), NULL, NULL, false, NULL,
@@ -953,8 +955,24 @@ static PlumTy *call_conversion(Checker *c, PlumExpr *call, PlumSymbol *type) {
         return builtin_named(c, name) != NULL ? builtin_named(c, name) : c->t.error;
     }
     PlumExpr *arg = call->as.call.args[0].value;
-    PlumTy *t = check_expr(c, arg, NULL);
     char a[TYBUF];
+    if (strcmp(name, "list") == 0) {
+        /* list(0..n): the numbers of a range */
+        if (arg->kind != PLUM_EXPR_RANGE) {
+            PlumTy *t = check_expr(c, arg, NULL);
+            if (!plum_ty_is_loose(t)) {
+                plum_diag_error(c->diags, arg->span, "E0416",
+                                "list() makes a list of the numbers of a range, like list(0..n), "
+                                "not of %s",
+                                tx(t, a));
+            }
+            return plum_ty_wrap(&c->t, PLUM_TY_LIST, c->t.integer);
+        }
+        c->range_ok = arg;
+        check_expr(c, arg, NULL);
+        return plum_ty_wrap(&c->t, PLUM_TY_LIST, c->t.integer);
+    }
+    PlumTy *t = check_expr(c, arg, NULL);
     if (strcmp(name, "set") == 0) {
         if (t->kind == PLUM_TY_LIST) {
             return plum_ty_wrap(&c->t, PLUM_TY_SET, t->as.elem);
@@ -1415,6 +1433,13 @@ static PlumTy *binary_type(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, P
             plum_diag_error(c->diags, span, "E0403",
                             "can't multiply %s and %s; to repeat text use .repeat(n)", tx(l, a),
                             tx(r, b));
+            return c->t.error;
+        }
+        if (op == PLUM_TOK_STAR && (l->kind == PLUM_TY_LIST || r->kind == PLUM_TY_LIST)) {
+            plum_diag_error(c->diags, span, "E0403",
+                            "can't multiply %s and %s; to repeat a list use .repeat(n), like "
+                            "[0].repeat(n)",
+                            tx(l, a), tx(r, b));
             return c->t.error;
         }
         break;
@@ -2031,8 +2056,8 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
     case PLUM_EXPR_RANGE: {
         if (e != c->range_ok) {
             plum_diag_error(c->diags, e->span, "E0418",
-                            "a range can only be used in a for loop, a slice, with 'in' or as a "
-                            "match pattern; it isn't a value of its own");
+                            "a range can only be used in a for loop, a slice, with 'in', as a "
+                            "match pattern or in list(...); it isn't a value of its own");
         }
         PlumTy *lo = check_expr(c, e->as.range.low, c->t.integer);
         PlumTy *hi = check_expr(c, e->as.range.high, c->t.integer);
