@@ -16,6 +16,13 @@
 #include "util/intern.h"
 #include "vm/value.h"
 
+/* A coverage probe: a statement on `line` of module number `module` (an
+ * index into the modules given to plum_compile_modules). */
+typedef struct PlumCoverProbe {
+    uint32_t module;
+    uint32_t line;
+} PlumCoverProbe;
+
 typedef struct PlumCompiled {
     PlumFunction *main; /* the top level; NULL if there were errors */
     int global_count;   /* module variables and functions */
@@ -27,16 +34,25 @@ typedef struct PlumCompiled {
     int equals;           /* of equals, which lists of objects compare items with */
     int compare;          /* of compare, which sorting objects calls */
     int to_str_precision; /* of to_str_precision, for "{x:.2}" on an object */
+    /* The coverage probes of the modules compiled with `cover`: probe n is
+     * the COVER instruction with operand n, counted in
+     * PlumRunOptions.cover_hits[n]. None (NULL) without such modules. */
+    PlumCoverProbe *probes;
+    size_t probe_count;
 } PlumCompiled;
 
 PlumCompiled plum_compile(const PlumProgram *program, PlumInterner *names, PlumDiagList *diags);
 
-/* One module of a program: its syntax tree, where its errors go, and its
- * file (NULL for the program's own). */
+/* One module of a program: its syntax tree, where its errors go, its
+ * file (NULL for the program's own), and whether to count its lines. */
 typedef struct PlumCompileModule {
     const PlumProgram *program;
     PlumDiagList *diags;
     const char *path;
+    /* Put a COVER instruction before each statement, to count which lines
+     * run (plum test --coverage). Small functions aren't inlined then, so
+     * that their lines are counted too. */
+    bool cover;
 } PlumCompileModule;
 
 /* A program of several modules, imports first and the program's own file

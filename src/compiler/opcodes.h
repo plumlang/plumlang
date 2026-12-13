@@ -268,7 +268,9 @@
     X(RETURN, 0, "return the top value")                                                           \
     X(RETURN_LOCAL, 1, "return local slot [a]")                                                    \
     X(RETURN_ADD_INT, 0, "return a + b")                                                           \
-    X(RETURN_NONE, 0, "return none")
+    X(RETURN_NONE, 0, "return none")                                                               \
+    /* Tools: emitted only when asked for, never in a plain build */                               \
+    X(COVER, 2, "count a run of coverage probe [a] * 65536 + [b] (plum test --coverage)")
 
 typedef enum PlumOpcode {
 #define PLUM_OPCODE_ENUM(name, operands, doc) PLUM_OP_##name,

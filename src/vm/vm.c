@@ -2139,6 +2139,15 @@ static inline void release_values(PlumValue *from, PlumValue *to) {
     }
 }
 
+/* COVER: one more run of the probe its operands at `at` name. Out of the
+ * run loop, so that its case costs the other instructions nothing. */
+VM_NOINLINE static void count_probe(const PlumRunOptions *o, const uint8_t *at) {
+    uint32_t id = (uint32_t)plum_chunk_read_u16(at) << 16 | plum_chunk_read_u16(at + 2);
+    if (id < o->cover_count) {
+        o->cover_hits[id]++;
+    }
+}
+
 VM_NOINLINE static void release_objects(PlumValue *from, PlumValue *to) {
     for (PlumValue *v = to; v-- > from;) {
         if (plum_is_ref(*v)) {
@@ -4564,6 +4573,11 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             chunk = frame->fn->chunk;
             break;
         }
+        case PLUM_OP_COVER:
+            /* only in code compiled for plum test --coverage (cli/test.c) */
+            count_probe(vm->options, ip);
+            ip += 4;
+            break;
         case PLUM_OPCODE_COUNT:
         default:
             FAIL(PLUM_ERROR_ERROR, "internal error: unknown instruction %d", (int)op);
