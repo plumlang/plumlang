@@ -194,11 +194,12 @@ if command -v python3 >/dev/null 2>&1 && [ -z "$PLUM_ORCHARD_NO_HTTP" ]; then
     done
     if [ -n "$port" ]; then
         fresh
-        PLUM_DOWNLOAD_BASE="http://127.0.0.1:$port" check "upgrade over HTTP" 0 "from $current to 9\.9\.9" -- "$installed" upgrade
+        PLUM_DOWNLOAD_BASE="http://127.0.0.1:$port"
+        check "upgrade over HTTP" 0 "from $current to 9\.9\.9" -- "$installed" upgrade
         if [ "$target" != macos-universal ]; then
             expect "HTTP upgrade replaced the binary" replaced_by 9.9.9
         fi
-        PLUM_DOWNLOAD_BASE="http://127.0.0.1:$port" check "missing over HTTP" 1 "there is no release 9\.9\.7" -- "$installed" upgrade --version 9.9.7
+        check "missing over HTTP" 1 "there is no release 9\.9\.7" -- "$installed" upgrade --version 9.9.7
     else
         echo "upgrade: the HTTP server didn't start; HTTP tests skipped"
     fi
