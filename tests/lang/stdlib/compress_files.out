@@ -1,0 +1,11 @@
+good
+good
+good
+compress.decompress_file: this isn't gzip data: it doesn't start with 1f 8b
+bad
+compress.decompress_file: the output is over the limit of 10 bytes; pass a larger limit if the data is trusted
+bad
+compress.compress_file("DIR/missing.txt")
+compress.decompress_file("DIR/no/such/dir/x.txt")
+compress.compress_file("DIR/words.txt")
+compress.compress_file

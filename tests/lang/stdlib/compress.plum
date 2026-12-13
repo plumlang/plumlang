@@ -1,0 +1,131 @@
+# compress: checksums and data made by zlib and gzip (Python's zlib
+# module and GNU gzip), decoded; our own output, pinned and read back at
+# every level and format; and every error (files: compress_files.plum), from corrupt data made
+# by hand.
+seed compress
+seed hex
+
+branch check(name: str, got: str, want: str) {
+    if got == want {
+        drop("ok  ", name)
+    } else {
+        drop("BAD ", name, got, "want", want)
+    }
+}
+
+# ---- checksums: the published check values
+drop(compress.crc32("123456789"), compress.crc32(""), compress.crc32("The quick brown fox jumps over the lazy dog"))
+drop(compress.adler32("Wikipedia"), compress.adler32(""), compress.adler32("pedia", adler: compress.adler32("Wiki")))
+drop(compress.crc32("6789", crc: compress.crc32("12345")) == compress.crc32("123456789"))
+
+# ---- made by zlib and gzip
+check("zlib 'hello'", compress.decompress(hex.decode("789ccb48cdc9c90700062c0215"), format: "zlib"), "hello")
+check("raw fixed Huffman", compress.decompress(hex.decode("cb48cdc9c957c8402701"), format: "deflate"), "hello hello hello hello")
+check("raw stored", compress.decompress(hex.decode("010600f9ff73746f726564"), format: "deflate"), "stored")
+check("raw empty fixed block", compress.decompress(hex.decode("0300"), format: "deflate"), "")
+plant fox = "The quick brown fox jumps over the lazy dog. ".repeat(3) + "Pack my box with five dozen liquor jugs."
+check("raw dynamic Huffman", compress.decompress(hex.decode("b5cbc70180201005d1567e05d4e2c10640490656b250bddb84e779b33a8d58fd764225ea01865e1cf57e32a8e984c2f9927360272bb0fe8617c9ee1e508cba2f0ec637cd69ea80cbc74a895f9bc507"), format: "deflate"), fox)
+check("raw Huffman only", compress.decompress(hex.decode("05c1310100000803a02a56639a60fd0f416a9dd448ad937a"), format: "deflate"), "abracadabra abracadabra")
+check("gzip -n of 'hello\\n'", compress.gunzip(hex.decode("1f8b0800000000000003cb48cdc9c9e7020020303a3606000000")), "hello\n")
+check("gzip with every header field", compress.gunzip(hex.decode("1f8b081e00f1536502030400616200016e616d652e747874006120636f6d6d656e7400dfdc4b2d4b2daa5448cb4ccd49e10200345974ae0c000000")), "every field\n")
+check("gzip of two members", compress.gunzip(hex.decode("1f8b08000000000002ffcbcf4b5500004961ac23040000001f8b08000000000002ff2b29cf0700668aca1103000000")), "one two")
+
+# ---- our own output: the same bytes every time, and it reads back
+drop(hex.encode(compress.gzip("")))
+drop(hex.encode(compress.gzip("hello hello hello hello")))
+drop(hex.encode(compress.compress("hello", format: "zlib")))
+drop(hex.encode(compress.compress("hello", format: "deflate", level: 0)))
+drop(hex.encode(compress.compress("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", format: "deflate", level: 9)))
+
+# Round trips: text, all 256 bytes, noise, zeros, and a block repeated
+# exactly 32 KiB later (the farthest a match reaches); the sizes at levels
+# 0 to 9 pin the output.
+plant words = ""
+for i in 0..12000 {
+    words += "{i * 7919 % 1000} {["oak", "elm", "ash", "yew", "fir"][i % 5]} "
+}
+plant all_bytes = ""
+for i in 0..256 {
+    all_bytes += hex.decode("{i:0>2x}")
+}
+plant noise = ""
+plant x = 12345
+for i in 0..20000 {
+    x = (x * 1103515245 + 12345) % 2147483648
+    noise += hex.decode("{x // 65536 % 256:0>2x}")
+}
+plant block = ""
+for i in 0..300 {
+    block += hex.decode("{(i * 37 + 11) % 256:0>2x}")
+}
+plant zero = hex.decode("00")
+plant samples: list[str] = ["", "x", words, all_bytes.repeat(40), noise, zero.repeat(100000), block + zero.repeat(32468) + block]
+plant names = ["empty", "one byte", "words", "all bytes", "noise", "zeros", "32 KiB back"]
+for k in 0..len(samples) {
+    plant data = samples[k]
+    for format in ["gzip", "zlib", "deflate"] {
+        plant sizes: list[int] = []
+        plant same = good
+        for level in 0..10 {
+            plant packed = compress.compress(data, format: format, level: level)
+            sizes.push(packed.byte_len())
+            if compress.decompress(packed, format: format, limit: data.byte_len() + 1) != data {
+                same = bad
+            }
+        }
+        drop(names[k], data.byte_len(), format, same, sizes)
+    }
+}
+drop(compress.gunzip(compress.gzip(words) + compress.gzip(noise)) == words + noise)
+
+# ---- every error
+branch fails(what: () -> str) {
+    try {
+        drop("no error:", what())
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+
+# damaged gzip
+fails(() => compress.gunzip("hello"))
+fails(() => compress.gunzip(""))
+fails(() => compress.gunzip(hex.decode("1f8b08000000000002ffcb48cdc9c9070086a61036")))
+fails(() => compress.gunzip(hex.decode("1f8b08000000000002ffcb48cdc9c9070087a6103605000000")))
+fails(() => compress.gunzip(hex.decode("1f8b08000000000002ffcb48cdc9c9070086a6103605000001")))
+fails(() => compress.gunzip(hex.decode("1f8b07000000000002ffcb48cdc9c9070086a6103605000000")))
+fails(() => compress.gunzip(hex.decode("1f8b08200000000002ffcb48cdc9c9070086a6103605000000")))
+fails(() => compress.gunzip(hex.decode("1f8b08020000000002ff0000cb48cdc9c9070086a6103605000000")))
+fails(() => compress.gunzip(hex.decode("1f8b08000000000002ffcb48cdc9c9070086a610360500000078")))
+# damaged zlib
+fails(() => compress.decompress(hex.decode("789dcb48cdc9c90700062c0215"), format: "zlib"))
+fails(() => compress.decompress(hex.decode("7994cb48cdc9c90700062c0215"), format: "zlib"))
+fails(() => compress.decompress(hex.decode("8898cb48cdc9c90700062c0215"), format: "zlib"))
+fails(() => compress.decompress(hex.decode("78bbcb48cdc9c90700062c0215"), format: "zlib"))
+fails(() => compress.decompress(hex.decode("789ccb48cdc9c90700062c0214"), format: "zlib"))
+# damaged DEFLATE
+fails(() => compress.decompress(hex.decode("030200"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("731c03"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("73043e"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("07"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("0105000000"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("f50000"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("05002449"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("050024e9ffffff"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("050024e9ff6d"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("05000400"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("05c081000000000010000000000000000000000000000000000000000000000000000000000000000000"), format: "deflate"))
+fails(() => compress.decompress(hex.decode("4b4c4a060021"), format: "deflate"))
+# the limit: a 100 kB bomb of zeros in a few hundred bytes
+plant bomb = compress.gzip(zero.repeat(100000), level: 9)
+drop(bomb.byte_len() < 200, compress.gunzip(bomb, limit: 100000).byte_len())
+fails(() => compress.gunzip(bomb, limit: 99999))
+fails(() => compress.decompress(bomb, limit: 1000))
+# arguments
+fails(() => compress.compress("x", format: "zip"))
+fails(() => compress.decompress("x", format: "GZIP"))
+fails(() => compress.gzip("x", level: 10))
+fails(() => compress.compress("x", level: -1))
+fails(() => compress.gunzip("x", limit: 0))
+fails(() => "{compress.crc32("x", crc: -1)}")
+fails(() => "{compress.adler32("x", adler: 4294967296)}")

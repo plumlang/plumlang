@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_compress.plum:4: ValueError: compress.gunzip: there is data after the end of the gzip data
+  in <main>, line 4

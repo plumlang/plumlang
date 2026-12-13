@@ -1,0 +1,58 @@
+# compress: file to file, streamed, and the errors of files.
+seed compress
+seed fs
+
+plant words = ""
+for i in 0..12000 {
+    words += "{i * 7919 % 1000} {["oak", "elm", "ash", "yew", "fir"][i % 5]} "
+}
+
+# ---- files
+plant dir = fs.temp_dir() + "/plum-compress-golden"
+fs.make_dir(dir)
+fs.write(dir + "/words.txt", words)
+compress.compress_file(dir + "/words.txt", dir + "/words.txt.gz", level: 9)
+drop(compress.gunzip(fs.read(dir + "/words.txt.gz")) == words)
+compress.decompress_file(dir + "/words.txt.gz", dir + "/back.txt")
+drop(fs.read(dir + "/back.txt") == words)
+compress.compress_file(dir + "/words.txt", dir + "/words.z", format: "zlib", level: 1)
+compress.decompress_file(dir + "/words.z", dir + "/back.txt", format: "zlib")
+drop(fs.read(dir + "/back.txt") == words)
+
+branch fails(what: () -> str) {
+    try {
+        drop("no error:", what())
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+
+fails(() => {
+    compress.decompress_file(dir + "/words.txt", dir + "/nothing.txt")
+    return ""
+})
+drop(fs.exists(dir + "/nothing.txt"))
+fails(() => {
+    compress.decompress_file(dir + "/words.txt.gz", dir + "/small.txt", limit: 10)
+    return ""
+})
+drop(fs.exists(dir + "/small.txt"))
+
+# files that can't be read or written are IOErrors
+branch io_fails(what: () -> none) {
+    try {
+        what()
+        drop("no error")
+    } catch e: IOError {
+        drop(e.message.replace(dir, "DIR").split(": ")[0])
+    }
+}
+io_fails(() => compress.compress_file(dir + "/missing.txt", dir + "/x.gz"))
+io_fails(() => compress.decompress_file(dir + "/words.txt.gz", dir + "/no/such/dir/x.txt"))
+io_fails(() => compress.compress_file(dir + "/words.txt", dir + "/words.txt"))
+io_fails(() => compress.compress_file("", dir + "/x.gz"))
+
+for name in fs.list(dir) {
+    fs.remove(dir + "/" + name)
+}
+fs.remove(dir)
