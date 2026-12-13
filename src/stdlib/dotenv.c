@@ -363,19 +363,20 @@ static bool d_load(ARGS) {
         const PlumString *name = plum_as_string(e->key);
         const PlumString *value = plum_as_string(e->value);
         if (memchr(value->chars, '\0', value->len) != NULL) {
-            plum_release(map);
-            return plum_native_throw(n, PLUM_ERROR_VALUE,
-                                     "dotenv.load: the value of %s holds a zero byte, which an "
-                                     "environment variable can't",
-                                     name->chars);
+            plum_native_throw(n, PLUM_ERROR_VALUE,
+                              "dotenv.load: the value of %s holds a zero byte, which an "
+                              "environment variable can't",
+                              name->chars);
+            plum_release(map); /* after the message: the name is in the map */
+            return false;
         }
         if (!override && getenv(name->chars) != NULL) {
             continue;
         }
         if (!plum_os_set_env(name->chars, value->chars)) {
+            plum_native_throw(n, PLUM_ERROR_IO, "dotenv.load: %s couldn't be set", name->chars);
             plum_release(map);
-            return plum_native_throw(n, PLUM_ERROR_IO, "dotenv.load: %s couldn't be set",
-                                     name->chars);
+            return false;
         }
     }
     *result = map;
