@@ -1,0 +1,26 @@
+good good
+good
+6 -5 0 0.8936746510506359 18.12035290932848
+set([0, 5, 4, 1, 2, 3, 6])
+good good
+3.0 good
+good good str float
+4
+good list[str] [7] 4
+[] [] []
+2 good good list[str]
+good
+6
+good 9 good
+32 [] list[byte]
+good
+ValueError random.int: low 2 is above high 1
+ValueError random.secure_int: low 2 is above high 1
+ValueError random.float: low 2 is above high 1
+ValueError random.float: low and high must be finite
+ValueError random.sample: can't take 5 from a list of 4
+ValueError random.sample: can't take -1 from a list of 4
+ValueError random.secure_bytes: -1 is not 0 to 1048576 bytes
+ValueError random.secure_bytes: 1048577 is not 0 to 1048576 bytes
+IndexError random.choice: the list is empty
+IndexError random.secure_choice: the list is empty

@@ -1,0 +1,3 @@
+seed random
+plant jobs: list[str] = []
+drop(random.choice(jobs))
