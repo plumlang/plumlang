@@ -711,6 +711,15 @@ static const char *in_place_reason(const PlumExpr *e, char *buf, size_t size) {
     return buf;
 }
 
+/* Is `name` a method of the list, map or set type `t` that changes it in place? */
+static bool changes_in_place(const PlumTy *t, const char *name) {
+    PlumMethodReceiver r = t->kind == PLUM_TY_MAP   ? PLUM_RECEIVER_MAP
+                           : t->kind == PLUM_TY_SET ? PLUM_RECEIVER_SET
+                                                    : PLUM_RECEIVER_LIST;
+    int m = plum_method_find(r, name);
+    return m >= 0 && plum_method_mutates((PlumMethod)m);
+}
+
 /* a.b: a field, a method, a kind case, or a built-in member. */
 static PlumTy *check_field(Checker *c, PlumExpr *e) {
     PlumExpr *obj = e->as.field.object;
@@ -821,6 +830,16 @@ static PlumTy *check_field(Checker *c, PlumExpr *e) {
             plum_diag_error(c->diags, e->span, "E0415", "'%s' has no method '%s'", tx(t, a), name);
             return c->t.error;
         }
+    } else if (optional &&
+               (t->kind == PLUM_TY_LIST || t->kind == PLUM_TY_MAP || t->kind == PLUM_TY_SET) &&
+               changes_in_place(t, name)) {
+        /* A list, map or set is a value: ?. would change a copy (spec 3.3). */
+        const char *n = name_of(obj);
+        plum_diag_error(c->diags, e->span, "E0408",
+                        "'?.' can't call %s(), which changes %s in place; unwrap it with "
+                        "'if plant' and store the result back%s%s%s",
+                        name, tx(t, a), n ? " in '" : "", n ? n : "", n ? "'" : "");
+        return c->t.error;
     } else if (t->kind == PLUM_TY_LIST) {
         result = list_method(c, e, t, name);
         if (result == NULL) {
@@ -1159,9 +1178,10 @@ static PlumTy *call_constructor(Checker *c, PlumExpr *call, PlumSymbol *tree) {
  */
 static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
     PlumExpr *callee = e->as.call.callee;
-    if (callee->kind != PLUM_EXPR_FIELD || callee->as.field.optional) {
+    if (callee->kind != PLUM_EXPR_FIELD) {
         return NULL;
     }
+    bool optional = callee->as.field.optional; /* xs?.map(f): none when xs is none */
     const char *name = callee->as.field.name;
     bool map = strcmp(name, "map") == 0, reduce = strcmp(name, "reduce") == 0,
          sorted_by = strcmp(name, "sorted_by") == 0,
@@ -1170,6 +1190,9 @@ static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
         return NULL;
     }
     PlumTy *list = check_expr(c, callee->as.field.object, NULL);
+    if (optional && list->kind == PLUM_TY_OPTIONAL) {
+        list = list->as.elem;
+    }
     if (list->kind != PLUM_TY_LIST) {
         return NULL; /* reported (or not a list): the general path takes over */
     }
@@ -1244,7 +1267,7 @@ static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
     /* The compiler reads the call's parameter count from the callee's type. */
     callee->ty = reduce ? method_type(c, out, "f", f, false, "initial", acc)
                         : method_type(c, out, "f", f, false, NULL, NULL);
-    return out;
+    return optional ? plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, out) : out;
 }
 
 static bool is_int_like(const PlumTy *t);

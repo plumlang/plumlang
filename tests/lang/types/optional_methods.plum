@@ -1,0 +1,29 @@
+# ?. calls a method of an optional list, map or set (#301, spec 3.3).
+plant m: map[str, map[str, str]] = {"a": {"b": "c"}}
+drop(m.get("a")?.get("b"))
+drop(m.get("z")?.get("b"))
+drop(m.get("a")?.get("b") ?? "80")
+plant l: list[int]? = [3, 1, 2]
+drop(l?.first())
+drop(l?.map((x) => x * 10))
+drop(l?.filter((x) => x > 1))
+drop(l?.reduce((t, x) => t + x, 0))
+drop(l?.sorted_by((x) => -x))
+drop(l?.max_by((x) => x))
+drop(l?.sum())
+drop(l?.contains(2))
+drop(l?.sorted())
+plant n: list[int]? = none
+drop(n?.first())
+drop(n?.map((x) => x * 10))
+drop(n?.sum())
+plant s: set[str]? = set(["a"])
+drop(s?.contains("a"))
+plant e: set[str]? = none
+drop(e?.contains("a"))
+drop(type_of(l?.map((x) => "{x}")))
+branch noisy() -> int {
+    drop("computed")
+    return 1
+}
+drop(n?.contains(noisy()))

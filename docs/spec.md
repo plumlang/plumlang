@@ -372,6 +372,15 @@ if plant n = nickname {                   # unwrap
 drop(nickname?.upper())                   # none-safe call: a str?
 ```
 
+`x?.m(args)` calls any method of `x`'s type, a `str`, list, map, set,
+tree, `Json` or other value, when `x` isn't `none`; when it is, the result
+is `none` and the arguments aren't computed. The result is the method's
+result made optional, `T?` (a method that already gives `T?` gives `T?`,
+not `T??`), so calls chain: `config.get("server")?.get("port") ?? "80"`.
+A method that changes its list, map or set in place (`push`, `clear`, ...)
+can't be called through `?.`, since it would change a copy (E0408): unwrap
+the value with `if plant`, change it, and store it back.
+
 ### 3.4 Collections
 
 | Type | Literal | Notes |

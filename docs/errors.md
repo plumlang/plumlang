@@ -604,6 +604,9 @@ drop(nickname?.upper() ?? "none")   # fix
 if plant n = nickname { drop(n) }   # fix
 ```
 
+A method that changes a list, map or set in place, called through `?.`,
+is this error too: `?.` would change a copy (spec 3.3).
+
 ### E0409
 
 A type the checker can't work out: `none`, `[]` or `{:}` with nothing to

@@ -2502,13 +2502,14 @@ static void compile_key(Compiler *c, const PlumExpr *index_node) {
 static void compile_method(Compiler *c, const PlumExpr *e) {
     const PlumExpr *callee = e->as.call.callee;
     const PlumExpr *obj = callee->as.field.object;
-    const PlumTy *fty = callee->ty;
-    const PlumTy *rty = obj->ty;
+    bool optional = callee->as.field.optional; /* xs?.first(): none when xs is none */
+    const PlumTy *fty = optional ? unwrap_optional(callee->ty) : callee->ty;
+    const PlumTy *rty = optional ? unwrap_optional(obj->ty) : obj->ty;
     PlumMethodReceiver receiver = ty_is(rty, PLUM_TY_MAP)   ? PLUM_RECEIVER_MAP
                                   : ty_is(rty, PLUM_TY_SET) ? PLUM_RECEIVER_SET
                                                             : PLUM_RECEIVER_LIST;
     int m = plum_method_find(receiver, callee->as.field.name);
-    if (m < 0 || !ty_is(fty, PLUM_TY_FUNC) || callee->as.field.optional) {
+    if (m < 0 || !ty_is(fty, PLUM_TY_FUNC) || (optional && plum_method_mutates((PlumMethod)m))) {
         unsupported(c, e->span, "this method", 36);
         return;
     }
@@ -2524,6 +2525,15 @@ static void compile_method(Compiler *c, const PlumExpr *e) {
     }
     uint32_t line = e->span.line;
     uint16_t argc = (uint16_t)fty->as.func.param_count;
+    if (optional) {
+        /* the receiver, or none and nothing more: the arguments aren't computed */
+        compile_expr(c, obj);
+        size_t skip = emit_jump(c, PLUM_OP_JUMP_IF_NONE_KEEP, line);
+        compile_args(c, e, fty, NULL);
+        op2(c, PLUM_OP_METHOD, (uint16_t)m, argc, line);
+        patch_jump(c, skip, e->span);
+        return;
+    }
     PlumSymbol *place = plum_method_mutates((PlumMethod)m) ? place_of(c, obj) : NULL;
     if (place == NULL && plum_method_mutates((PlumMethod)m) && obj->kind == PLUM_EXPR_INDEX) {
         /* m["k"].push(x): change the item inside the variable in place */
@@ -2855,6 +2865,9 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
     }
     if (callee->kind == PLUM_EXPR_FIELD && !isdigit((unsigned char)callee->as.field.name[0])) {
         const PlumTy *rty = callee->as.field.object->ty;
+        if (callee->as.field.optional) {
+            rty = unwrap_optional((PlumTy *)rty); /* xs?.first() */
+        }
         if (ty_is(rty, PLUM_TY_LIST) || ty_is(rty, PLUM_TY_MAP) || ty_is(rty, PLUM_TY_SET)) {
             compile_method(c, e);
             return;
