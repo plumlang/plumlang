@@ -89,6 +89,9 @@ const PlumNativeConstant *plum_native_constant(const PlumNativeModule *m, const 
 /* A constant's type as Plumlang writes it: "int", "float" or "str". */
 const char *plum_native_constant_type(const PlumNativeConstant *k);
 
+/* Is `fn` a method, taking `self` first? (str.from_code doesn't.) */
+bool plum_native_takes_self(const PlumNativeFunction *fn);
+
 /* A function's number for CALL_NATIVE, and back. */
 int plum_native_id(const PlumNativeFunction *fn);
 const PlumNativeFunction *plum_native_by_id(int id);
@@ -160,6 +163,11 @@ static inline double plum_num(PlumValue v) {
 static inline PlumValue plum_str_value(const char *s, size_t len) {
     return plum_obj(&plum_string_new(s, len)->obj);
 }
+
+/* The code point of a one-character str, and the str of a code point, as
+ * utf8.code and utf8.char give them; `who` names the function in errors. */
+bool plum_utf8_code_of(PlumNative *n, const char *who, PlumValue text, PlumValue *result);
+bool plum_utf8_char_of(PlumNative *n, const char *who, int64_t code, PlumValue *result);
 
 /* The modules. */
 extern const PlumNativeModule plum_module_math;

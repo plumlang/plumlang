@@ -1,0 +1,2 @@
+tests/lang/strings/error_code.plum:1: ValueError: code(): the text has 4 characters; give exactly one
+  in <main>, line 1

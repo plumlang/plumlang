@@ -1,0 +1,6 @@
+# command: check
+drop("a".from_code(65))
+drop(str.upper("a"))
+drop(str.code("a"))
+drop(str.chr(65))
+drop(str.from_code("A"))

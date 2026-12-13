@@ -114,38 +114,45 @@ static bool invalid_error(PlumNative *n, const char *fn, size_t at) {
 }
 
 /* code(ch): the code point of a one-character string. */
-static bool u_code(ARGS) {
-    (void)argc;
-    const PlumString *s = plum_as_string(args[0]);
+bool plum_utf8_code_of(PlumNative *n, const char *who, PlumValue text, PlumValue *result) {
+    const PlumString *s = plum_as_string(text);
     if (s->len == 0) {
         return plum_native_throw(n, PLUM_ERROR_VALUE,
-                                 "utf8.code: the text is empty; give exactly one character");
+                                 "%s: the text is empty; give exactly one character", who);
     }
     uint32_t cp = 0;
     size_t bad = 0;
     size_t k = decode((const unsigned char *)s->chars, s->len, &cp, &bad);
     if (k == 0) {
-        return invalid_error(n, "utf8.code", 0);
+        return invalid_error(n, who, 0);
     }
     if (k != s->len) {
         return plum_native_throw(n, PLUM_ERROR_VALUE,
-                                 "utf8.code: the text has %zu characters; give exactly one",
+                                 "%s: the text has %zu characters; give exactly one", who,
                                  plum_utf8_length(s->chars, s->len));
     }
     *result = plum_int((int64_t)cp);
     return true;
 }
 
-/* char(code): the character with that code point. */
-static bool u_char(ARGS) {
+static bool u_code(ARGS) {
     (void)argc;
-    int64_t code = plum_as_int(args[0]);
+    return plum_utf8_code_of(n, "utf8.code", args[0], result);
+}
+
+/* char(code): the character with that code point. */
+bool plum_utf8_char_of(PlumNative *n, const char *who, int64_t code, PlumValue *result) {
     if (!is_scalar(code)) {
-        return code_error(n, "utf8.char", code);
+        return code_error(n, who, code);
     }
     char out[4];
     *result = plum_str_value(out, encode((uint32_t)code, out));
     return true;
+}
+
+static bool u_char(ARGS) {
+    (void)argc;
+    return plum_utf8_char_of(n, "utf8.char", plum_as_int(args[0]), result);
 }
 
 /* codes(text): every character's code point. */

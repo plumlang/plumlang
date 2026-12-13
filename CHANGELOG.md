@@ -23,6 +23,7 @@ Format for a new entry:
 - **Language**: `list.first()` and `list.last()` give the first and last item as `T?` (`none` for an empty list). Indexes are never negative, for lists, strings and `Json` alike (spec 3.4); a negative index written as a number (`xs[-1]`, `j.at(-1)`) is now a compile error, E0430, that points to `last()` (#199).
 - **Language**: `[x].repeat(n)` makes a list of `n` copies (like `str.repeat`; `[x] * n` is an error that says so), and `list(a..b)` / `list(a..=b)` a `list[int]` of a range's numbers. Both throw `ValueError` past the list size limit (spec 11.4) (#198).
 - **Language**: `max()` and `min()` give a list's largest and smallest item as `T?` (numbers, strings, or objects by `compare()`), `max_by(key)` / `min_by(key)` the item with the largest or smallest key, and `sum()` the total of an `int`, `byte` or `float` list; int overflow in `sum()` is an `OverflowError` (#200).
+- **Stdlib**: `str.is_upper()`, `is_lower()` and `is_alnum()` (ASCII, like `is_alpha`), `"A".code()` for a character's code point, and `str.from_code(65)`, called on the type, for the character of one, without `seed utf8` (#201).
 - **Changed**: `join` making a text longer than a `str` can hold throws `ValueError`, as spec 11.4 says; it threw `IndexError` (#198).
 - **Changed**: `Json.at(-1)` gives null like any index out of range; it gave the last item before. Write `j.at(j.len() - 1)` (#199).
 ## v2.3.0 — 2026-11-26
