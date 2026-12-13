@@ -1,0 +1,4 @@
+# An error after tail calls made from if-expression arms: the frame shows
+# once, with how many tail calls there were (spec 6.5, #275).
+branch boom(n: int) -> int => if n == 0 { 1 // n } else { boom(n - 1) }
+drop(boom(30))

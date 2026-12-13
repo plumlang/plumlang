@@ -1,0 +1,21 @@
+# A call of the function itself in an arm of an if or match expression
+# that is the value of a return is a tail call too (spec 6.5, #275).
+branch down(n: int) -> int => if n == 0 { 0 } else { down(n - 1) }
+drop(down(1_000_000))
+
+branch steps(n: int, acc: float) -> float {
+    return match n {
+        0 => acc
+        1, 2 => steps(n - 1, acc + 1.0)
+        else => steps(n - 2, acc + 0.5)
+    }
+}
+drop(steps(1_000_001, 0.0))
+
+# nested arms, and an arm that is not a call
+branch collatz(n: int, count: int) -> int => if n == 1 {
+    count
+} else {
+    if n % 2 == 0 { collatz(n // 2, count + 1) } else { collatz(3 * n + 1, count + 1) }
+}
+drop(collatz(27, 0))

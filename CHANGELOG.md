@@ -16,6 +16,7 @@ Format for a new entry:
 
 ## Unreleased
 
+- **Compiler**: a call of a function itself in an arm of an `if` or `match` expression that is the value of a `return` (or `=>` body) is a tail call (spec 6.5): `branch f(n: int) -> int => if n == 0 { 0 } else { f(n - 1) }` no longer reaches the stack limit. Traces show such calls once, "after N tail calls", as for `return f(...)` (#275).
 - **Changed**: assigning to a part of a string (`s[0] = "P"`, `s[0..2] += "x"`, `names[0][0] = "A"`) is error E0304 from `plum check` as well as `plum run`, with a hint to build a new string; `plum check` accepted it and `plum run` reported it as E0601, not supported yet (#268).
 - **Orchard**: `plum publish` in a package below the top of its git repository puts the package's directory in the publish link and suggests the tag `NAME-vVERSION`, so one repository can hold many packages (`--directory DIR` and `--tag TAG` choose others; docs/orchard.md, "Several packages in one repository").
 - **Packaging**: the Docker Hub image is `elixpo/plumlang` (it was to be `plumlang/plum`); `ghcr.io/plumlang/plum` is unchanged.

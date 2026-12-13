@@ -1,0 +1,3 @@
+tests/lang/functions/error_tail_trace_arms.plum:3: ZeroDivisionError: division by zero: 1 // 0
+  in boom, line 3 (after 30 tail calls)
+  in <main>, line 4

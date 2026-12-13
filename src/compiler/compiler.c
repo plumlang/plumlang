@@ -1960,7 +1960,16 @@ static bool compile_pattern(Compiler *c, const PlumExpr *p, uint16_t subject, si
  * order; the first that fits binds its names and runs the arm. A match
  * used as a value leaves the arm's value; otherwise it leaves none.
  */
+static void compile_return(Compiler *c, const PlumExpr *e, uint32_t line);
+static void compile_match_as(Compiler *c, const PlumExpr *e, bool tail);
+
 static void compile_match(Compiler *c, const PlumExpr *e) {
+    compile_match_as(c, e, false);
+}
+
+/* With `tail`, the match is the value of a return: each arm returns its
+ * own value, so a call of the function itself in an arm is a tail call. */
+static void compile_match_as(Compiler *c, const PlumExpr *e, bool tail) {
     uint32_t line = e->span.line;
     int saved = c->fs->next_slot;
     uint16_t subject = new_local(c, NULL, e->span);
@@ -1998,13 +2007,22 @@ static void compile_match(Compiler *c, const PlumExpr *e) {
         }
         plum_array_free(&to_body);
         if (value && arm->body->kind == PLUM_STMT_EXPR) {
-            compile_as(c, arm->body->as.expr, e->ty);
+            if (tail) {
+                compile_return(c, arm->body->as.expr, line);
+            } else {
+                compile_as(c, arm->body->as.expr, e->ty);
+            }
         } else {
             compile_stmt(c, arm->body); /* a block, or `=> throw E()`, which doesn't come back */
             op(c, PLUM_OP_NONE, line);
+            if (tail) {
+                op(c, PLUM_OP_RETURN, line);
+            }
         }
         c->fs->next_slot = arm_slots;
-        plum_array_push(&to_end, emit_jump(c, PLUM_OP_JUMP, line));
+        if (!tail) {
+            plum_array_push(&to_end, emit_jump(c, PLUM_OP_JUMP, line));
+        }
         if (next_arm != 0) {
             patch_jump(c, next_arm, arm->span);
         }
@@ -2013,6 +2031,9 @@ static void compile_match(Compiler *c, const PlumExpr *e) {
         }
     }
     op(c, PLUM_OP_NONE, line); /* no arm fit: only where the checker allows it */
+    if (tail) {
+        op(c, PLUM_OP_RETURN, line);
+    }
     for (size_t k = 0; k < to_end.len; k++) {
         patch_jump(c, to_end.items[k], e->span);
     }
@@ -3624,6 +3645,31 @@ static void compile_stmt(Compiler *c, const PlumStmt *s) {
     }
 }
 
+/* Does `e`, the value of a return, end in a call of the function itself:
+ * the call, or an arm of an if or match expression that does? */
+static bool tail_calls_self(Compiler *c, const PlumExpr *e) {
+    switch (e->kind) {
+    case PLUM_EXPR_CALL:
+        return self_call(c, e);
+    case PLUM_EXPR_IF:
+        return e->as.if_.otherwise != NULL &&
+               (tail_calls_self(c, e->as.if_.then) || tail_calls_self(c, e->as.if_.otherwise));
+    case PLUM_EXPR_MATCH:
+        if (e->ty == NULL || e->ty->kind == PLUM_TY_NONE) {
+            return false;
+        }
+        for (size_t i = 0; i < e->as.match.arm_count; i++) {
+            const PlumStmt *body = e->as.match.arms[i].body;
+            if (body->kind == PLUM_STMT_EXPR && tail_calls_self(c, body->as.expr)) {
+                return true;
+            }
+        }
+        return false;
+    default:
+        return false;
+    }
+}
+
 /*
  * return `e`. Outside a try, a local is returned straight from its slot
  * (RETURN_LOCAL), and a call of the function itself reuses the running
@@ -3638,6 +3684,19 @@ static void compile_return(Compiler *c, const PlumExpr *e, uint32_t line) {
     }
     if (c->fs->tries == NULL && self_call(c, e)) {
         compile_call_as(c, e, true);
+        return;
+    }
+    if (c->fs->tries == NULL && tail_calls_self(c, e)) {
+        /* return if c { a } else { b }: each arm is returned (spec 6.5) */
+        if (e->kind == PLUM_EXPR_IF) {
+            Jumps to_else = {0};
+            compile_cond(c, e->as.if_.cond, &to_else);
+            compile_return(c, e->as.if_.then, line);
+            patch_jumps(c, &to_else, e->span);
+            compile_return(c, e->as.if_.otherwise, line);
+        } else {
+            compile_match_as(c, e, true);
+        }
         return;
     }
     compile_as(c, e, c->result);
