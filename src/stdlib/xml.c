@@ -376,7 +376,7 @@ static bool xml_declaration(Parser *p) {
     size_t at = p->at;
     p->at += 5;
     Buf version = {0}, encoding = {0}, standalone = {0};
-    bool has_version, has_encoding, has_standalone;
+    bool has_version = false, has_encoding = false, has_standalone = false;
     bool ok = decl_attr(p, "version", &version, &has_version) &&
               decl_attr(p, "encoding", &encoding, &has_encoding) &&
               decl_attr(p, "standalone", &standalone, &has_standalone);
