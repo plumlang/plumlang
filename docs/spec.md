@@ -347,6 +347,7 @@ There is no truthiness: `if count {` is a type error; write `if count > 0 {`.
 | `str` | the text itself, without quotes |
 | `none` | `none` |
 | list, map, set | `[1, 2]`, `{"a": 1}`, `set([1, 2])`, with strings inside quoted |
+| tuple | `(1, "a")`, with strings inside quoted |
 | tree | its `to_str()` (trait `Show`), else `<TreeName>` |
 
 Values nested more than 256 deep (a long chain of kind values, say) print
@@ -376,7 +377,7 @@ drop(nickname?.upper())                   # none-safe call: a str?
 | Type | Literal | Notes |
 |---|---|---|
 | `list[T]` | `[1, 2, 3]`, `[]`, `[x].repeat(n)`, `list(a..b)` | Ordered, growable. Index from 0 |
-| `map[K, V]` | `{"a": 1}`, `{:}` | Keys are `int`, `str`, `bool`, `byte` or a `kind`; insertion order is kept |
+| `map[K, V]` | `{"a": 1}`, `{:}` | Keys are `int`, `str`, `bool`, `byte`, a `kind`, or a tuple of them (3.8); insertion order is kept |
 | `set[T]` | `set([1, 2])` | Unique values, insertion order kept |
 
 The empty literals `[]` and `{:}` need a type from context:
@@ -408,6 +409,11 @@ instead of an error, and `last()` says what it means.
 `(int, int) -> int` is the type of a function taking two `int`s and
 returning an `int`. `() -> none` takes nothing and returns nothing.
 
+Brackets around a single type are only brackets: `(int)` is `int`, and
+an optional function is written `((int) -> int)?` (without them, `(int)
+-> int?` returns an `int?`). With two or more types and no `->`, the
+brackets make a tuple type (3.8).
+
 ### 3.6 User-defined types
 
 `tree` declares a class (section 8), `trait` an interface (section 8.5),
@@ -424,6 +430,102 @@ plant count = 0                  # int, inferred
 plant ratio: float = 1           # float
 plant scores: list[int] = []
 ```
+
+### 3.8 Tuples
+
+A tuple holds two or more values side by side, each of its own type: a
+function can return several values without a tree declared for them.
+`(A, B)` is the type of a tuple of an `A` and a `B`, and `(a, b)` makes
+one.
+
+```plum
+branch divmod(a: int, b: int) -> (int, int) => (a // b, a % b)
+
+plant (q, r) = divmod(17, 5)      # q is 3, r is 2
+plant pair = (1, "one")           # (int, str)
+drop(pair.0)                      # 1
+drop(pair)                        # (1, "one")
+```
+
+**Making one.** A comma inside brackets makes a tuple: `(x)` is `x` in
+brackets, as in arithmetic, and `(x,)` and `()` are errors (E0221). A
+tuple has at most 255 items. An expected type reaches each item, so
+`plant t: (float, int?) = (1, 2)` stores `(1.0, 2)`.
+
+**Its items.** `t.0`, `t.1`, ... read the items, numbered from 0 as
+indexes are; the number is written out, so it is checked before the
+program runs (E0432 past the last item), and its type is known. `t?.1`
+reads an item of an optional tuple. A tuple never changes: `t.0 = 5` is an
+error (E0209); make a new tuple instead.
+
+**Taking one apart.** Names in brackets take a tuple apart, in `plant`,
+`root`, assignment and `for`; `_` leaves an item out, and brackets nest:
+
+```plum
+plant (q, r) = divmod(17, 5)
+root (LOW, HIGH) = (1, 10)
+plant ((x, y), label) = ((3, 4), "point")
+(a, b) = (b, a)                       # swaps: both values first, then the names
+plant (w, h): (float, float) = (2, 3) # the whole tuple's type, when needed
+
+for (name, score) in results { }
+for i, (name, score) in results.enumerate() { }
+for who, (won, lost) in table { }     # a map's values
+```
+
+The value must be a tuple with as many items as there are names (E0432);
+a name for an item of type `none`, as in `plant (a, b) = (none, 1)`,
+needs the type written (E0409). Assignment takes names only: `(a, b) =
+...` changes `a` and `b`, which must be `plant` variables.
+
+**Patterns.** In `match`, a tuple pattern has a pattern for each item
+(5.3). A name in it binds the item, unless it is a kind case or a `root`
+constant, which match by value as they do on their own:
+
+```plum
+branch where(p: (int, int)) -> str => match p {
+    (0, 0) => "origin"
+    (_, 0) => "on the x axis"
+    (x, y) => "at {x},{y}"
+}
+```
+
+A pattern of names and `_` only fits every tuple, like `_`; any other
+match on a tuple needs an `else` arm (E0503).
+
+**Values.** Tuples are values (11.1): passing one shares it, and since a
+tuple never changes, nothing is ever copied; a list inside one is copied
+on write, as anywhere. `==` compares tuples item by item (an `int` and a
+`float` by value), and `<`, `<=`, `>`, `>=` order them item by item when
+each pair of items is numbers or strings, so a list of such tuples can be
+`sort()`ed and has a `min()` and `max()`. Objects inside a tuple compare
+by identity, as inside a map or a kind's value. A tuple of `int`, `str`,
+`bool`, `byte`, kind values and tuples of them can be a map key or in a
+set. A tuple prints as written, `(1, "one")`; `type_of` gives its type, `(int, str)`;
+`json.stringify` writes it as an array, and nothing reads JSON back into
+a tuple.
+
+*Why these choices.*
+
+- *No one-item tuple, no empty one.* `(x,)` reads as a typo and `(x)`
+  must stay plain brackets; a function with nothing to return returns
+  `none`, so `()` isn't needed as a unit value.
+- *Numbered items.* `t.0` reads an item without naming a variable for
+  each, which a lambda such as `pairs.sorted_by((p) => p.1)` needs; it is
+  read-only, so a tuple stays a value that never changes. Rust, Swift and
+  Kotlin's `Pair` number items the same way.
+- *Trees aren't taken apart by position.* A tree's fields have names,
+  and the order they are declared in isn't part of what a tree promises;
+  `plant (x, y) = point` would break when a field is added or moved, and
+  a tree is shared, not a value. Read its fields by name, or give it a
+  method that returns a tuple.
+- *Tuples are for two or three values.* Past that, a tree with named
+  fields reads better at every use: `p.width` says more than `p.4`.
+
+`(1, 2)` returned and taken apart at once costs one small allocation:
+`UNPACK` moves the items out of a tuple nothing else holds, and a tuple
+written out where it is taken apart, `(a, b) = (b, a)`, is never made
+(docs/bytecode.md).
 
 ## 4. Variables and expressions
 
@@ -454,7 +556,8 @@ contains it. Names declared at the top level of a file belong to the module
 
 `=` assigns to a `plant` variable, a list element, a map entry or a field.
 Assignment is a statement, not an expression: `if x = 5 {` is a syntax
-error.
+error. `(a, b) = value` takes a tuple apart into existing variables
+(3.8).
 
 Compound assignment applies an operator and assigns:
 `+=` `-=` `*=` `/=` `//=` `%=` `**=` `&=` `|=` `^=` `<<=` `>>=`.
@@ -487,7 +590,8 @@ method (`plus`, `minus`, `times`, `divided_by`, `negate`; section 8.5).
 lists and maps compare element by element with `==`. Trees compare by
 identity unless they implement `Equal` (section 8.5). `<` `<=` `>` `>=`
 work on numbers, on strings, and on objects whose tree implements
-`Order` (a `compare` method, section 8.5).
+`Order` (a `compare` method, section 8.5). Tuples compare item by item
+(3.8).
 
 Comparisons do not chain: `a < b < c` is a syntax error; write
 `a < b and b < c`.
@@ -670,8 +774,9 @@ match shape {
 ```
 
 Patterns are literals, `kind` cases with their values (section 8.6), ranges
-(`0..10`), and `_`, which matches anything. `match` is also an expression
-when every arm is a single expression.
+(`0..10`), tuples of patterns (`(0, y)`, section 3.8), and `_`, which
+matches anything. `match` is also an expression when every arm is a single
+expression.
 
 Arms may also be separated by commas, so a short `match` fits on one line;
 a trailing comma is allowed, and a comma between arms on separate lines
@@ -707,6 +812,8 @@ for name in names { drop(name) }
 for i, name in names.enumerate() { drop("{i}: {name}") }
 
 for key, value in ages { drop("{key} is {value}") }
+
+for (x, y) in points { drop("{x},{y}") }     # each item a tuple, taken apart (3.8)
 ```
 
 The loop variable is a new constant on each iteration. A loop goes over
@@ -1278,8 +1385,8 @@ and `AssertError`. The errors the language itself raises are these:
 
 ### 11.1 Value types and reference types
 
-Numbers, booleans, `none`, strings, lists, maps, sets and kinds are
-**values**: assigning or passing one gives the receiver its own copy, so
+Numbers, booleans, `none`, strings, lists, maps, sets, tuples and kinds
+are **values**: assigning or passing one gives the receiver its own copy, so
 changing one never changes the other.
 
 ```plum
@@ -1371,7 +1478,7 @@ counted). "Still in use at exit" is what the run allocated and didn't
 free: more than 0 means objects left alive in reference cycles (find them
 with `--check-leaks`). Values made are counted by kind: strings, lists,
 maps, sets, tree objects, kind values, closures, captured variables, weak
-references, tasks and channels. Without `--mem-stats` nothing is counted
+references, tasks, channels and tuples. Without `--mem-stats` nothing is counted
 and the run costs the same.
 
 ## 12. Tasks and concurrency (Stage 5)

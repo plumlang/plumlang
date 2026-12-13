@@ -392,7 +392,11 @@ static void lex_number(Lexer *lx) {
     }
 
     bool is_float = false;
-    if (radix == 10) {
+    /* After `.`, a number is a tuple's item: `t.0.1` is item 1 of item 0,
+     * not `t` and the float 0.1. */
+    PlumTokenKind prev = last_kind(lx);
+    bool item = prev == PLUM_TOK_DOT || prev == PLUM_TOK_QUESTION_DOT;
+    if (radix == 10 && !item) {
         /* A fraction needs a digit after the point: `1..5` is a range. */
         if (peek(lx) == '.' && is_digit(peek_at(lx, 1))) {
             is_float = true;

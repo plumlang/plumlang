@@ -1,0 +1,7 @@
+tests/lang/tuples/error_match.plum:3:15: warning[W0502]: 'unused' is never used; write '_' in its place, or start its name with '_' to keep it
+3 |     plant (a, unused) = t
+  |               ^~~~~~
+tests/lang/tuples/error_match.plum:4:5: error[E0503]: a match on (int, int) can't list every value; add an 'else' arm for the rest
+4 |     match t {
+  |     ^~~~~~~~~
+1 error and 1 warning

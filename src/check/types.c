@@ -47,6 +47,17 @@ PlumTy *plum_ty_named(PlumTypes *types, PlumTyKind kind, PlumSymbol *decl) {
     return t;
 }
 
+PlumTy *plum_ty_tuple(PlumTypes *types, PlumTy *const *items, size_t count) {
+    PlumTy *t = plum_ty_new(types, PLUM_TY_TUPLE);
+    t->as.tuple.items =
+        plum_arena_alloc_zeroed(types->arena, (count ? count : 1) * sizeof(PlumTy *));
+    for (size_t i = 0; i < count; i++) {
+        t->as.tuple.items[i] = items[i];
+    }
+    t->as.tuple.count = count;
+    return t;
+}
+
 bool plum_ty_is_loose(const PlumTy *t) {
     return t == NULL || t->kind == PLUM_TY_ERROR || t->kind == PLUM_TY_UNKNOWN ||
            t->kind == PLUM_TY_NEVER;
@@ -98,9 +109,55 @@ bool plum_ty_equal(const PlumTy *a, const PlumTy *b) {
         return same_decl(a->as.decl, b->as.decl);
     case PLUM_TY_HANDLE:
         return strcmp(a->as.handle, b->as.handle) == 0;
+    case PLUM_TY_TUPLE:
+        if (a->as.tuple.count != b->as.tuple.count) {
+            return false;
+        }
+        for (size_t i = 0; i < a->as.tuple.count; i++) {
+            if (!plum_ty_equal(a->as.tuple.items[i], b->as.tuple.items[i])) {
+                return false;
+            }
+        }
+        return true;
     default:
         return true;
     }
+}
+
+bool plum_ty_hashable(const PlumTy *t) {
+    switch (t->kind) {
+    case PLUM_TY_INT:
+    case PLUM_TY_STR:
+    case PLUM_TY_BOOL:
+    case PLUM_TY_BYTE:
+    case PLUM_TY_KIND:
+        return true;
+    case PLUM_TY_TUPLE:
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            if (!plum_ty_is_loose(t->as.tuple.items[i]) &&
+                !plum_ty_hashable(t->as.tuple.items[i])) {
+                return false;
+            }
+        }
+        return true;
+    default:
+        return plum_ty_is_loose(t);
+    }
+}
+
+bool plum_ty_ordered(const PlumTy *t) {
+    if (plum_ty_is_loose(t) || plum_ty_is_numeric(t) || t->kind == PLUM_TY_STR) {
+        return true;
+    }
+    if (t->kind != PLUM_TY_TUPLE) {
+        return false;
+    }
+    for (size_t i = 0; i < t->as.tuple.count; i++) {
+        if (!plum_ty_ordered(t->as.tuple.items[i])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static void lineage_from(const PlumSymbol *decl, bool traits_only, PlumLineage *out, int depth) {
@@ -164,12 +221,42 @@ static bool json_able(const PlumTy *t) {
     case PLUM_TY_LIST:
     case PLUM_TY_OPTIONAL:
         return json_able(t->as.elem);
+    case PLUM_TY_TUPLE: /* written as an array */
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            if (!json_able(t->as.tuple.items[i])) {
+                return false;
+            }
+        }
+        return true;
     case PLUM_TY_MAP:
         return (t->as.map.key->kind == PLUM_TY_STR || plum_ty_is_loose(t->as.map.key)) &&
                json_able(t->as.map.value);
     default:
         return false;
     }
+}
+
+/* Does a value of `from` need changing to be a `to`: an int becoming a
+ * float, perhaps inside an optional or a tuple? */
+static bool converts(const PlumTy *from, const PlumTy *to) {
+    if (plum_ty_is_loose(from) || plum_ty_is_loose(to)) {
+        return false;
+    }
+    if (to->kind == PLUM_TY_OPTIONAL) {
+        return converts(from->kind == PLUM_TY_OPTIONAL ? from->as.elem : from, to->as.elem);
+    }
+    if (to->kind == PLUM_TY_FLOAT) {
+        return from->kind == PLUM_TY_INT || from->kind == PLUM_TY_BYTE;
+    }
+    if (to->kind == PLUM_TY_TUPLE && from->kind == PLUM_TY_TUPLE &&
+        from->as.tuple.count == to->as.tuple.count) {
+        for (size_t i = 0; i < to->as.tuple.count; i++) {
+            if (converts(from->as.tuple.items[i], to->as.tuple.items[i])) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 bool plum_ty_assignable(const PlumTy *from, const PlumTy *to) {
@@ -193,6 +280,20 @@ bool plum_ty_assignable(const PlumTy *from, const PlumTy *to) {
     }
     if (from->kind == PLUM_TY_TREE && (to->kind == PLUM_TY_TREE || to->kind == PLUM_TY_TRAIT)) {
         return plum_tree_extends(from->as.decl, to->as.decl);
+    }
+    if (from->kind == PLUM_TY_TUPLE && to->kind == PLUM_TY_TUPLE) {
+        /* A tuple can't change, so (Dog, int) is a (Animal, int?); but an
+         * existing (int, int) would need its items changed to be (float, int). */
+        if (from->as.tuple.count != to->as.tuple.count) {
+            return false;
+        }
+        for (size_t i = 0; i < to->as.tuple.count; i++) {
+            const PlumTy *f = from->as.tuple.items[i], *t = to->as.tuple.items[i];
+            if (!plum_ty_assignable(f, t) || converts(f, t)) {
+                return false;
+            }
+        }
+        return true;
     }
     if (from->kind == PLUM_TY_LIST && to->kind == PLUM_TY_LIST) {
         /* A list of Dogs where a list of Animals is read (spec 8.4). */
@@ -283,6 +384,16 @@ static void text(const PlumTy *t, char *buf, size_t size, size_t *len) {
             text(t->as.elem, buf, size, len);
             put(buf, size, len, "?");
         }
+        return;
+    case PLUM_TY_TUPLE:
+        put(buf, size, len, "(");
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            if (i > 0) {
+                put(buf, size, len, ", ");
+            }
+            text(t->as.tuple.items[i], buf, size, len);
+        }
+        put(buf, size, len, ")");
         return;
     case PLUM_TY_FUNC:
         put(buf, size, len, "(");

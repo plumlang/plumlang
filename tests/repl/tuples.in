@@ -1,0 +1,13 @@
+# Tuples at the prompt (#191): values, their types, taking them apart.
+(1, "a")
+branch divmod(a: int, b: int) -> (int, int) => (a // b, a % b)
+divmod(17, 5)
+plant (q, r) = divmod(17, 5)
+q + r
+plant pair = (2.5, [1, 2])
+pair.1
+(q, r) = (r, q)
+"{q} {r}"
+for (k, v) in [(1, "x"), (2, "y")] {
+    drop("{k}={v}")
+}

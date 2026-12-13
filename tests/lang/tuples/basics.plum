@@ -1,0 +1,54 @@
+# Tuples (spec 3.8): values of two or more items of their own types,
+# their items by number, printing, equality and order.
+seed json
+
+branch divmod(a: int, b: int) -> (int, int) => (a // b, a % b)
+
+plant pair = (1, "one")
+drop(pair)
+drop(pair.0)
+drop(pair.1)
+drop(str(pair))
+drop("pair is {pair}, padded [{pair:>12}]")
+drop(type_of(pair))
+drop(divmod(17, 5))
+
+# Nested tuples; t.0.1 is item 1 of item 0.
+plant nested = ((1, 2), ("a", [3, 4]))
+drop(nested.0.1)
+drop(nested.1.1[0])
+
+# Every kind of value can be an item; strings are quoted inside.
+plant mixed = (1, "two", 3.0, good, none, [5], {"six": 6}, set([7]), (8, 9))
+drop(mixed)
+drop(mixed.8.1)
+
+# An expected type reaches the items: (1, 2) can be a (float, int?).
+plant widened: (float, int?) = (1, 2)
+drop(widened)
+plant later: (int, str)? = none
+drop(later)
+later = (3, "c")
+drop(later?.1)
+
+# (x) is x in brackets, not a tuple.
+drop((5))
+
+# Equality item by item; ints and floats by value.
+drop((1, 2) == (1, 2))
+drop((1, 2) != (1, 3))
+drop((1, 2.0) == (1.0, 2))
+drop(((1, [2, 3]), {"k": (1, 2)}) == ((1, [2, 3]), {"k": (1, 2)}))
+
+# Order item by item, for numbers and strings.
+drop((1, 2) < (1, 3))
+drop((2, 0) > (1, 99))
+drop(("b", 1) >= ("a", 9))
+drop((1, "a") <= (1, "a"))
+
+# An item can be a function.
+plant op = ((x: int) => x * 2, "double")
+drop("{op.1}: {op.0(21)}")
+
+# A tuple is written as a JSON array.
+drop(json.stringify((1, "a", [good], (2.5, none))))

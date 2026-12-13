@@ -235,6 +235,9 @@ static void disassemble_chunk(FILE *out, const PlumFunction *fn) {
         case PLUM_OP_CALL_BUILTIN:
             fprintf(out, " %s %u", plum_builtin_name((PlumBuiltin)a), b);
             break;
+        case PLUM_OP_ORDER_TUPLE:
+            fprintf(out, " %u  ; %s", a, a == 0 ? "<" : a == 1 ? "<=" : a == 2 ? ">" : ">=");
+            break;
         case PLUM_OP_BUILD_TEXT:
             fprintf(out, " %u %u  ; ", a, b);
             print_constant(out, chunk->constants.items[b]);

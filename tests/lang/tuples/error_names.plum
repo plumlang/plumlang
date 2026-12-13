@@ -1,0 +1,12 @@
+# command: check
+root (k, l) = (1, 2)
+k = 3
+plant (a, a) = (1, 2)
+branch f(p: int) {
+    plant q = 0
+    (p, q) = (1, 2)
+}
+match (1, 2) {
+    (_, nothing_here) => drop(nothing_here)
+}
+drop(nothing_here)

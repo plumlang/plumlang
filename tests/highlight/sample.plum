@@ -136,10 +136,20 @@ plant node = Leaf(1)
 drop(node is Named, int("42"), float(3), str(good), count as float)
 plant parent_name = node.parent?.name() ?? "orphan"
 
+# Tuples: a type, a value, items by number, taking one apart
+branch divmod(a: int, b: int) -> (int, int) => (a // b, a % b)
+plant (whole, rest) = divmod(17, 5)
+plant pair: (str, float?) = ("pi", 3.14)
+(whole, rest) = (rest, whole)
+plant where = match (whole, rest) { (0, _) => pair.0, (_, n) => "{n}" }
+for i, (name, size) in [("a", 1)].enumerate() {
+    drop(i, name, size, pair.1)
+}
+
 # Tasks
 plant job = spawn ((n: int) => n * 2)(21)
 drop(job.wait(), j.parse("1"))
 
 drop(scores, numbers, floats, flags, escapes, greeting, formats, nested, hash, block, poem)
 drop(sized, pattern, folder, doc, raw_block)
-drop(math_ops, bits, tests, safe, label, short, parent_name, must(1))
+drop(math_ops, bits, tests, safe, label, short, parent_name, must(1), where)

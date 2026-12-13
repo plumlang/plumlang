@@ -1,0 +1,10 @@
+# command: ast
+plant pair: (int, str) = (1, "a")
+plant inner = (1)
+plant f: ((int) -> int)? = none
+plant g: (int) -> (int, int) = (n) => (n, n)
+plant (a, (b, _)) = (1, (2, 3))
+(a, b) = (b, a)
+drop(pair.0, pair?.1, nested.0.1)
+for i, (x, y) in points.enumerate() { }
+match pair { (1, s) => s, else => "" }

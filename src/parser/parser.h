@@ -23,9 +23,10 @@ typedef struct PlumParser {
     PlumArena *arena;
     PlumInterner *names;
     PlumDiagList *diags;
-    bool panic; /* an error was reported; stay quiet until resynchronised */
-    int depth;  /* how deep the syntax tree being built is (PLUM_MAX_NESTING) */
-    bool arm;   /* parsing the statement of a match arm: a ',' also ends it */
+    bool panic;   /* an error was reported; stay quiet until resynchronised */
+    int depth;    /* how deep the syntax tree being built is (PLUM_MAX_NESTING) */
+    bool arm;     /* parsing the statement of a match arm: a ',' also ends it */
+    bool pattern; /* parsing a match pattern: `(a, b) =>` is a tuple, not a lambda */
 } PlumParser;
 
 /*
@@ -40,6 +41,9 @@ typedef struct PlumParser {
  * have (E0219), and the most fields a tree may have with its parents'
  * (E0429): calls are compiled for up to this many arguments. */
 #define PLUM_MAX_PARAMS 255
+
+/* The most items a tuple may have (E0221). */
+#define PLUM_MAX_TUPLE 255
 
 /* `tokens` must end with EOF, as plum_lex leaves them. */
 void plum_parser_init(PlumParser *p, const PlumTokenList *tokens, PlumArena *arena,

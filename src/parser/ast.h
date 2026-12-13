@@ -28,6 +28,7 @@ typedef enum PlumTypeKind {
     PLUM_TYPE_NAME,     /* int, Account, list[int], map[str, int] */
     PLUM_TYPE_OPTIONAL, /* T? */
     PLUM_TYPE_FUNC,     /* (A, B) -> R */
+    PLUM_TYPE_TUPLE,    /* (A, B) */
     PLUM_TYPE_ERROR,
 } PlumTypeKind;
 
@@ -48,6 +49,10 @@ struct PlumType {
             size_t param_count;
             PlumType *result; /* NULL: returns none */
         } func;
+        struct {
+            PlumType **items;
+            size_t count; /* 2 or more */
+        } tuple;
     } as;
 };
 
@@ -67,6 +72,7 @@ typedef enum PlumExprKind {
     PLUM_EXPR_SUPER,
     PLUM_EXPR_LIST,
     PLUM_EXPR_MAP,
+    PLUM_EXPR_TUPLE,  /* (a, b): its items in as.list; also a destructuring pattern */
     PLUM_EXPR_UNARY,  /* - ~ not */
     PLUM_EXPR_BINARY, /* arithmetic, comparison, and/or, ??, in */
     PLUM_EXPR_RANGE,  /* a..b, a..=b, a..b step s */
@@ -179,8 +185,8 @@ struct PlumExpr {
         } index;
         struct {
             PlumExpr *object;
-            const char *name;
-            bool optional; /* ?. */
+            const char *name; /* a tuple's item: its number, "0", "1", ... */
+            bool optional;    /* ?. */
         } field;
         struct {
             PlumParam *params;
@@ -269,15 +275,17 @@ struct PlumStmt {
     PlumStmtKind kind;
     PlumSpan span;
     /* After resolution: what DECL, IF_PLANT, BRANCH, TREE, TRAIT and KIND
-     * declare, and FOR's first name; symbol2 is FOR's second name. */
+     * declare, and FOR's first name; symbol2 is FOR's second name. The
+     * names in a pattern have their symbols on their NAME expressions. */
     PlumSymbol *symbol;
     PlumSymbol *symbol2;
     union {
         PlumExpr *expr; /* EXPR, THROW; RETURN (NULL: bare return) */
         struct {
-            bool constant; /* root */
-            const char *name;
-            PlumType *type; /* NULL: inferred */
+            bool constant;     /* root */
+            const char *name;  /* NULL when it destructures */
+            PlumExpr *pattern; /* plant (a, b) = ...: a TUPLE of names, `_` and TUPLEs */
+            PlumType *type;    /* NULL: inferred */
             PlumExpr *value;
         } decl;
         struct {
@@ -301,8 +309,12 @@ struct PlumStmt {
             PlumStmt *body;
         } while_;
         struct {
-            const char *first;  /* `for x in` / `for i, x in` */
-            const char *second; /* NULL with one name */
+            const char *first;  /* `for x in` / `for i, x in`; NULL for a pattern */
+            const char *second; /* NULL with one name, or for a pattern */
+            /* `for (k, v) in`, `for i, (a, b) in`: a TUPLE pattern in the
+             * place of a name, or NULL */
+            PlumExpr *first_pattern;
+            PlumExpr *second_pattern;
             PlumExpr *iterable;
             PlumStmt *body;
         } for_;

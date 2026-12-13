@@ -1,0 +1,17 @@
+# command: fmt --stdout
+# plum fmt writes tuples, their types and the patterns that take them apart
+# with one space after each comma, and keeps a long one on its lines.
+branch divmod(a:int,b:int)->(int,int)=>(a//b,a%b)
+plant (q,r)=divmod(17,5)
+plant ((x,y),_)=((1,2),"z")
+(q , r) = (r , q)
+plant table:map[(int,int),list[(str,float?)]]={:}
+plant f:((int)->int)?=none
+for i,(name,score) in [("a",1),("b",2)].enumerate(){
+    drop("{i} {name} {score}")
+}
+plant long = (
+    "first item",
+    "second item"
+)
+drop(long.0)

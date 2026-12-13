@@ -23,6 +23,12 @@ void plum_print_type(FILE *out, const PlumType *type) {
         }
         break;
     case PLUM_TYPE_OPTIONAL:
+        if (type->as.optional->kind == PLUM_TYPE_FUNC) {
+            fputc('(', out); /* ((int) -> int)? */
+            plum_print_type(out, type->as.optional);
+            fputs(")?", out);
+            break;
+        }
         plum_print_type(out, type->as.optional);
         fputc('?', out);
         break;
@@ -36,6 +42,16 @@ void plum_print_type(FILE *out, const PlumType *type) {
         }
         fputs(") -> ", out);
         plum_print_type(out, type->as.func.result);
+        break;
+    case PLUM_TYPE_TUPLE:
+        fputc('(', out);
+        for (size_t i = 0; i < type->as.tuple.count; i++) {
+            if (i > 0) {
+                fputs(", ", out);
+            }
+            plum_print_type(out, type->as.tuple.items[i]);
+        }
+        fputc(')', out);
         break;
     case PLUM_TYPE_ERROR:
         fputs("<error>", out);
@@ -119,6 +135,11 @@ static void print_expr(FILE *out, const PlumExpr *e, int indent) {
         break;
     case PLUM_EXPR_LIST:
         fputs("(list", out);
+        print_list(out, e->as.list.items, e->as.list.count, indent);
+        fputc(')', out);
+        break;
+    case PLUM_EXPR_TUPLE:
+        fputs("(tuple", out);
         print_list(out, e->as.list.items, e->as.list.count, indent);
         fputc(')', out);
         break;
@@ -312,7 +333,12 @@ static void print_stmt(FILE *out, const PlumStmt *s, int indent) {
         print_expr(out, s->as.expr, indent);
         break;
     case PLUM_STMT_DECL:
-        fprintf(out, "(%s %s", s->as.decl.constant ? "root" : "plant", s->as.decl.name);
+        fprintf(out, "(%s ", s->as.decl.constant ? "root" : "plant");
+        if (s->as.decl.pattern != NULL) {
+            print_expr(out, s->as.decl.pattern, indent);
+        } else {
+            fputs(s->as.decl.name, out);
+        }
         if (s->as.decl.type != NULL) {
             fputs(": ", out);
             plum_print_type(out, s->as.decl.type);
@@ -363,8 +389,16 @@ static void print_stmt(FILE *out, const PlumStmt *s, int indent) {
         fputc(')', out);
         break;
     case PLUM_STMT_FOR:
-        fprintf(out, "(for %s", s->as.for_.first);
-        if (s->as.for_.second != NULL) {
+        fputs("(for ", out);
+        if (s->as.for_.first_pattern != NULL) {
+            print_expr(out, s->as.for_.first_pattern, indent);
+        } else {
+            fputs(s->as.for_.first, out);
+        }
+        if (s->as.for_.second_pattern != NULL) {
+            fputs(", ", out);
+            print_expr(out, s->as.for_.second_pattern, indent);
+        } else if (s->as.for_.second != NULL) {
             fprintf(out, ", %s", s->as.for_.second);
         }
         fputc(' ', out);

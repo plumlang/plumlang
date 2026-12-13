@@ -74,6 +74,18 @@ static PlumExpr *lone_expr(const PlumModule *entry) {
  * flow check's "never used" (W0502) doesn't apply to them; only to the
  * locals of its functions.
  */
+/* Is one of the names of pattern `p` (plant (a, b) = ...) at `offset`? */
+static bool names_at(const PlumExpr *p, uint32_t offset) {
+    for (size_t i = 0; p != NULL && i < p->as.list.count; i++) {
+        const PlumExpr *item = p->as.list.items[i];
+        if ((item->kind == PLUM_EXPR_TUPLE && names_at(item, offset)) ||
+            (item->kind == PLUM_EXPR_NAME && item->span.offset == offset)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void drop_unused_warnings(PlumModule *entry) {
     PlumDiagList *diags = &entry->diags;
     size_t kept = 0;
@@ -82,8 +94,9 @@ static void drop_unused_warnings(PlumModule *entry) {
         bool top_level = false;
         for (size_t k = 0; k < entry->program.count && strcmp(d->code, "W0502") == 0; k++) {
             const PlumStmt *s = entry->program.stmts[k];
-            top_level =
-                top_level || (s->kind == PLUM_STMT_DECL && s->span.offset == d->span.offset);
+            top_level = top_level || (s->kind == PLUM_STMT_DECL &&
+                                      (s->span.offset == d->span.offset ||
+                                       names_at(s->as.decl.pattern, d->span.offset)));
         }
         if (top_level) {
             plum_free(d->message);

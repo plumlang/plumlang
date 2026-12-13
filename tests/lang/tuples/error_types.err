@@ -1,0 +1,43 @@
+tests/lang/tuples/error_types.plum:3:7: error[E0432]: (int, int) has 2 items, but 3 names take it apart
+ 3 | plant (a, b, c) = divmod(1, 2)
+   |       ^~~~~~~~~
+tests/lang/tuples/error_types.plum:4:7: error[E0432]: only a tuple can be taken apart into names, but this is int
+ 4 | plant (d, e) = 5
+   |       ^~~~~~
+tests/lang/tuples/error_types.plum:6:6: error[E0432]: (int, int) has 2 items, numbered from 0; there is no item 2
+ 6 | drop(t.2)
+   |      ^~~
+tests/lang/tuples/error_types.plum:7:6: error[E0432]: only a tuple has numbered items, like 'pair.0'; list[int] has none
+ 7 | drop([1].0)
+   |      ^~~~~
+tests/lang/tuples/error_types.plum:8:8: error[E0409]: can't tell the type of 'f' from none; give the tuple's type, like ': (str?, int)'
+ 8 | plant (f, g) = (none, 1)
+   |        ^
+tests/lang/tuples/error_types.plum:10:7: error[E0408]: this may be none (it is (int, int)?); check it with 'if plant' before taking it apart
+10 | plant (h, i) = maybe
+   |       ^~~~~~
+tests/lang/tuples/error_types.plum:11:15: error[E0402]: map keys must be int, str, bool, byte, a kind or a tuple of them, not (int, list[int])
+11 | plant keys = {(1, [2]): 3}
+   |               ^~~~~~~~
+tests/lang/tuples/error_types.plum:12:6: error[E0403]: can't order (int, str) and (int, int) with '<'; tuples are ordered item by item, and each pair of items must be numbers or strings
+12 | drop((1, "a") < (2, 3))
+   |      ^~~~~~~~~~~~~~~~~
+tests/lang/tuples/error_types.plum:13:6: error[E0403]: can't compare (int, int) and (int, int, int) with '=='; they are never equal
+13 | drop((1, 2) == (1, 2, 3))
+   |      ^~~~~~~~~~~~~~~~~~~
+tests/lang/tuples/error_types.plum:15:5: error[E0417]: this pattern is a tuple of 3 items, but the match is on (int, int)
+15 |     (x, y, z) => drop(x)
+   |     ^~~~~~~~~
+tests/lang/tuples/error_types.plum:18:5: error[E0432]: only a tuple can be taken apart into names, but this is int
+18 | for (m, n) in [1, 2] {
+   |     ^~~~~~
+tests/lang/tuples/error_types.plum:22:30: error[E0402]: expected (float, int), found (int, int)
+22 | plant narrow: (float, int) = wide
+   |                              ^~~~
+tests/lang/tuples/error_types.plum:23:6: error[E0410]: (int, int) can't be indexed with [ ]; read a tuple's items by number, like 'pair.0'
+23 | drop(t[0])
+   |      ^~~~
+tests/lang/tuples/error_types.plum:26:24: error[E0426]: a task can't be given (Box, int): tasks don't share objects; give it values, and send results back through a Channel
+26 | plant job = spawn keep((Box(), 1))
+   |                        ^~~~~~~~~~
+14 errors

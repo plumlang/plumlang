@@ -160,6 +160,26 @@ static const char *case_name_of(const PlumExpr *p) {
     return NULL;
 }
 
+/* Does pattern `p` fit every value: `_`, or a tuple of names, `_` and
+ * such tuples, `(x, _)`? */
+static bool fits_all(const PlumExpr *p) {
+    if (p->kind == PLUM_EXPR_WILDCARD) {
+        return true;
+    }
+    if (p->kind == PLUM_EXPR_NAME) {
+        return p->symbol != NULL && p->symbol->kind == PLUM_SYM_BINDING;
+    }
+    if (p->kind != PLUM_EXPR_TUPLE) {
+        return false;
+    }
+    for (size_t i = 0; i < p->as.list.count; i++) {
+        if (!fits_all(p->as.list.items[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool match_exhaustive(Flow *f, const PlumExpr *e, bool report) {
     const PlumTy *subject = e->as.match.subject->ty;
     for (size_t i = 0; i < e->as.match.arm_count; i++) {
@@ -168,7 +188,7 @@ static bool match_exhaustive(Flow *f, const PlumExpr *e, bool report) {
             return true; /* else */
         }
         for (size_t k = 0; k < arm->pattern_count; k++) {
-            if (arm->patterns[k]->kind == PLUM_EXPR_WILDCARD) {
+            if (arm->patterns[k]->kind != PLUM_EXPR_NAME && fits_all(arm->patterns[k])) {
                 return true;
             }
         }
@@ -271,6 +291,7 @@ static void walk_expr(Flow *f, const PlumExpr *e) {
         }
         break;
     case PLUM_EXPR_LIST:
+    case PLUM_EXPR_TUPLE:
         for (size_t i = 0; i < e->as.list.count; i++) {
             walk_expr(f, e->as.list.items[i]);
         }
@@ -344,11 +365,31 @@ static void walk_expr(Flow *f, const PlumExpr *e) {
     }
 }
 
+/* The names of `plant (a, b) = ...` that are never used, when local. */
+static void warn_unused_names(Flow *f, const PlumExpr *p) {
+    for (size_t i = 0; i < p->as.list.count; i++) {
+        const PlumExpr *item = p->as.list.items[i];
+        const PlumSymbol *sym = item->kind == PLUM_EXPR_NAME ? item->symbol : NULL;
+        if (item->kind == PLUM_EXPR_TUPLE) {
+            warn_unused_names(f, item);
+        } else if (sym != NULL && !sym->used && !sym->global && sym->name[0] != '_') {
+            plum_diag_warning(f->diags, item->span, "W0502",
+                              "'%s' is never used; write '_' in its place, or start its name "
+                              "with '_' to keep it",
+                              sym->name);
+        }
+    }
+}
+
 /* A local variable never used. Not a module's own variables and
  * constants: other modules may import them (spec 9), and a name starting
  * with '_' is private and would break them (#284). */
 static void warn_unused(Flow *f, const PlumStmt *s) {
     const PlumSymbol *sym = s->symbol;
+    if (s->as.decl.pattern != NULL) {
+        warn_unused_names(f, s->as.decl.pattern);
+        return;
+    }
     if (sym != NULL && !sym->used && !sym->global && sym->name[0] != '_') {
         plum_diag_warning(f->diags, s->span, "W0502",
                           "'%s' is never used; remove it, or start its name with '_' to keep it",

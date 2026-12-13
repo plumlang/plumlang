@@ -21,8 +21,8 @@ every `output` block is exactly what the block before it prints.
   an error, never wrap-around.
 - `and`, `or`, `not`: there is no `&&`, `||`, `!`, `++` or `--`.
 - Only `T?` types can be `none`. Use `??`, `?.` or `if plant x = opt`.
-- Strings, lists, maps and sets are values: assigning copies them. Tree
-  objects are shared references.
+- Strings, lists, maps, sets and tuples are values: assigning copies them.
+  Tree objects are shared references.
 - An empty list or map needs a type: `plant xs: list[int] = []`,
   `plant m: map[str, int] = {:}`.
 
@@ -171,6 +171,35 @@ Ada is 36
 Alan is 41
 set([1, 2, 3]) 3
 [1, 2] [1, 2, 3]
+```
+
+### Tuples
+
+```plum
+branch divmod(a: int, b: int) -> (int, int) => (a // b, a % b)
+
+plant (q, r) = divmod(17, 5)       # take it apart; `_` skips an item
+plant pair = (1, "one")            # (int, str): two or more items, never changed
+drop(q, r, pair, pair.0, pair.1)
+
+plant x = 1
+plant y = 2
+(x, y) = (y, x)                    # swap
+drop(x, y)
+
+plant grid: map[(int, int), str] = {(0, 0): "start"}
+for (name, score) in [("ada", 3), ("bo", 2)] {
+    drop("{name} {score}")
+}
+drop(grid[(0, 0)], (1, 2) < (1, 3), match pair { (1, s) => s, else => "?" })
+```
+
+```output
+3 2 (1, "one") 1 one
+2 1
+ada 3
+bo 2
+start good one
 ```
 
 | Type | Methods |

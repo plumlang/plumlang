@@ -13,7 +13,7 @@ tests/lang/trees/error_operator_use.plum:13:6: error[E0403]: '+' on V calls plus
 tests/lang/trees/error_operator_use.plum:14:6: error[E0403]: '*' can't be used on V; give V a method times(other: V) -> V
 14 | drop(v * v)
    |      ^~~~~
-tests/lang/trees/error_operator_use.plum:15:6: error[E0415]: sorted() orders numbers, strings or objects with compare(), but this list holds Box
+tests/lang/trees/error_operator_use.plum:15:6: error[E0415]: sorted() orders numbers, strings, tuples of them or objects with compare(), but this list holds Box
 15 | drop([a].sorted())
    |      ^~~~~~~~~~
 tests/lang/trees/error_operator_use.plum:16:1: error[E0403]: '-' can't be used on V; give V a method minus(other: V) -> V

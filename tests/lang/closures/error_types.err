@@ -7,7 +7,7 @@ tests/lang/closures/error_types.plum:4:13: error[E0402]: map() needs a function 
 tests/lang/closures/error_types.plum:5:16: error[E0402]: reduce()'s function must return int, like its initial value, but returns str
 5 | drop(xs.reduce((total, n) => "x", 0))
   |                ^~~~~~~~~~~~~~~~~
-tests/lang/closures/error_types.plum:6:19: error[E0415]: sorted_by() orders by numbers or strings, but this key gives bool
+tests/lang/closures/error_types.plum:6:19: error[E0415]: sorted_by() orders by numbers, strings or tuples of them, but this key gives bool
 6 | drop(xs.sorted_by((n) => n > 1))
   |                   ^~~~~~~~~~~~
 tests/lang/closures/error_types.plum:7:13: error[E0402]: map()'s function takes str, but the list holds int

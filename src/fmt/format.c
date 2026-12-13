@@ -424,8 +424,24 @@ static void type(Fmt *f, const PlumType *t) {
         }
         break;
     case PLUM_TYPE_OPTIONAL:
+        if (t->as.optional->kind == PLUM_TYPE_FUNC) {
+            put(f, "("); /* ((int) -> int)?, not (int) -> int? */
+            type(f, t->as.optional);
+            put(f, ")?");
+            break;
+        }
         type(f, t->as.optional);
         put(f, "?");
+        break;
+    case PLUM_TYPE_TUPLE:
+        put(f, "(");
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            if (i > 0) {
+                put(f, ", ");
+            }
+            type(f, t->as.tuple.items[i]);
+        }
+        put(f, ")");
         break;
     case PLUM_TYPE_FUNC:
         put(f, "(");
@@ -827,7 +843,8 @@ static void expr_bare(Fmt *f, const PlumExpr *e) {
     case PLUM_EXPR_WILDCARD:
         put(f, "_");
         break;
-    case PLUM_EXPR_LIST: {
+    case PLUM_EXPR_LIST:
+    case PLUM_EXPR_TUPLE: {
         Items it = {ITEM_EXPR, e->as.list.items, e->as.list.count};
         items(f, &it, token_at(f, e->span.offset), token_before(f, span_end(e->span)), false, true);
         break;
@@ -1190,7 +1207,11 @@ static void stmt(Fmt *f, const PlumStmt *s) {
         break;
     case PLUM_STMT_DECL:
         put(f, s->as.decl.constant ? "root " : "plant ");
-        put(f, s->as.decl.name);
+        if (s->as.decl.pattern != NULL) {
+            expr(f, s->as.decl.pattern);
+        } else {
+            put(f, s->as.decl.name);
+        }
         if (s->as.decl.type != NULL) {
             put(f, ": ");
             type(f, s->as.decl.type);
@@ -1222,8 +1243,15 @@ static void stmt(Fmt *f, const PlumStmt *s) {
         break;
     case PLUM_STMT_FOR:
         put(f, "for ");
-        put(f, s->as.for_.first);
-        if (s->as.for_.second != NULL) {
+        if (s->as.for_.first_pattern != NULL) {
+            expr(f, s->as.for_.first_pattern);
+        } else {
+            put(f, s->as.for_.first);
+        }
+        if (s->as.for_.second_pattern != NULL) {
+            put(f, ", ");
+            expr(f, s->as.for_.second_pattern);
+        } else if (s->as.for_.second != NULL) {
             put(f, ", ");
             put(f, s->as.for_.second);
         }

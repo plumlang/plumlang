@@ -530,6 +530,25 @@ static bool write_value(Writer *w, PlumValue v, int depth) {
         plum_array_push(&w->out, ']');
         return true;
     }
+    case PLUM_OBJ_TUPLE: {
+        /* a tuple is written as an array: (1, "a") is [1,"a"] */
+        const PlumTuple *t = plum_as_tuple(v);
+        plum_array_push(&w->out, '[');
+        for (uint32_t i = 0; i < t->len; i++) {
+            if (i > 0) {
+                plum_array_push(&w->out, ',');
+            }
+            newline(w, depth + 1);
+            if (!write_value(w, t->items[i], depth + 1)) {
+                return false;
+            }
+        }
+        if (t->len > 0) {
+            newline(w, depth);
+        }
+        plum_array_push(&w->out, ']');
+        return true;
+    }
     case PLUM_OBJ_MAP: {
         const PlumTable *t = plum_as_table(v);
         plum_array_push(&w->out, t->is_set ? '[' : '{');

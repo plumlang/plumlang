@@ -4,7 +4,9 @@
 #include "util/alloc.h"
 #include "util/array.h"
 
+#include <ctype.h>
 #include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 
 /* Binding power of each precedence level (spec 4.8), lowest first. */
@@ -43,6 +45,7 @@ void plum_parser_init(PlumParser *p, const PlumTokenList *tokens, PlumArena *are
     p->panic = false;
     p->depth = 0;
     p->arm = false;
+    p->pattern = false;
 }
 
 PLUM_PRINTF(4, 5)
@@ -267,24 +270,47 @@ static PlumType *parse_type(PlumParser *p) {
     PlumType *type;
 
     if (match(p, PLUM_TOK_LPAREN)) {
-        /* (A, B) -> R */
+        /* (A, B) -> R, a function; (A, B), a tuple; (T), T itself */
         PLUM_ARRAY(PlumType *) params = {0};
+        bool trailing = false;
         if (!check(p, PLUM_TOK_RPAREN)) {
             do {
                 if (check(p, PLUM_TOK_RPAREN)) {
-                    break; /* trailing comma */
+                    trailing = true;
+                    break;
                 }
                 plum_array_push(&params, plum_parse_type(p));
             } while (match(p, PLUM_TOK_COMMA));
         }
-        expect(p, PLUM_TOK_RPAREN, "')' after the parameter types");
-        too_many_params(p, params.len, previous(p)->span);
-        expect(p, PLUM_TOK_ARROW, "'->' and a result type");
-        PlumType *result = plum_parse_type(p);
-        type = new_type(p, PLUM_TYPE_FUNC, join(start->span, previous(p)->span));
-        type->as.func.params = to_arena(p, params.items, params.len, sizeof(PlumType *));
-        type->as.func.param_count = params.len;
-        type->as.func.result = result;
+        expect(p, PLUM_TOK_RPAREN, "')' after the types");
+        PlumSpan close = previous(p)->span;
+        if (check(p, PLUM_TOK_ARROW) || p->panic) {
+            too_many_params(p, params.len, close);
+            expect(p, PLUM_TOK_ARROW, "'->' and a result type");
+            PlumType *result = plum_parse_type(p);
+            type = new_type(p, PLUM_TYPE_FUNC, join(start->span, previous(p)->span));
+            type->as.func.params = to_arena(p, params.items, params.len, sizeof(PlumType *));
+            type->as.func.param_count = params.len;
+            type->as.func.result = result;
+        } else if (params.len == 1 && !trailing) {
+            type = params.items[0]; /* brackets around a type: ((int) -> int)? */
+        } else if (params.len < 2) {
+            error_at(p, join(start->span, close), "E0221",
+                     params.len == 0
+                         ? "'()' is not a type: a function that returns nothing leaves out "
+                           "'->', and the type of none is 'none'"
+                         : "a tuple type has two or more items; for one, leave out the ','");
+            type = new_type(p, PLUM_TYPE_ERROR, join(start->span, close));
+        } else {
+            if (params.len > PLUM_MAX_TUPLE) {
+                error_at(p, join(start->span, close), "E0221",
+                         "a tuple can have at most %d items; use a tree with named fields",
+                         PLUM_MAX_TUPLE);
+            }
+            type = new_type(p, PLUM_TYPE_TUPLE, join(start->span, close));
+            type->as.tuple.items = to_arena(p, params.items, params.len, sizeof(PlumType *));
+            type->as.tuple.count = params.len;
+        }
         plum_array_free(&params);
     } else if (check(p, PLUM_TOK_IDENT) || check(p, PLUM_TOK_NONE)) {
         const PlumToken *name = advance(p);
@@ -635,6 +661,92 @@ static PlumExpr *parse_lambda(PlumParser *p) {
     return e;
 }
 
+/*
+ * `( expression )`, or a tuple `(a, b, ...)`. A comma makes a tuple, which
+ * has two or more items: `(x)` is x in brackets, and `(x,)` and `()` are
+ * mistakes.
+ */
+static PlumExpr *parse_paren(PlumParser *p) {
+    const PlumToken *open = advance(p);
+    if (match(p, PLUM_TOK_RPAREN)) {
+        error_at(p, join(open->span, previous(p)->span), "E0221",
+                 "'()' is not a value; for no value write 'none'");
+        return new_expr(p, PLUM_EXPR_ERROR, join(open->span, previous(p)->span));
+    }
+    PlumExpr *first = plum_parse_expr(p);
+    if (!match(p, PLUM_TOK_COMMA)) {
+        expect(p, PLUM_TOK_RPAREN, "')'");
+        return first;
+    }
+    PLUM_ARRAY(PlumExpr *) items = {0};
+    plum_array_push(&items, first);
+    while (!check(p, PLUM_TOK_RPAREN) && !check(p, PLUM_TOK_EOF)) {
+        plum_array_push(&items, plum_parse_expr(p));
+        if (!match(p, PLUM_TOK_COMMA)) {
+            break;
+        }
+    }
+    expect(p, PLUM_TOK_RPAREN, "',' or ')' in the tuple");
+    PlumExpr *e = new_expr(p, PLUM_EXPR_TUPLE, join(open->span, previous(p)->span));
+    if (items.len < 2 && !p->panic) {
+        error_at(p, e->span, "E0221",
+                 "a tuple has two or more items; without the ',' this is the value in brackets");
+    } else if (items.len > PLUM_MAX_TUPLE) {
+        error_at(p, e->span, "E0221",
+                 "a tuple can have at most %d items; use a tree with named fields", PLUM_MAX_TUPLE);
+    }
+    e->as.list.items = to_arena(p, items.items, items.len, sizeof(PlumExpr *));
+    e->as.list.count = items.len;
+    plum_array_free(&items);
+    return e;
+}
+
+/*
+ * The names a declaration or a for loop takes a tuple apart into:
+ * `(a, b)`, `(name, _)`, `((x, y), z)`.
+ */
+static PlumExpr *parse_binding(PlumParser *p) {
+    int depth = p->depth;
+    const PlumToken *open = advance(p); /* ( */
+    PLUM_ARRAY(PlumExpr *) items = {0};
+    while (!check(p, PLUM_TOK_RPAREN) && !check(p, PLUM_TOK_EOF) && deeper(p)) {
+        const PlumToken *tok = peek(p);
+        if (tok->kind == PLUM_TOK_IDENT) {
+            advance(p);
+            PlumExpr *name = new_expr(p, PLUM_EXPR_NAME, tok->span);
+            name->as.name = tok->as.name;
+            plum_array_push(&items, name);
+        } else if (tok->kind == PLUM_TOK_UNDERSCORE) {
+            advance(p);
+            plum_array_push(&items, new_expr(p, PLUM_EXPR_WILDCARD, tok->span));
+        } else if (tok->kind == PLUM_TOK_LPAREN) {
+            plum_array_push(&items, parse_binding(p));
+        } else {
+            if (!p->panic) {
+                error_at(p, tok->span, "E0221",
+                         "taking a tuple apart needs names, '_' or brackets of them, like "
+                         "'(name, _)'");
+            }
+            p->panic = true;
+            break;
+        }
+        if (!match(p, PLUM_TOK_COMMA)) {
+            break;
+        }
+    }
+    p->depth = depth;
+    expect(p, PLUM_TOK_RPAREN, "',' or ')' after the names");
+    PlumExpr *e = new_expr(p, PLUM_EXPR_TUPLE, join(open->span, previous(p)->span));
+    if (items.len < 2 && !p->panic) {
+        error_at(p, e->span, "E0221",
+                 "taking a tuple apart needs two or more names, like '(a, b)'");
+    }
+    e->as.list.items = to_arena(p, items.items, items.len, sizeof(PlumExpr *));
+    e->as.list.count = items.len;
+    plum_array_free(&items);
+    return e;
+}
+
 /* `{ expression }`: a branch of an if expression. */
 static PlumExpr *parse_expr_block(PlumParser *p) {
     if (!expect(p, PLUM_TOK_LBRACE, "'{'")) {
@@ -690,15 +802,19 @@ static PlumExpr *parse_match(PlumParser *p) {
             PlumMatchArm arm = {NULL, 0, NULL, peek(p)->span};
             PLUM_ARRAY(PlumExpr *) patterns = {0};
             if (!match(p, PLUM_TOK_ELSE)) {
+                bool pattern_before = p->pattern;
+                p->pattern = true;
                 do {
                     plum_array_push(&patterns, plum_parse_expr(p));
                 } while (match(p, PLUM_TOK_COMMA));
+                p->pattern = pattern_before;
             }
             arm.patterns = to_arena(p, patterns.items, patterns.len, sizeof(PlumExpr *));
             arm.pattern_count = patterns.len;
             plum_array_free(&patterns);
             expect(p, PLUM_TOK_FAT_ARROW, "'=>' after the pattern");
-            bool arm_before = p->arm;
+            bool arm_before = p->arm, pattern_before = p->pattern;
+            p->pattern = false; /* a lambda in an arm's body is fine */
             if (check(p, PLUM_TOK_LBRACE)) {
                 arm.body = parse_block(p);
             } else {
@@ -706,6 +822,7 @@ static PlumExpr *parse_match(PlumParser *p) {
                 arm.body = parse_stmt(p);
             }
             p->arm = arm_before;
+            p->pattern = pattern_before;
             arm.span = join(arm.span, previous(p)->span);
             plum_array_push(&arms, arm);
             if (p->panic) {
@@ -770,13 +887,10 @@ static PlumExpr *parse_primary(PlumParser *p) {
         advance(p);
         return new_expr(p, PLUM_EXPR_SUPER, tok->span);
     case PLUM_TOK_LPAREN:
-        if (at_lambda(p)) {
+        if (!p->pattern && at_lambda(p)) {
             return parse_lambda(p);
         }
-        advance(p);
-        e = plum_parse_expr(p);
-        expect(p, PLUM_TOK_RPAREN, "')'");
-        return e;
+        return parse_paren(p);
     case PLUM_TOK_LBRACKET:
         return parse_list(p);
     case PLUM_TOK_LBRACE:
@@ -915,14 +1029,20 @@ static PlumExpr *parse_prec_in(PlumParser *p, int min_prec) {
         }
         case PLUM_TOK_DOT:
         case PLUM_TOK_QUESTION_DOT: {
-            if (!check(p, PLUM_TOK_IDENT)) {
+            if (!check(p, PLUM_TOK_IDENT) && !check(p, PLUM_TOK_INT)) {
                 error_expected(p, "a field or method name after '.'");
                 return left;
             }
             const PlumToken *name = advance(p);
             PlumExpr *e = new_expr(p, PLUM_EXPR_FIELD, join(left->span, name->span));
             e->as.field.object = left;
-            e->as.field.name = name->as.name;
+            if (name->kind == PLUM_TOK_INT) {
+                char number[24]; /* t.0: a tuple's item */
+                snprintf(number, sizeof number, "%lld", (long long)name->as.i);
+                e->as.field.name = plum_intern_cstr(p->names, number);
+            } else {
+                e->as.field.name = name->as.name;
+            }
             e->as.field.optional = op->kind == PLUM_TOK_QUESTION_DOT;
             left = e;
             continue;
@@ -1164,10 +1284,18 @@ static PlumStmt *parse_for(PlumParser *p) {
     const PlumToken *kw = advance(p);
     PlumStmt *s = new_stmt(p, PLUM_STMT_FOR, kw->span);
     const char *wildcard = plum_intern_cstr(p->names, "_");
-    s->as.for_.first = match(p, PLUM_TOK_UNDERSCORE) ? wildcard : expect_name(p, "a loop name");
+    if (check(p, PLUM_TOK_LPAREN)) {
+        s->as.for_.first_pattern = parse_binding(p); /* for (k, v) in pairs */
+    } else {
+        s->as.for_.first = match(p, PLUM_TOK_UNDERSCORE) ? wildcard : expect_name(p, "a loop name");
+    }
     if (match(p, PLUM_TOK_COMMA)) {
-        s->as.for_.second =
-            match(p, PLUM_TOK_UNDERSCORE) ? wildcard : expect_name(p, "a second loop name");
+        if (check(p, PLUM_TOK_LPAREN)) {
+            s->as.for_.second_pattern = parse_binding(p); /* for i, (a, b) in */
+        } else {
+            s->as.for_.second =
+                match(p, PLUM_TOK_UNDERSCORE) ? wildcard : expect_name(p, "a second loop name");
+        }
     }
     expect(p, PLUM_TOK_IN, "'in'");
     s->as.for_.iterable = plum_parse_expr(p);
@@ -1494,6 +1622,18 @@ static bool is_assign_op(PlumTokenKind k) {
     }
 }
 
+/* Is a tuple made only of names, `_` and tuples of them? */
+static bool names_only(const PlumExpr *e) {
+    for (size_t i = 0; i < e->as.list.count; i++) {
+        const PlumExpr *item = e->as.list.items[i];
+        if (item->kind != PLUM_EXPR_NAME && item->kind != PLUM_EXPR_WILDCARD &&
+            !(item->kind == PLUM_EXPR_TUPLE && names_only(item))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /* An expression statement, or an assignment if '=' or `op=` follows. */
 static PlumStmt *parse_expr_or_assign(PlumParser *p) {
     PlumExpr *target = plum_parse_expr(p);
@@ -1504,9 +1644,24 @@ static PlumStmt *parse_expr_or_assign(PlumParser *p) {
     }
     const PlumToken *op = advance(p);
     bool assignable = target->kind == PLUM_EXPR_NAME || target->kind == PLUM_EXPR_INDEX ||
-                      (target->kind == PLUM_EXPR_FIELD && !target->as.field.optional) ||
+                      (target->kind == PLUM_EXPR_FIELD && !target->as.field.optional &&
+                       !isdigit((unsigned char)target->as.field.name[0])) ||
                       target->kind == PLUM_EXPR_ERROR;
-    if (!assignable) {
+    if (target->kind == PLUM_EXPR_TUPLE) {
+        /* (a, b) = (b, a): names, `_` and brackets of them */
+        if (op->kind != PLUM_TOK_EQ) {
+            error_at(p, op->span, "E0209", "'%s' can't be used on a tuple; write '='",
+                     plum_token_kind_text(op->kind));
+        } else if (!names_only(target)) {
+            error_at(p, target->span, "E0209",
+                     "to take a tuple apart into variables, write their names, or '_', like "
+                     "'(a, b) = pair'");
+        }
+    } else if (target->kind == PLUM_EXPR_FIELD &&
+               isdigit((unsigned char)target->as.field.name[0])) {
+        error_at(p, target->span, "E0209",
+                 "a tuple's items can't be changed one at a time; make a new tuple");
+    } else if (!assignable) {
         error_at(p, target->span, "E0209",
                  "can't assign to this; the left of '%s' must be a name, a field or an index",
                  plum_token_kind_text(op->kind));
@@ -1522,7 +1677,11 @@ static PlumStmt *parse_decl(PlumParser *p) {
     const PlumToken *kw = advance(p);
     PlumStmt *s = new_stmt(p, PLUM_STMT_DECL, kw->span);
     s->as.decl.constant = kw->kind == PLUM_TOK_ROOT;
-    s->as.decl.name = expect_name(p, "a name");
+    if (check(p, PLUM_TOK_LPAREN)) {
+        s->as.decl.pattern = parse_binding(p); /* plant (a, b) = pair */
+    } else {
+        s->as.decl.name = expect_name(p, "a name");
+    }
     if (match(p, PLUM_TOK_COLON)) {
         s->as.decl.type = plum_parse_type(p);
     }
@@ -1530,8 +1689,9 @@ static PlumStmt *parse_decl(PlumParser *p) {
         s->as.decl.value = plum_parse_expr(p);
     } else if (!p->panic) {
         const char *word = plum_token_kind_text(kw->kind);
-        error_at(p, peek(p)->span, "E0210", "'%s %s' needs a value: %s %s = ...", word,
-                 s->as.decl.name, word, s->as.decl.name);
+        const char *name = s->as.decl.name != NULL ? s->as.decl.name : "(a, b)";
+        error_at(p, peek(p)->span, "E0210", "'%s %s' needs a value: %s %s = ...", word, name, word,
+                 name);
     }
     return finish(p, s);
 }
