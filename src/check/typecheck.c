@@ -1419,10 +1419,11 @@ static PlumTy *check_call(Checker *c, PlumExpr *e) {
         callee->as.index.object->symbol != NULL &&
         callee->as.index.object->symbol->kind == PLUM_SYM_BUILTIN_TYPE &&
         strcmp(callee->as.index.object->symbol->name, "Channel") == 0) {
-        PlumExpr *arg = callee->as.index.index;
         PlumTy *elem = c->t.error;
-        if (arg->kind == PLUM_EXPR_NAME && arg->symbol != NULL) {
-            elem = named_type(c, arg->symbol, NULL, 0, arg->span);
+        if (callee->as.index.type != NULL) {
+            elem = from_syntax(c, callee->as.index.type);
+        } else {
+            check_expr(c, callee->as.index.index, NULL);
         }
         callee->ty = c->t.unknown;
         PlumTyParam capacity = {plum_intern_cstr(c->names, "capacity"), c->t.integer, true};
@@ -2159,6 +2160,12 @@ static void check_not_negative(Checker *c, const PlumExpr *index, const PlumTy *
 }
 
 static PlumTy *check_index(Checker *c, PlumExpr *e) {
+    if (e->as.index.type != NULL) {
+        /* Channel[T] not called: Channel is shadowed, or the () is missing */
+        plum_diag_error(c->diags, e->span, "E0405",
+                        "Channel[T] is a type; call it to make a channel, like Channel[int]()");
+        return c->t.error;
+    }
     PlumExpr *base = e->as.index.object;
     if (base->kind == PLUM_EXPR_NAME && base->symbol != NULL &&
         base->symbol->kind == PLUM_SYM_BUILTIN_TYPE) {

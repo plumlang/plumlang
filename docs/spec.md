@@ -1614,6 +1614,11 @@ spawn (() => {
 for n in ch { drop(n) }          # 0 1 2
 ```
 
+`Channel[T]()` makes a channel of any type `T`: `Channel[(int, str)]()`
+carries pairs, `Channel[list[str]]()` lists, `Channel[int?]()` ints or
+`none`. Written there, `Channel[...]` followed by `(` always reads as a
+type.
+
 ```plum
 branch longest(words: list[str]) -> int {
     plant best = 0

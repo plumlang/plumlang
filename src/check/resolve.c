@@ -634,7 +634,11 @@ static void resolve_expr(Resolver *r, PlumExpr *e) {
         break;
     case PLUM_EXPR_INDEX:
         resolve_expr(r, e->as.index.object);
-        resolve_expr(r, e->as.index.index);
+        if (e->as.index.type != NULL) {
+            resolve_type(r, e->as.index.type);
+        } else {
+            resolve_expr(r, e->as.index.index);
+        }
         break;
     case PLUM_EXPR_FIELD: {
         resolve_expr(r, e->as.field.object); /* the field itself is checked with types */

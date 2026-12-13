@@ -1,0 +1,6 @@
+1 one
+2 two
+[1, 2, 3] {"k": 3}
+none 7
+42
+Channel[(int, str)] Channel[int?] Channel[(int) -> int]
