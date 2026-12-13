@@ -875,7 +875,8 @@ branch cmd_update(args: list[str]) {
     }
     for name in args {
         if not (name in keep) {
-            throw fail("E0908", "'{name}' isn't in plum.lock", "the packages are: {keep.keys().sorted().join(", ")}")
+            plant hint = if p.lock == none { "there is no plum.lock yet; run `plum install`" } else { "the packages are: {keep.keys().sorted().join(", ")}" }
+            throw fail("E0908", "'{name}' isn't in plum.lock", hint)
         }
         keep.remove(name)
     }
