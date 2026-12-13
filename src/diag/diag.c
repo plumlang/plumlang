@@ -242,6 +242,35 @@ void plum_diag_print(const PlumDiagList *list, FILE *out, bool color) {
                 st->reset);
     }
     fputc('\n', out);
+
+    /* Where the full explanation is: the codes of the errors shown, each
+     * once, in the order they were printed. */
+    const char *first = NULL;
+    size_t codes = 0;
+    for (size_t i = 0; i < shown; i++) {
+        const PlumDiag *d = sorted[i];
+        bool seen = false;
+        for (size_t k = 0; k < i && !seen; k++) {
+            seen = sorted[k]->severity == PLUM_ERROR && strcmp(sorted[k]->code, d->code) == 0;
+        }
+        if (d->severity != PLUM_ERROR || seen) {
+            continue;
+        }
+        if (first == NULL) {
+            first = d->code;
+        } else if (codes == 1) {
+            fprintf(out, "For more about these errors, run `plum explain %s` (also %s", first,
+                    d->code);
+        } else {
+            fprintf(out, ", %s", d->code);
+        }
+        codes++;
+    }
+    if (codes == 1) {
+        fprintf(out, "For more about this error, run `plum explain %s`.\n", first);
+    } else if (codes > 1) {
+        fputs(").\n", out);
+    }
     plum_free(sorted);
 }
 

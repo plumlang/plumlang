@@ -2,3 +2,4 @@ tests/lang/trees/error_private.plum:6:18: error[E0423]: '_code' is private to Sa
 6 | drop(s.check(1), s._code)
   |                  ^~~~~~~
 1 error
+For more about this error, run `plum explain E0423`.

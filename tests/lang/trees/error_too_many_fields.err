@@ -2,3 +2,4 @@ tests/lang/trees/error_too_many_fields.plum:2:1: error[E0429]: Wide has 256 fiel
 2 | tree Wide {
   | ^~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0429`.

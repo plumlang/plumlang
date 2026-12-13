@@ -20,3 +20,4 @@ tests/lang/lists/error_repeat_types.plum:6:17: error[E0402]: 'times' expects int
 6 | drop([1].repeat("3"))
   |                 ^~~
 7 errors
+For more about these errors, run `plum explain E0403` (also E0416, E0406, E0418, E0402).

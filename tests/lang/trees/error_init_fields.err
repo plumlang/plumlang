@@ -5,3 +5,4 @@ tests/lang/trees/error_init_fields.plum:11:5: error[E0422]: Point3 adds the fiel
 11 |     z: float
    |     ^~~~~~~~
 2 errors
+For more about this error, run `plum explain E0422`.

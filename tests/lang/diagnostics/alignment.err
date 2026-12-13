@@ -2,3 +2,4 @@ tests/lang/diagnostics/alignment.plum:3:30: error[E0103]: '&&' is written 'and' 
 3 | plant	name = "héllo wörld 🍑" && ok
   |      	                       ^~
 1 error
+For more about this error, run `plum explain E0103`.

@@ -17,3 +17,4 @@ tests/lang/parser/error_recovery_stuck.plum:6:1: error[E0132]: '}' has no matchi
 6 | }
   | ^
 6 errors
+For more about these errors, run `plum explain E0131` (also E0201, E0132).

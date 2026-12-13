@@ -11,3 +11,4 @@ tests/lang/stdlib/error_json_type.plum:6:18: error[E0402]: expected str, found i
 6 | plant k: Json = {1: "one"}
   |                  ^
 4 errors
+For more about these errors, run `plum explain E0402` (also E0415).

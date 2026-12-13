@@ -26,3 +26,4 @@ tests/lang/tuples/error_syntax.plum:11:1: error[E0209]: to take a tuple apart in
 11 | (pair.0, pair.1) = (3, 4)
    | ^~~~~~~~~~~~~~~~
 9 errors
+For more about these errors, run `plum explain E0221` (also E0209).

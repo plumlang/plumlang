@@ -2,3 +2,4 @@ tests/lang/parser/error_recovery_brace.plum:5:9: error[E0201]: expected '{', fou
 5 | if x > 1
   |         ^
 1 error
+For more about this error, run `plum explain E0201`.

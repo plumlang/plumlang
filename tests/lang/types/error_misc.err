@@ -35,3 +35,4 @@ tests/lang/types/error_misc.plum:19:5: error[E0417]: this pattern is K, but the 
 19 |     K.A => drop("no")
    |     ^~~
 12 errors
+For more about these errors, run `plum explain E0410` (also E0412, E0402, E0414, E0415, E0413, E0417).

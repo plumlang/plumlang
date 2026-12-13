@@ -5,3 +5,4 @@ tests/lang/tuples/error_match.plum:4:5: error[E0503]: a match on (int, int) can'
 4 |     match t {
   |     ^~~~~~~~~
 1 error and 1 warning
+For more about this error, run `plum explain E0503`.

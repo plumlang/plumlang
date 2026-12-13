@@ -2,3 +2,4 @@ tests/lang/compiler/error_unsupported.plum:3:12: error[E0601]: a method as a val
 3 | plant up = "plum".upper
   |            ^~~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0601`.

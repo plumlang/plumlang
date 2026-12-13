@@ -8,3 +8,4 @@ tests/lang/stdlib/error_stats_type.plum:5:31: error[E0402]: 'p' expects float, f
 5 | drop(stats.percentile([1, 2], "50"))
   |                               ^~~~
 3 errors
+For more about this error, run `plum explain E0402`.

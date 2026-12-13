@@ -8,6 +8,7 @@ shapes loaded
 1 | seed ./missing
   | ^~~~~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0308`.
 = 4.0 : float
 = 3.0 : float
 = 1 : int
@@ -26,5 +27,6 @@ shapes loaded
 1 | p
   | ^
 1 error
+For more about this error, run `plum explain E0301`.
 shapes loaded
 = (0, 0) : Point

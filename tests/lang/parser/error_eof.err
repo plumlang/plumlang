@@ -2,3 +2,4 @@ tests/lang/parser/error_eof.plum:2:4: error[E0201]: expected an expression, foun
 2 | 1 +
   |    ^
 1 error
+For more about this error, run `plum explain E0201`.

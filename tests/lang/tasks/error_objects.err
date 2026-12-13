@@ -8,3 +8,4 @@ tests/lang/tasks/error_objects.plum:12:7: error[E0426]: a task can't run a metho
 12 | spawn b.bump()
    |       ^~~~~~
 3 errors
+For more about this error, run `plum explain E0426`.

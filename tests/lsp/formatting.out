@@ -3,6 +3,6 @@
 {"jsonrpc":"2.0","id":2,"result":[{"range":{"start":{"line":0,"character":0},"end":{"line":4,"character":0}},"newText":"plant x = 1 + 2\n\nbranch f(a: int) -> int {\n    return a * 2  # double\n}\n"}]}
 {"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"@ROOT@/main.plum","diagnostics":[]}}
 {"jsonrpc":"2.0","id":3,"result":[]}
-{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"@ROOT@/main.plum","diagnostics":[{"range":{"start":{"line":0,"character":10},"end":{"line":0,"character":11}},"severity":1,"code":"E0130","source":"plum","message":"'(' is never closed"}]}}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"@ROOT@/main.plum","diagnostics":[{"range":{"start":{"line":0,"character":10},"end":{"line":0,"character":11}},"severity":1,"code":"E0130","codeDescription":{"href":"https://plum.elixpo.com/docs/errors/#E0130"},"source":"plum","message":"'(' is never closed"}]}}
 {"jsonrpc":"2.0","id":4,"result":null}
 {"jsonrpc":"2.0","id":5,"result":null}

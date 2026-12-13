@@ -17,3 +17,4 @@ tests/lang/trees/error_operator_shapes.plum:8:41: error[E0424]: the method compa
 8 |     branch compare(other: V) -> bool => good
   |                                         ^~~~
 6 errors
+For more about this error, run `plum explain E0424`.

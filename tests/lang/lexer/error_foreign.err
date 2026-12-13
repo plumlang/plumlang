@@ -17,3 +17,4 @@ tests/lang/lexer/error_foreign.plum:6:11: error[E0105]: strings use double quote
 6 | plant s = 'single'
   |           ^~~~~~~~
 6 errors
+For more about these errors, run `plum explain E0103` (also E0104, E0105).

@@ -11,3 +11,4 @@ tests/lang/names/error_context.plum:6:5: error[E0310]: a kind can only be declar
 6 |     kind K { A }
   |     ^~~~~~~~~~~~
 4 errors
+For more about these errors, run `plum explain E0306` (also E0307, E0310).

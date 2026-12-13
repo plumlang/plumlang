@@ -8,3 +8,4 @@ tests/lang/lexer/error_utf8.plum:4:11: error[E0101]: invalid UTF-8 byte 0xC3; so
 4 | plant x = �
   |           ^
 3 errors
+For more about this error, run `plum explain E0101`.

@@ -2,3 +2,4 @@ tests/lang/parser/error_recovery_paren.plum:5:5: error[E0130]: '(' is never clos
 5 | drop(x, 2
   |     ^
 1 error
+For more about this error, run `plum explain E0130`.

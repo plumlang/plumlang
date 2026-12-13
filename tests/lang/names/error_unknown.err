@@ -32,3 +32,4 @@ tests/lang/names/error_unknown.plum:13:6: error[E0301]: unknown name 'Score'; di
 13 | drop(Score)
    |      ^~~~~
 11 errors
+For more about these errors, run `plum explain E0301` (also E0305).

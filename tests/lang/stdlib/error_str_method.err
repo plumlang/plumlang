@@ -8,3 +8,4 @@ tests/lang/stdlib/error_str_method.plum:5:6: error[E0415]: int has no field or m
 5 | drop(n.upper())
   |      ^~~~~~~
 3 errors
+For more about these errors, run `plum explain E0415` (also E0402).

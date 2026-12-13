@@ -26,3 +26,4 @@ tests/lang/lexer/error_numbers.plum:10:1: error[E0114]: exponent has no digits
 10 | 1e
    | ^~
 9 errors
+For more about these errors, run `plum explain E0115` (also E0113, E0111, E0110, E0112, E0116, E0117, E0114).

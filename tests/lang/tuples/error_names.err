@@ -11,3 +11,4 @@ tests/lang/tuples/error_names.plum:12:6: error[E0301]: unknown name 'nothing_her
 12 | drop(nothing_here)
    |      ^~~~~~~~~~~~
 4 errors
+For more about these errors, run `plum explain E0304` (also E0302, E0301).

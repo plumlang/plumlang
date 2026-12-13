@@ -11,3 +11,4 @@ tests/lang/names/error_declarations.plum:9:18: error[E0303]: 'self_ref' is used 
 9 | plant self_ref = self_ref + 1
   |                  ^~~~~~~~
 4 errors
+For more about these errors, run `plum explain E0302` (also E0303).
