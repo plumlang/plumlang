@@ -969,6 +969,12 @@ variable's type is written, since the lambda's own result isn't known
 while it is being worked out: `plant fact: (int) -> int = (n) => ...`
 (E0409). A `branch` can always call itself.
 
+Declared functions, lambdas and a standard module's functions
+(`math.sqrt`) are values. The built-in functions (`drop`, `len`, ...) are
+not, and neither are the names of types, trees, traits, kinds and modules
+(E0433): wrap a built-in function in a lambda that calls it,
+`(s: str) => len(s)`, and call a type to make a value, `Channel[int]()`.
+
 A lambda captures the local variables it uses from the functions around
 it. It shares them rather than copying them: it sees their current values,
 and when it changes a captured `plant`, the function (and every other

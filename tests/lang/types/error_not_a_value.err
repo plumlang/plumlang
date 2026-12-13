@@ -1,0 +1,28 @@
+tests/lang/types/error_not_a_value.plum:11:11: error[E0433]: 'int' is a type, not a value
+11 | plant a = int
+   |           ^~~
+tests/lang/types/error_not_a_value.plum:12:11: error[E0433]: 'Channel' is a type, not a value; call it to make a channel, like 'Channel[int]()'
+12 | plant b = Channel[int]
+   |           ^~~~~~~
+tests/lang/types/error_not_a_value.plum:13:11: error[E0433]: 'list' is a type, not a value
+13 | plant c = list[str]
+   |           ^~~~
+tests/lang/types/error_not_a_value.plum:14:11: error[E0433]: 'Point' is a tree, not a value; call it to make an object, like 'Point(...)', or wrap that in a lambda
+14 | plant d = Point
+   |           ^~~~~
+tests/lang/types/error_not_a_value.plum:15:11: error[E0433]: 'Named' is a trait, not a value
+15 | plant e = Named
+   |           ^~~~~
+tests/lang/types/error_not_a_value.plum:16:11: error[E0433]: 'Light' is a kind, not a value; use one of its cases, like Kind.Case
+16 | plant f = Light
+   |           ^~~~~
+tests/lang/types/error_not_a_value.plum:17:11: error[E0433]: 'math' is a module, not a value; use what it has, like 'math.name'
+17 | plant g = math
+   |           ^~~~
+tests/lang/types/error_not_a_value.plum:18:11: error[E0433]: the built-in function 'len' can't be used as a value; wrap it in a lambda that calls it, like '(x: str) => len(x)'
+18 | plant h = len
+   |           ^~~
+tests/lang/types/error_not_a_value.plum:19:6: error[E0433]: 'str' is a type, not a value
+19 | drop(str)
+   |      ^~~
+9 errors

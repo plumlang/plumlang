@@ -852,6 +852,20 @@ drop(pair.2)                      # error: a pair has items 0 and 1
 drop(xs.0)                        # error: a list is indexed, xs[0]
 ```
 
+### E0433
+
+A name that isn't a value, used as one: a type, a tree, a trait, a kind, a
+module, or a built-in function. A type or tree is called to make a value;
+a built-in function is wrapped in a lambda that calls it.
+
+```plum
+plant t = int                          # error: 'int' is a type
+plant ch = Channel[int]                # error
+plant ch = Channel[int]()              # fix
+plant size = len                       # error
+plant size = (s: str) => len(s)        # fix
+```
+
 ## Control flow
 
 ### E0501

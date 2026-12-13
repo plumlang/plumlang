@@ -2074,6 +2074,13 @@ static void check_not_negative(Checker *c, const PlumExpr *index, const PlumTy *
 }
 
 static PlumTy *check_index(Checker *c, PlumExpr *e) {
+    PlumExpr *base = e->as.index.object;
+    if (base->kind == PLUM_EXPR_NAME && base->symbol != NULL &&
+        base->symbol->kind == PLUM_SYM_BUILTIN_TYPE) {
+        /* Channel[int] or list[str] as a value: one error, not one per name */
+        check_expr(c, base, NULL);
+        return c->t.error;
+    }
     PlumTy *obj = check_expr(c, e->as.index.object, NULL);
     PlumExpr *idx = e->as.index.index;
     bool slice = idx->kind == PLUM_EXPR_RANGE;
@@ -2382,6 +2389,52 @@ static void check_spawn_args(Checker *c, const PlumExpr *call) {
     }
 }
 
+/*
+ * A name that isn't a value, used as one: a type, tree, trait, kind,
+ * module or built-in function. Its uses as a callee, a type or `a.b` are
+ * checked before they get here, so here it is an error (E0433). Returns
+ * whether it was reported.
+ */
+static bool not_a_value(Checker *c, const PlumExpr *e) {
+    const PlumSymbol *sym = e->symbol;
+    const char *n = sym->name;
+    switch (sym->kind) {
+    case PLUM_SYM_BUILTIN_TYPE:
+        if (strcmp(n, "Channel") == 0) {
+            plum_diag_error(c->diags, e->span, "E0433",
+                            "'Channel' is a type, not a value; call it to make a channel, like "
+                            "'Channel[int]()'");
+        } else {
+            plum_diag_error(c->diags, e->span, "E0433", "'%s' is a type, not a value", n);
+        }
+        return true;
+    case PLUM_SYM_TREE:
+        plum_diag_error(c->diags, e->span, "E0433",
+                        "'%s' is a tree, not a value; call it to make an object, like '%s(...)', "
+                        "or wrap that in a lambda",
+                        n, n);
+        return true;
+    case PLUM_SYM_TRAIT:
+    case PLUM_SYM_KIND:
+        plum_diag_error(c->diags, e->span, "E0433", "'%s' is %s, not a value%s", n,
+                        plum_symbol_kind_text(sym->kind),
+                        sym->kind == PLUM_SYM_KIND ? "; use one of its cases, like Kind.Case" : "");
+        return true;
+    case PLUM_SYM_MODULE:
+        plum_diag_error(c->diags, e->span, "E0433",
+                        "'%s' is a module, not a value; use what it has, like '%s.name'", n, n);
+        return true;
+    case PLUM_SYM_BUILTIN_FUNC:
+        plum_diag_error(c->diags, e->span, "E0433",
+                        "the built-in function '%s' can't be used as a value; wrap it in a "
+                        "lambda that calls it, like '(x: str) => %s(x)'",
+                        n, n);
+        return true;
+    default:
+        return false;
+    }
+}
+
 static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
     PlumTy *t = c->t.error;
     char a[TYBUF];
@@ -2445,6 +2498,8 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
                             "declaration gives it one; write its type, like 'plant %s: (int) -> "
                             "int = ...', or make it a 'branch'",
                             sym->name, sym->name);
+            t = c->t.error;
+        } else if (not_a_value(c, e)) {
             t = c->t.error;
         } else {
             t = c->t.unknown; /* types, built-ins as values: checked where they are used */
