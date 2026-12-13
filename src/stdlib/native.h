@@ -208,5 +208,6 @@ extern const PlumNativeModule plum_module_bigint_core; /* plum.bigint, internal:
 extern const PlumNativeModule plum_module_random;
 extern const PlumNativeModule plum_module_regex;
 extern const PlumNativeModule plum_module_decimal_core; /* plum.decimal, internal: under decimal */
+extern const PlumNativeModule plum_module_html;
 
 #endif /* PLUM_STDLIB_NATIVE_H */
