@@ -390,6 +390,8 @@ static PlumTy *list_method(Checker *c, PlumExpr *e, PlumTy *list, const char *na
     case PLUM_METHOD_LIST_CLEAR:
     case PLUM_METHOD_LIST_REVERSE:
         return method_type(c, c->t.none, NULL, NULL, false, NULL, NULL);
+    case PLUM_METHOD_LIST_REVERSED:
+        return method_type(c, list, NULL, NULL, false, NULL, NULL);
     case PLUM_METHOD_LIST_SORT:
     case PLUM_METHOD_LIST_SORTED:
         if (!plum_ty_is_loose(elem) && !plum_ty_is_numeric(elem) && elem->kind != PLUM_TY_STR &&
@@ -614,6 +616,54 @@ static PlumTy *module_member(Checker *c, PlumExpr *e) {
     return c->t.error;
 }
 
+/*
+ * If `e` is a call of a built-in method that changes its list, map or set
+ * in place, and so gives none (xs.reverse()), a reason saying so for a
+ * message; else NULL.
+ */
+static const char *in_place_reason(const PlumExpr *e, char *buf, size_t size) {
+    if (e->kind != PLUM_EXPR_CALL || e->as.call.callee->kind != PLUM_EXPR_FIELD) {
+        return NULL;
+    }
+    const PlumExpr *callee = e->as.call.callee;
+    const PlumTy *t = callee->as.field.object->ty;
+    if (t == NULL || callee->as.field.optional) {
+        return NULL;
+    }
+    PlumMethodReceiver r;
+    const char *what;
+    switch (t->kind) {
+    case PLUM_TY_LIST:
+        r = PLUM_RECEIVER_LIST;
+        what = "list";
+        break;
+    case PLUM_TY_MAP:
+        r = PLUM_RECEIVER_MAP;
+        what = "map";
+        break;
+    case PLUM_TY_SET:
+        r = PLUM_RECEIVER_SET;
+        what = "set";
+        break;
+    default:
+        return NULL;
+    }
+    const char *name = callee->as.field.name;
+    int m = plum_method_find(r, name);
+    if (m < 0 || !plum_method_mutates((PlumMethod)m) || callee->ty == NULL ||
+        callee->ty->kind != PLUM_TY_FUNC || callee->ty->as.func.result == NULL ||
+        callee->ty->as.func.result->kind != PLUM_TY_NONE) {
+        return NULL;
+    }
+    const char *copy = m == PLUM_METHOD_LIST_REVERSE ? "reversed"
+                       : m == PLUM_METHOD_LIST_SORT  ? "sorted"
+                                                     : NULL;
+    snprintf(buf, size, "%s() changes the %s in place and gives none%s%s%s", name, what,
+             copy != NULL ? "; use " : "", copy != NULL ? copy : "",
+             copy != NULL ? "() for a new list" : "");
+    return buf;
+}
+
 /* a.b: a field, a method, a kind case, or a built-in member. */
 static PlumTy *check_field(Checker *c, PlumExpr *e) {
     PlumExpr *obj = e->as.field.object;
@@ -721,15 +771,20 @@ static PlumTy *check_field(Checker *c, PlumExpr *e) {
     } else if (t->kind == PLUM_TY_STR) {
         const PlumNativeFunction *fn = plum_native_function(&plum_module_str, name);
         if (fn == NULL) {
-            plum_diag_error(c->diags, e->span, "E0415", "str has no method '%s'", name);
+            plum_diag_error(c->diags, e->span, "E0415", "str has no method '%s'%s", name,
+                            strcmp(name, "reversed") == 0
+                                ? "; a str never changes, so reverse() gives a new one"
+                                : "");
             return c->t.error;
         }
         result = native_type(c, fn, true);
     } else if (plum_ty_is_loose(t)) {
         result = c->t.unknown;
     } else {
-        plum_diag_error(c->diags, e->span, "E0415", "%s has no field or method '%s'", tx(t, a),
-                        name);
+        char why[160];
+        const char *reason = t->kind == PLUM_TY_NONE ? in_place_reason(obj, why, sizeof why) : NULL;
+        plum_diag_error(c->diags, e->span, "E0415", "%s has no field or method '%s'%s%s", tx(t, a),
+                        name, reason != NULL ? ": " : "", reason != NULL ? reason : "");
         return c->t.error;
     }
     return optional && !plum_ty_is_loose(result) ? plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, result)
@@ -825,6 +880,24 @@ static PlumTy *call_builtin_func(Checker *c, PlumExpr *call, const char *name) {
     }
     if (strcmp(name, "drop") == 0 || strcmp(name, "type_of") == 0) {
         args_loose(c, call);
+        for (size_t i = 0; strcmp(name, "drop") == 0 && i < n; i++) {
+            /* drop(xs.sort()) prints "none": almost never what was meant */
+            const PlumExpr *v = args[i].value;
+            if (v->kind == PLUM_EXPR_CALL && v->ty != NULL && v->ty->kind == PLUM_TY_NONE) {
+                char why[160];
+                const char *reason = in_place_reason(v, why, sizeof why);
+                const char *callee = name_of(v->as.call.callee);
+                if (reason != NULL) {
+                    plum_diag_warning(c->diags, v->span, "W0401", "drop prints none here: %s",
+                                      reason);
+                } else {
+                    plum_diag_warning(
+                        c->diags, v->span, "W0401", "drop prints none here: %s%s%s gives no value",
+                        callee != NULL ? "'" : "", callee != NULL ? callee : "this call",
+                        callee != NULL ? "'" : "");
+                }
+            }
+        }
         if (strcmp(name, "type_of") == 0 && n != 1) {
             plum_diag_error(c->diags, call->span, "E0406", "type_of() takes 1 argument");
         }
@@ -2029,10 +2102,17 @@ static void check_decl(Checker *c, PlumStmt *s) {
         }
         t = declared;
     } else if (value->kind == PLUM_TY_NONE) {
-        plum_diag_error(c->diags, s->as.decl.value->span, "E0409",
-                        "can't tell the type of '%s' from none; write it, like 'plant %s: str? = "
-                        "none'",
-                        s->as.decl.name, s->as.decl.name);
+        char why[160];
+        const char *reason = in_place_reason(s->as.decl.value, why, sizeof why);
+        if (reason != NULL) {
+            plum_diag_error(c->diags, s->as.decl.value->span, "E0409",
+                            "can't tell the type of '%s' from none: %s", s->as.decl.name, reason);
+        } else {
+            plum_diag_error(c->diags, s->as.decl.value->span, "E0409",
+                            "can't tell the type of '%s' from none; write it, like 'plant %s: "
+                            "str? = none'",
+                            s->as.decl.name, s->as.decl.name);
+        }
         t = c->t.error;
     } else {
         t = value;

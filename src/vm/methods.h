@@ -28,6 +28,7 @@
     X(LIST_CONTAINS, LIST, "contains", false)                    \
     X(LIST_INDEX_OF, LIST, "index_of", false)                    \
     X(LIST_SORTED, LIST, "sorted", false)                        \
+    X(LIST_REVERSED, LIST, "reversed", false)                    \
     X(LIST_JOIN, LIST, "join", false)                            \
     X(LIST_MAP, LIST, "map", false)                              \
     X(LIST_FILTER, LIST, "filter", false)                        \

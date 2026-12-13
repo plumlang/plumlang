@@ -1,0 +1,6 @@
+plant xs = [3, 1, 2]
+drop("abc".chars().reverse().join(""))
+plant ys = xs.sort()
+plant s = set([1])
+drop(s.add(2).x)
+drop("abc".reversed())

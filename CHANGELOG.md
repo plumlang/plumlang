@@ -19,6 +19,7 @@ Format for a new entry:
 - **Packaging**: the Docker Hub image is `elixpo/plumlang` (it was to be `plumlang/plum`); `ghcr.io/plumlang/plum` is unchanged.
 - **Tools**: pre-commit hooks `plum-fmt` and `plum-check` (`.pre-commit-hooks.yaml`, docs/pre-commit.md).
 - **CLI**: `plum stdlib list`, `map` and `set` list the methods of collections with their signatures and what they do, like `str`; the same text is on new pages docs/stdlib/list.md, map.md and set.md, and in the language server's completion and hover (#195).
+- **Language**: `list.reversed()` gives a reversed copy, beside `sorted()`. Using the `none` of a method that changes a collection in place says why: `xs.reverse().join("")` is "none has no field or method 'join': reverse() changes the list in place and gives none; use reversed() for a new list", and `plant ys = xs.sort()` says the same. New warning W0401 when `drop` is given a call that gives no value (`drop(xs.sort())` prints `none`) (#196).
 ## v2.3.0 — 2026-11-26
 
 Plumlang 2.3.0 is the fast-VM release. The type checker already knows every

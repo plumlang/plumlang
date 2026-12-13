@@ -1,0 +1,8 @@
+plant xs = [1, 2, 3]
+plant ys = xs.reversed()
+drop(ys, xs)
+drop("plum".chars().reversed().join(""), "plum".reverse())
+plant empty: list[str] = []
+drop(empty.reversed(), [7].reversed())
+xs.reverse()
+drop(xs)

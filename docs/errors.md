@@ -10,6 +10,7 @@ each one, with an example that causes it and the fix.
 | E03xx | Names |
 | E04xx | Types |
 | E05xx | Control flow |
+| W04xx | Type warnings (the program still runs) |
 | W05xx | Control-flow warnings (the program still runs) |
 | E06xx | Compiling to bytecode |
 | E07xx | Workers and frozen values (planned for 3.0: spec 12.5 to 12.11) |
@@ -629,7 +630,16 @@ for i in 0..5 { }     # fix
 
 ### E0415
 
-A field, method or kind case that doesn't exist.
+A field, method or kind case that doesn't exist. A common case is a
+method of a value that is `none` because it came from a method that
+changes a list, map or set in place: `reverse`, `sort`, `push`, `clear`
+and the like give `none`. Use the copying method instead, or call the
+in-place one on its own line.
+
+```plum
+drop(word.chars().reverse().join(""))    # error: reverse() gives none
+drop(word.chars().reversed().join(""))   # fix: reversed() gives a new list
+```
 
 ### E0416
 
@@ -778,6 +788,19 @@ match light {
 ```
 
 ## Warnings
+
+### W0401
+
+`drop` is given a call that gives no value, so it prints `none`: a
+function without a result, or a method that changes a collection in
+place.
+
+```plum
+drop(xs.sort())        # warning: prints none
+xs.sort()              # fix: sort, then print the list
+drop(xs)
+drop(xs.sorted())      # or print a sorted copy
+```
 
 ### W0501
 
