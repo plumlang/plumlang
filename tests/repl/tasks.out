@@ -1,5 +1,5 @@
 = 42 : int
-= <task> : Task[<unknown>]
+= <task> : Task[none]
 = 0 : int?
 = 1 : int?
 = bad : bool
@@ -14,5 +14,5 @@ an entry after a task failed
 error in a task that nothing waited for:
 <repl>:1: ZeroDivisionError: division by zero: 1 // 0
   in <lambda:1>, line 1
-= <task> : Task[<unknown>]
+= <task> : Task[none]
 = hi there : str?

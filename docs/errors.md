@@ -614,6 +614,22 @@ plant names = []                    # error
 plant names: list[str] = []         # fix
 ```
 
+A lambda's parameter with no type, where nothing around the lambda says
+what it takes, is the same error; so is a variable used in a lambda before
+its declaration has given it a type, as when the lambda calls itself
+(spec 6.4):
+
+```plum
+plant inc = (x) => x + 1                     # error
+plant inc = (x: int) => x + 1                # fix
+plant fact = (n: int) => {
+    return if n < 2 { 1 } else { n * fact(n - 1) }
+}                                            # error: fact's type isn't known yet
+plant fact: (int) -> int = (n) => {
+    return if n < 2 { 1 } else { n * fact(n - 1) }
+}                                            # fix
+```
+
 ### E0410
 
 Indexing with the wrong type of index, or indexing something that can't be
@@ -622,7 +638,9 @@ indexed.
 ### E0411
 
 A `return` that doesn't fit its function: a value from a function with no
-`->` result, or no value from one that has it.
+`->` result, or no value from one that has it. In a lambda whose result
+comes from its returns (spec 6.4), a `return` without a value beside one
+with a value.
 
 ### E0412
 
@@ -843,6 +861,8 @@ branch sign(n: int) -> str {
 ```
 
 Add `return "zero"` at the end, or make the last `if` an `if ... else`.
+The same holds for a lambda with a block body whose result isn't `none`,
+whether its context or its returns give that result (spec 6.4).
 
 ### E0502
 
@@ -919,6 +939,14 @@ like any other (`plant f = math.sqrt`, `clock: () -> float = time.clock`).
 A limit of the bytecode format: a function with more than 65,535 constants
 or local variables, or a block or loop too long to jump over. Split the
 function into smaller ones.
+
+### E0603
+
+A value whose type the checker didn't work out, reaching an instruction
+made for one type (`+`, `<`, `-x`). The bytecode's typed instructions
+trust their operands' types, so the compiler stops instead of guessing.
+This is a bug in Plumlang, not in the program: please report it with the
+program that shows it.
 
 ## Workers and frozen values (planned for 3.0)
 

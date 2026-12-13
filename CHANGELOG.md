@@ -16,6 +16,9 @@ Format for a new entry:
 
 ## Unreleased
 
+- **Language**: a lambda with a block body, `(n: int) => { ... return ... }`, now has a result type: its context's, or else the one type its `return`s agree on (`none` with no value returned), as spec 6.4 now says. Before, it had none, so `plum check` accepted any use of its result and `f(2) + "!"` compiled to `ADD_INT` on two strings, crashing the VM (#326). Returns that disagree are E0402, a bare `return` beside one with a value E0411, a missing return on some path E0501. A lambda parameter with no type and no context, a lambda calling the variable it is stored in without its type written, and a `match` used as a value whose arms give different types, are now errors too instead of untyped values.
+- **Compiler**: a value whose type the checker left open never reaches a typed instruction: the compiler stops with E0603 (an internal error) instead of guessing `int` (#326).
+
 ## v2.4.0 — 2026-12-13
 
 Plumlang 2.4.0 is the language-polish release. Most of it came from writing
