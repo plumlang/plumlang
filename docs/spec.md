@@ -505,8 +505,19 @@ branch where(p: (int, int)) -> str => match p {
 }
 ```
 
-A pattern of names and `_` only fits every tuple, like `_`; any other
-match on a tuple needs an `else` arm (E0503).
+A pattern of names and `_` only fits every tuple, like `_`. Otherwise a
+match on a tuple covers every case when its arms name every combination
+of the items that are bools or kind cases, the other items (numbers,
+strings, ...) being matched by a name or `_` there; else it needs an
+`else` arm (E0503):
+
+```plum
+branch mood(rested: bool, fed: bool) -> str => match (rested, fed) {
+    (good, good) => "happy"
+    (good, bad) => "hungry"
+    (bad, _) => "tired"
+}
+```
 
 **Values.** Tuples are values (11.1): passing one shares it, and since a
 tuple never changes, nothing is ever copied; a list inside one is copied
