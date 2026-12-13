@@ -1832,7 +1832,8 @@ Modules are imported with `seed`. The 1.0 library is planned as:
 
 Each module is documented in `docs/stdlib/` as it lands, and `plum stdlib`
 lists the functions of every module with their signatures. The methods of
-`str` are documented as the `str` page there. A web server, for
+`str`, `list`, `map` and `set` are documented as pages of the same names
+there, and `plum stdlib list` lists the methods of lists. A web server, for
 a taste:
 
 ```plum

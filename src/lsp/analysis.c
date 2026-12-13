@@ -896,6 +896,21 @@ static void native_function_doc(Buf *b, const char *name, const PlumNativeFuncti
     }
 }
 
+/* The reference of method `name` of a list, map or set type, or NULL. */
+static const PlumNativeFunction *collection_method(const PlumTy *t, const char *name) {
+    if (t != NULL && t->kind == PLUM_TY_OPTIONAL) {
+        t = t->as.elem;
+    }
+    if (t == NULL ||
+        (t->kind != PLUM_TY_LIST && t->kind != PLUM_TY_MAP && t->kind != PLUM_TY_SET)) {
+        return NULL;
+    }
+    PlumMethodReceiver r = t->kind == PLUM_TY_LIST  ? PLUM_RECEIVER_LIST
+                           : t->kind == PLUM_TY_MAP ? PLUM_RECEIVER_MAP
+                                                    : PLUM_RECEIVER_SET;
+    return plum_native_function(plum_method_reference_of(r), name);
+}
+
 static void native_constant_doc(Buf *b, const PlumNativeConstant *k) {
     Buf code = {0};
     buf_str(&code, k->name);
@@ -1139,6 +1154,9 @@ static void describe_member(Buf *b, const PlumLspAnalysis *a, const PlumExpr *e)
     bool method = false;
     const PlumNativeFunction *fn =
         obj != NULL && obj->ty != NULL ? plum_callee_native(e, &method) : NULL;
+    if (fn == NULL && obj != NULL) {
+        fn = collection_method(obj->ty, name);
+    }
     if (fn != NULL) {
         native_function_doc(b, name, fn);
         return;
@@ -2329,11 +2347,10 @@ static void add_tree_members(Items *items, const PlumLspAnalysis *a, const PlumS
 }
 
 static void add_collection_methods(Items *items, PlumMethodReceiver receiver) {
-    for (int m = 0; m < PLUM_METHOD_COUNT; m++) {
-        const char *name = plum_method_name((PlumMethod)m);
-        if (strchr(name, ' ') == NULL && plum_method_find(receiver, name) == m) {
-            add_item_once(items, name, CK_METHOD, NULL, NULL);
-        }
+    const PlumNativeModule *m = plum_method_reference_of(receiver);
+    for (size_t i = 0; i < m->function_count; i++) {
+        add_item_once(items, m->functions[i].name, CK_METHOD, m->functions[i].signature,
+                      m->functions[i].doc);
     }
 }
 

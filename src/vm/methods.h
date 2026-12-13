@@ -86,4 +86,15 @@ int plum_method_find(PlumMethodReceiver receiver, const char *name);
 const char *plum_method_name(PlumMethod m);
 bool plum_method_mutates(PlumMethod m);
 
+/*
+ * The reference of the methods of list, map or set: a signature and a line
+ * of text for each method a program can name, as a module of functions
+ * that `plum stdlib list` prints and the language server shows. Not a
+ * module to `seed`: these are always there. NULL for another name.
+ */
+struct PlumNativeModule;
+const struct PlumNativeModule *plum_method_reference(const char *name);
+/* The receiver whose methods plum_method_reference() describes. */
+const struct PlumNativeModule *plum_method_reference_of(PlumMethodReceiver receiver);
+
 #endif /* PLUM_VM_METHODS_H */

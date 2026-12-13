@@ -18,6 +18,7 @@ Format for a new entry:
 
 - **Packaging**: the Docker Hub image is `elixpo/plumlang` (it was to be `plumlang/plum`); `ghcr.io/plumlang/plum` is unchanged.
 - **Tools**: pre-commit hooks `plum-fmt` and `plum-check` (`.pre-commit-hooks.yaml`, docs/pre-commit.md).
+- **CLI**: `plum stdlib list`, `map` and `set` list the methods of collections with their signatures and what they do, like `str`; the same text is on new pages docs/stdlib/list.md, map.md and set.md, and in the language server's completion and hover (#195).
 ## v2.3.0 — 2026-11-26
 
 Plumlang 2.3.0 is the fast-VM release. The type checker already knows every

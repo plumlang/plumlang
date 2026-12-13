@@ -1,0 +1,61 @@
+# list
+
+The methods of lists, `list[T]`. They need no `seed`:
+
+```plum
+plant xs = [3, 1, 2]
+xs.push(4)                          # in place: xs is [3, 1, 2, 4]
+drop(xs.pop(), xs)                  # 4 [3, 1, 2]
+drop(xs.sorted(), xs)               # [1, 2, 3] [3, 1, 2]
+drop(xs.map((n) => n * 10))         # [30, 10, 20]
+drop(xs.index_of(2) ?? -1)          # 2
+```
+
+Some methods change the list they are called on: `push`, `pop`,
+`insert`, `remove_at`, `clear`, `reverse` and `sort`. Called on a
+variable, they change that variable's list in place (copying it first if
+another variable shares it, spec section 11.1). `reverse` and `sort` give
+`none`; `sorted` and `sorted_by` give a new list and leave the list as it
+is. The others never change the list.
+
+`pop` and `remove_at` give the item they remove. `contains` and
+`index_of` compare items with `==`, so objects with an `equals` method
+(spec section 8.5) are found by it. `sort` and `sorted` order numbers,
+strings, or objects with a `compare` method; `sorted_by` orders by a key
+that is a number or a string, and keeps items with equal keys in their
+order.
+
+`for i, x in xs.enumerate()` gives each item with its position; it is
+written only as the list of a `for` loop.
+
+## Errors
+
+- `IndexError`: `pop` on an empty list; `insert` or `remove_at` with an
+  index out of range (`insert` takes 0 to `len(xs)`).
+- `ValueError`: `push` or `insert` on a list that already holds 2^27
+  items, the most a list can hold (spec section 11.4).
+
+## Reference
+
+<!-- reference:begin -->
+| Name | Signature | What it does |
+|---|---|---|
+| `push` | `push(self: list[T], value: T)` | add value at the end (in place) |
+| `pop` | `pop(self: list[T]) -> T` | remove the last item and give it; an IndexError if the list is empty |
+| `insert` | `insert(self: list[T], index: int, value: T)` | put value at index (0 to len), moving the items after it along (in place) |
+| `remove_at` | `remove_at(self: list[T], index: int) -> T` | remove the item at index and give it |
+| `clear` | `clear(self: list[T])` | remove every item (in place) |
+| `reverse` | `reverse(self: list[T])` | reverse the order of the items in place; gives none |
+| `sort` | `sort(self: list[T])` | sort in place, smallest first (numbers, strings or objects with compare()); gives none |
+| `sorted` | `sorted(self: list[T]) -> list[T]` | a sorted copy, smallest first |
+| `sorted_by` | `sorted_by(self: list[T], key: (T) -> K) -> list[T]` | a copy sorted by key(item), a number or a str; equal keys keep their order |
+| `contains` | `contains(self: list[T], value: T) -> bool` | is value in the list? (the same as value in xs) |
+| `index_of` | `index_of(self: list[T], value: T) -> int?` | the position of the first item equal to value, or none |
+| `join` | `join(self: list[str], separator: str = "") -> str` | the strings one after another, with separator between them |
+| `map` | `map(self: list[T], f: (T) -> U) -> list[U]` | a list of f(item) for every item |
+| `filter` | `filter(self: list[T], test: (T) -> bool) -> list[T]` | the items test gives good for, in order |
+| `reduce` | `reduce(self: list[T], f: (A, T) -> A, initial: A) -> A` | f(total, item) for every item in turn, starting from initial |
+| `any` | `any(self: list[T], test: (T) -> bool) -> bool` | does test give good for some item? (bad for an empty list) |
+| `all` | `all(self: list[T], test: (T) -> bool) -> bool` | does test give good for every item? (good for an empty list) |
+| `find` | `find(self: list[T], test: (T) -> bool) -> T?` | the first item test gives good for, or none |
+<!-- reference:end -->

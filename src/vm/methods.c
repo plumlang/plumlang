@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0 */
 #include "vm/methods.h"
 
+#include "stdlib/native.h"
 #include "util/alloc.h"
 #include "vm/table.h"
 #include "vm/vm.h"
@@ -37,6 +38,89 @@ bool plum_method_calls_back(PlumMethod m) {
 
 bool plum_method_mutates(PlumMethod m) {
     return (unsigned)m < PLUM_METHOD_COUNT && methods[m].mutates;
+}
+
+/* ------------------------------------------------------------------ */
+/* Their reference                                                     */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Every method a program can name has a line here (tests/unit/test_methods.c
+ * checks). The type checker gives them their types (check/typecheck.c);
+ * these signatures are what people read, with T, K and V for the item, key
+ * and value types. A method that changes its receiver gives none.
+ */
+static const PlumNativeFunction list_reference[] = {
+    {"push", "(self: list[T], value: T)", NULL, "add value at the end (in place)"},
+    {"pop", "(self: list[T]) -> T", NULL,
+     "remove the last item and give it; an IndexError if the list is empty"},
+    {"insert", "(self: list[T], index: int, value: T)", NULL,
+     "put value at index (0 to len), moving the items after it along (in place)"},
+    {"remove_at", "(self: list[T], index: int) -> T", NULL, "remove the item at index and give it"},
+    {"clear", "(self: list[T])", NULL, "remove every item (in place)"},
+    {"reverse", "(self: list[T])", NULL, "reverse the order of the items in place; gives none"},
+    {"sort", "(self: list[T])", NULL,
+     "sort in place, smallest first (numbers, strings or objects with compare()); gives none"},
+    {"sorted", "(self: list[T]) -> list[T]", NULL, "a sorted copy, smallest first"},
+    {"sorted_by", "(self: list[T], key: (T) -> K) -> list[T]", NULL,
+     "a copy sorted by key(item), a number or a str; equal keys keep their order"},
+    {"contains", "(self: list[T], value: T) -> bool", NULL,
+     "is value in the list? (the same as value in xs)"},
+    {"index_of", "(self: list[T], value: T) -> int?", NULL,
+     "the position of the first item equal to value, or none"},
+    {"join", "(self: list[str], separator: str = \"\") -> str", NULL,
+     "the strings one after another, with separator between them"},
+    {"map", "(self: list[T], f: (T) -> U) -> list[U]", NULL, "a list of f(item) for every item"},
+    {"filter", "(self: list[T], test: (T) -> bool) -> list[T]", NULL,
+     "the items test gives good for, in order"},
+    {"reduce", "(self: list[T], f: (A, T) -> A, initial: A) -> A", NULL,
+     "f(total, item) for every item in turn, starting from initial"},
+    {"any", "(self: list[T], test: (T) -> bool) -> bool", NULL,
+     "does test give good for some item? (bad for an empty list)"},
+    {"all", "(self: list[T], test: (T) -> bool) -> bool", NULL,
+     "does test give good for every item? (good for an empty list)"},
+    {"find", "(self: list[T], test: (T) -> bool) -> T?", NULL,
+     "the first item test gives good for, or none"},
+};
+
+static const PlumNativeFunction map_reference[] = {
+    {"get", "(self: map[K, V], key: K) -> V?", NULL,
+     "the value of key, or none if it's missing (m[key] throws a KeyError)"},
+    {"remove", "(self: map[K, V], key: K) -> V?", NULL,
+     "remove key and give its value, or none if it wasn't there"},
+    {"keys", "(self: map[K, V]) -> list[K]", NULL, "the keys, in the order they were added"},
+    {"values", "(self: map[K, V]) -> list[V]", NULL, "the values, in the order of their keys"},
+    {"clear", "(self: map[K, V])", NULL, "remove every key (in place)"},
+};
+
+static const PlumNativeFunction set_reference[] = {
+    {"add", "(self: set[T], value: T)", NULL,
+     "add value (in place); a value already there stays where it is"},
+    {"remove", "(self: set[T], value: T) -> bool", NULL, "remove value; good if it was there"},
+    {"contains", "(self: set[T], value: T) -> bool", NULL,
+     "is value in the set? (the same as value in s)"},
+    {"clear", "(self: set[T])", NULL, "remove every value (in place)"},
+};
+
+#define REFERENCE(name, doc, table) {name, doc, table, sizeof table / sizeof table[0], NULL, 0}
+
+static const PlumNativeModule references[] = {
+    REFERENCE("list", "the methods of list[T], always available on lists", list_reference),
+    REFERENCE("map", "the methods of map[K, V], always available on maps", map_reference),
+    REFERENCE("set", "the methods of set[T], always available on sets", set_reference),
+};
+
+const PlumNativeModule *plum_method_reference(const char *name) {
+    for (size_t i = 0; i < sizeof references / sizeof references[0]; i++) {
+        if (strcmp(references[i].name, name) == 0) {
+            return &references[i];
+        }
+    }
+    return NULL;
+}
+
+const PlumNativeModule *plum_method_reference_of(PlumMethodReceiver receiver) {
+    return &references[receiver];
 }
 
 /* ------------------------------------------------------------------ */
