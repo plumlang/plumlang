@@ -1,0 +1,19 @@
+tests/lang/parser/error_recovery_stuck.plum:3:29: error[E0131]: ')' doesn't match the '{' opened at 3:19
+3 | plant a = match 1 { 1 => 2, ) }
+  |                             ^
+tests/lang/parser/error_recovery_stuck.plum:3:29: error[E0201]: expected an expression, found ')'
+3 | plant a = match 1 { 1 => 2, ) }
+  |                             ^
+tests/lang/parser/error_recovery_stuck.plum:3:31: error[E0132]: '}' has no matching '{'
+3 | plant a = match 1 { 1 => 2, ) }
+  |                               ^
+tests/lang/parser/error_recovery_stuck.plum:5:5: error[E0131]: ']' doesn't match the '{' opened at 4:19
+5 |     ]
+  |     ^
+tests/lang/parser/error_recovery_stuck.plum:5:5: error[E0201]: expected an expression, found ']'
+5 |     ]
+  |     ^
+tests/lang/parser/error_recovery_stuck.plum:6:1: error[E0132]: '}' has no matching '{'
+6 | }
+  | ^
+6 errors

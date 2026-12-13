@@ -1,0 +1,6 @@
+# command: check
+# Recovery inside a match always moves on, even at a token no arm can start with.
+plant a = match 1 { 1 => 2, ) }
+plant b = match 1 {
+    ]
+}

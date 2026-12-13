@@ -686,6 +686,7 @@ static PlumExpr *parse_match(PlumParser *p) {
     if (expect(p, PLUM_TOK_LBRACE, "'{' to start the match arms")) {
         skip_newlines(p);
         while (!check(p, PLUM_TOK_RBRACE) && !check(p, PLUM_TOK_EOF)) {
+            size_t start = p->pos;
             PlumMatchArm arm = {NULL, 0, NULL, peek(p)->span};
             PLUM_ARRAY(PlumExpr *) patterns = {0};
             if (!match(p, PLUM_TOK_ELSE)) {
@@ -712,6 +713,9 @@ static PlumExpr *parse_match(PlumParser *p) {
             }
             match(p, PLUM_TOK_COMMA);
             skip_newlines(p);
+            if (p->pos == start) {
+                advance(p); /* recovery stopped where it began: move on */
+            }
         }
         expect(p, PLUM_TOK_RBRACE, "'}' to end the match");
     }
