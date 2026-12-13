@@ -1207,8 +1207,7 @@ static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
             plum_diag_error(c->diags, fn->span, "E0415",
                             "%s() orders by numbers, strings or tuples of them, but this key "
                             "gives %s",
-                            name,
-                            tx(result, a));
+                            name, tx(result, a));
         }
         out = extreme_by ? plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, elem) : list;
     }
@@ -3044,6 +3043,7 @@ static bool uses_self(const PlumExpr *e) {
         }
         return false;
     case PLUM_EXPR_LIST:
+    case PLUM_EXPR_TUPLE:
         for (size_t i = 0; i < e->as.list.count; i++) {
             if (uses_self(e->as.list.items[i])) {
                 return true;

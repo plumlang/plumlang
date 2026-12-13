@@ -1,0 +1,12 @@
+(plant pair: (int, str) (tuple 1 "a"))
+(plant inner 1)
+(plant f: ((int) -> int)? none)
+(plant g: (int) -> (int, int) (lambda (n) (tuple n n)))
+(plant (tuple a (tuple b _)) (tuple 1 (tuple 2 3)))
+(= (tuple a b) (tuple b a))
+(call drop (. pair 0) (?. pair 1) (. (. nested 0) 1))
+(for i, (tuple x y) (call (. points enumerate))
+  (block))
+(match pair
+  (arm (tuple 1 s) => s)
+  (arm else => ""))

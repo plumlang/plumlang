@@ -291,6 +291,7 @@ static void walk_expr(Flow *f, const PlumExpr *e) {
         }
         break;
     case PLUM_EXPR_LIST:
+    case PLUM_EXPR_TUPLE:
         for (size_t i = 0; i < e->as.list.count; i++) {
             walk_expr(f, e->as.list.items[i]);
         }

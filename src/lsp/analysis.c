@@ -2156,6 +2156,7 @@ static void scope_expr(Items *items, const PlumLspAnalysis *a, const PlumExpr *e
         }
         break;
     case PLUM_EXPR_LIST:
+    case PLUM_EXPR_TUPLE:
         for (size_t i = 0; i < e->as.list.count; i++) {
             scope_expr(items, a, e->as.list.items[i], offset, depth + 1);
         }

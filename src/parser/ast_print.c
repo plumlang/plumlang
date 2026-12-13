@@ -23,6 +23,12 @@ void plum_print_type(FILE *out, const PlumType *type) {
         }
         break;
     case PLUM_TYPE_OPTIONAL:
+        if (type->as.optional->kind == PLUM_TYPE_FUNC) {
+            fputc('(', out); /* ((int) -> int)? */
+            plum_print_type(out, type->as.optional);
+            fputs(")?", out);
+            break;
+        }
         plum_print_type(out, type->as.optional);
         fputc('?', out);
         break;
