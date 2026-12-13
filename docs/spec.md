@@ -1417,10 +1417,24 @@ Waiting can't happen inside a callback the runtime is running (the
 function given to `map` or `filter`, a `to_str`): that is an `Error`.
 `time.sleep` inside one simply waits, holding up the other tasks.
 
-The program ends when its own code ends, stopping the tasks still running.
-A task's error is thrown by `wait()`; one that nothing waited for is
-printed when the program ends, and the exit code is 1. When every task
-waits and nothing can wake them, the program ends with a deadlock error.
+When the program's own code ends, the tasks that are ready to run take
+their last turns: a task spawned and never started runs, and each runs
+until it ends or waits, as do tasks those turns wake. Then the program
+ends, stopping every task that waits (for a channel, another task, a
+timer, or input and output), so a task that sleeps or waits for a
+connection doesn't keep the program alive. Waiting is how a program says
+it needs a task's work done: `wait()` it, or receive what it sends. If
+the program's own code ends with an error (or `exit`), the other tasks
+take no more turns.
+
+A task's error is thrown by `wait()`; one that nothing waited for, in its
+last turn too, is printed when the program ends, and the exit code is 1.
+When every task waits and nothing can wake them, the program ends with a
+deadlock error.
+
+The REPL runs each entry as the program's own code, but its end is not
+the end of the program: tasks left over carry on while later entries run
+(see [repl.md](repl.md)).
 
 ### 12.5 Workers: every core (planned for 3.0)
 

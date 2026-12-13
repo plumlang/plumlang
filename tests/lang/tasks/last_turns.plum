@@ -1,0 +1,28 @@
+# When the program's own code ends, the tasks that are ready run until each
+# ends or waits; then the program ends, stopping those that wait (spec 12.4,
+# #272).
+seed time
+
+branch log(text: str) {
+    drop(text)
+}
+
+plant ch = Channel[str]()
+spawn log("a task nothing waits for runs")
+spawn (() => {
+    log("a receiver starts, then waits")
+    for text in ch {
+        log("received {text}")
+    }
+    log("never: the channel is never closed")
+})()
+spawn (() => {
+    ch.send("one")
+    ch.send("two")
+    log("the sender is done")
+})()
+spawn (() => {
+    time.sleep(10.0)
+    log("never: a sleeping task is stopped")
+})()
+drop("the program's own code ends")
