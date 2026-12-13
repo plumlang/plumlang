@@ -66,13 +66,20 @@ headers.
 | Field or method | |
 |---|---|
 | `method`, `path` | `"GET"`, `"/users/7"` |
-| `query` | `map[str, str]` of `?a=1&b=two`, decoded |
+| `query` | `map[str, str]` of `?a=1&b=two`, decoded; a key given more than once has its last value |
 | `params` | `map[str, str]` from the route pattern |
-| `headers` | `map[str, str]`, names in small letters |
+| `headers` | `map[str, str]`, names in small letters; a header given more than once has its last value |
 | `body` | the body as text |
 | `remote` | the client, as `"host:port"` |
-| `header(name) -> str?` | one header, any case |
+| `header(name) -> str?` | one header, any case (the last value) |
+| `headers_all(name) -> list[str]` | every value of a header, any case, in the order they came; `[]` if there is none |
+| `query_all(key) -> list[str]` | every value of a query key: `?tag=a&tag=b` gives `["a", "b"]`; `[]` if there is none |
 | `json() -> Json` | the body parsed as JSON (a `ParseError` if it isn't) |
+
+The earlier values of a repeated key or header are kept in the fields
+`repeated_query` and `repeated_headers` (`map[str, list[str]]`), which
+`query_all` and `headers_all` read; `query` and `headers` keep working as
+before.
 
 ### Responses
 
@@ -86,9 +93,50 @@ headers.
 | `Response(status, body, headers)` | anything else |
 
 A `Response` has `status`, `body`, `headers` and `error` (the `Error?` a
-handler didn't catch, for a 500 made by the server; it is never sent), and `header(name)`,
-`with_header(name, value)` (returns itself, for chaining), `json()` and
-`ok()` (a 2xx status). It prints as `404 Not Found`.
+handler didn't catch, for a 500 made by the server; it is never sent), and:
+
+| Method | |
+|---|---|
+| `header(name) -> str?` | one header, any case (the last value) |
+| `headers_all(name) -> list[str]` | every value of a header, in order; `[]` if there is none |
+| `with_header(name, value) -> Response` | set a header, replacing every value it had; returns itself, for chaining |
+| `add_header(name, value) -> Response` | add a value, keeping the ones the header has; each value is sent as a line of its own |
+| `json() -> Json` | the body parsed as JSON |
+| `ok() -> bool` | a 2xx status |
+
+It prints as `404 Not Found`. A response that sets several cookies adds
+one `set-cookie` header for each:
+
+```plum
+app.post("/login", (req) => {
+    plant res = http.redirect("/")
+    res.add_header("set-cookie", "session=abc123; HttpOnly; Secure")
+    res.add_header("set-cookie", "theme=dark")
+    return res   # two set-cookie lines
+})
+```
+
+`headers` holds the last value of each header, and the field
+`repeated_headers` the earlier ones of a header added more than once.
+Writing `res.headers[name] = value` replaces the last value only;
+`with_header` replaces them all, and removing a name from `headers`
+removes the header.
+
+### Header checks
+
+A header name must be an HTTP token (letters, digits and
+``!#$%&'*+-.^_`|~``), and a value must not hold a carriage return, a line
+feed or a NUL character, so text from a user (a redirect target, a file
+name, a cookie) can't add headers of its own or split a response in two
+(CWE-113). Nothing is removed or replaced silently:
+
+- `with_header` and `add_header` throw a `ValueError` at once.
+- A response that has such a header anyway (put in `headers` by hand, or
+  made with `http.redirect`) is answered with a 500 and the `ValueError`
+  is logged, as for a handler's error; `app.handle` gives that 500 too.
+  The middleware doesn't see it.
+
+Encode text before it goes in a header, for example with `url.encode`.
 
 ## The client
 
@@ -107,7 +155,13 @@ the check off.
 
 They give the response whatever its status (check `res.ok()` or
 `res.status`). Bodies sent with a length, in chunks, or up to the end of
-the connection are all read.
+the connection are all read. A header the server sends more than once,
+such as `set-cookie`, has every value in `res.headers_all(name)`.
+
+The request is checked before anything is sent: header names and values
+as for the server, the method (a token), and the URL, which must not hold
+a CR, LF or NUL character, nor a space or tab in its path (write `%20`).
+Any of these is a `ValueError`.
 
 ```plum
 plant res = http.post_json("http://localhost:8080/notes", {"text": "water the plants"})
@@ -121,7 +175,11 @@ if res.ok() {
 - `NetError`: the server can't be reached, the connection breaks, a time
   limit runs out, the answer isn't HTTP, or (`https://`) the server's
   certificate doesn't verify or the TLS handshake fails.
-- `ValueError`: a URL that isn't `http://` or `https://host[:port]/path`.
+- `ValueError`: a URL that isn't `http://` or `https://host[:port]/path`,
+  or a request or response that can't be sent safely (see
+  [Header checks](#header-checks)): a header name that isn't a token, a
+  CR, LF or NUL in a header value or the URL, a space in the URL's path,
+  or a method that isn't a token.
 
 ## Speed
 
