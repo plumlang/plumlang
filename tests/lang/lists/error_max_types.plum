@@ -1,0 +1,10 @@
+# command: check
+tree Plain {
+    n: int
+}
+drop([good, bad].max())
+drop(["a"].sum())
+drop([Plain(1)].min())
+drop([1, 2].max_by((n) => n > 1))
+drop([1].min_by(3))
+drop([1].max(2))

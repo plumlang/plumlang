@@ -1,0 +1,2 @@
+tests/lang/lists/error_sum_overflow.plum:2: OverflowError: integer overflow: 9223372036854775807 + 1 doesn't fit in an int, in sum()
+  in <main>, line 2

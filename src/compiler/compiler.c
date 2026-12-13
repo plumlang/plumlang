@@ -2200,6 +2200,10 @@ static void compile_method(Compiler *c, const PlumExpr *e) {
         m = m == PLUM_METHOD_LIST_CONTAINS ? PLUM_METHOD_LIST_CONTAINS_EQUALS
                                            : PLUM_METHOD_LIST_INDEX_OF_EQUALS;
     }
+    if (m == PLUM_METHOD_LIST_SUM && ty_is(rty, PLUM_TY_LIST) &&
+        ty_is(rty->as.elem, PLUM_TY_FLOAT)) {
+        m = PLUM_METHOD_LIST_SUM_FLOAT; /* 0.0 for an empty list */
+    }
     uint32_t line = e->span.line;
     uint16_t argc = (uint16_t)fty->as.func.param_count;
     PlumSymbol *place = plum_method_mutates((PlumMethod)m) ? place_of(c, obj) : NULL;

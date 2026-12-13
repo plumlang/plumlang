@@ -6,6 +6,7 @@
 #include "vm/table.h"
 #include "vm/vm.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -71,6 +72,17 @@ static const PlumNativeFunction list_reference[] = {
     {"sorted", "(self: list[T]) -> list[T]", NULL, "a sorted copy, smallest first"},
     {"sorted_by", "(self: list[T], key: (T) -> K) -> list[T]", NULL,
      "a copy sorted by key(item), a number or a str; equal keys keep their order"},
+    {"max", "(self: list[T]) -> T?", NULL,
+     "the largest item (numbers, strings or objects with compare()), the first of equal ones; "
+     "none if the list is empty"},
+    {"min", "(self: list[T]) -> T?", NULL,
+     "the smallest item, the first of equal ones; none if the list is empty"},
+    {"max_by", "(self: list[T], key: (T) -> K) -> T?", NULL,
+     "the item with the largest key(item), a number or a str; none if the list is empty"},
+    {"min_by", "(self: list[T], key: (T) -> K) -> T?", NULL,
+     "the item with the smallest key(item); none if the list is empty"},
+    {"sum", "(self: list[num]) -> num", NULL,
+     "the items added up, 0 for an empty list; an int list gives an int, a float list a float"},
     {"contains", "(self: list[T], value: T) -> bool", NULL,
      "is value in the list? (the same as value in xs)"},
     {"index_of", "(self: list[T], value: T) -> int?", NULL,
@@ -295,6 +307,45 @@ bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, i
             *result = plum_retain(list->items[m == PLUM_METHOD_LIST_FIRST ? 0 : list->len - 1]);
         }
         return true;
+    case PLUM_METHOD_LIST_MAX:
+    case PLUM_METHOD_LIST_MIN:
+        /* numbers or strings (objects are compared by the VM, with compare()) */
+        if (list->len > 0) {
+            size_t best = 0;
+            int want = m == PLUM_METHOD_LIST_MAX ? 1 : -1;
+            for (size_t i = 1; i < list->len; i++) {
+                if (plum_compare_values(list->items[i], list->items[best]) == want) {
+                    best = i;
+                }
+            }
+            *result = plum_retain(list->items[best]);
+        }
+        return true;
+    case PLUM_METHOD_LIST_SUM_FLOAT: {
+        double total = 0.0;
+        for (size_t i = 0; i < list->len; i++) {
+            PlumValue x = list->items[i];
+            total += plum_is_int(x) ? (double)plum_as_int(x) : plum_as_float(x);
+        }
+        *result = plum_float(total);
+        return true;
+    }
+    case PLUM_METHOD_LIST_SUM: {
+        int64_t total = 0;
+        for (size_t i = 0; i < list->len; i++) {
+            int64_t x = plum_as_int(list->items[i]);
+            if ((x > 0 && total > INT64_MAX - x) || (x < 0 && total < INT64_MIN - x)) {
+                *kind = PLUM_ERROR_OVERFLOW;
+                snprintf(error, error_size,
+                         "integer overflow: %lld + %lld doesn't fit in an int, in sum()",
+                         (long long)total, (long long)x);
+                return false;
+            }
+            total += x;
+        }
+        *result = plum_int(total);
+        return true;
+    }
     case PLUM_METHOD_LIST_REPEAT: {
         int64_t times = plum_as_int(args[0]);
         *kind = PLUM_ERROR_VALUE;

@@ -1,0 +1,20 @@
+# max, min, sum, max_by, min_by: T? for max and min, none for an empty list.
+tree V {
+    n: int
+    branch compare(other: V) -> int => self.n - other.n
+    branch to_str() -> str => "V{self.n}"
+}
+plant xs = [3, 1, 4, 1, 5]
+drop(xs.max(), xs.min(), xs.sum(), [1.5, 2.25].sum(), [2.5, -1.0].max())
+plant e: list[int] = []
+drop(e.max(), e.min(), e.sum(), e.max_by((n) => n))
+drop(["pear", "fig", "apple"].max(), ["pear", "fig", "apple"].min_by((w) => len(w)), ["aa", "b", "cc"].max_by((w) => len(w)))
+drop([V(2), V(7), V(7), V(1)].max(), [V(2), V(1), V(1)].min())
+drop([byte(3), byte(250)].sum(), [byte(3), byte(250)].max())
+plant e2: list[float] = []
+drop(e2.sum(), [0.5, 0.25].sum(), [2, 3].sum() + 1)
+plant words = ["aa", "b", "cc", "d"]
+drop(words.max_by((w) => len(w)), words.min_by((w) => len(w)))
+plant width = ["id", "name", "total"].map((k) => len(k)).max() ?? 0
+drop(width)
+drop([V(3), V(9)].max()?.n, [-5, -2].max(), [-0.5].min())
