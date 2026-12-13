@@ -1075,7 +1075,7 @@ static void octal(unsigned char *f, size_t width, uint64_t v) {
     f[width - 1] = 0;
 }
 
-static const unsigned char zeros[1024];
+static const unsigned char zeros[1024] = {0};
 
 static void tar_pad(PlumZBuffer *out, uint64_t size) {
     buf_put(out, zeros, (size_t)((512 - size % 512) % 512));
