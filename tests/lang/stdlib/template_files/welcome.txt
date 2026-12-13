@@ -1,0 +1,10 @@
+Hello {{ user.name }},
+
+{% if user.plan == "pro" %}
+Thanks for going Pro.
+{% elif user.trial_days > 0 %}
+Your trial ends in {{ user.trial_days }} days.
+{% else %}
+Your trial is over.
+{% end %}
+{% include "emails/footer.txt" %}

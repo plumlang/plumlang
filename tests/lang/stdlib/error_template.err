@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_template.plum:3: ParseError: template:3:5: this '{{' isn't closed with '}}'
+  in <main>, line 3
