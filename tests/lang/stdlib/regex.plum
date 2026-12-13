@@ -1,0 +1,94 @@
+# regex: matching, searching, replacing and splitting, linear time.
+seed regex
+seed hex
+
+# full_match: the whole text, or none
+drop(regex.full_match(r"(\d+)-(\d+)", "12-34"))
+drop(regex.full_match(r"(\d+)-(\d+)", "12-34x"))
+drop(regex.full_match("a|ab", "ab"), regex.full_match("", ""), regex.full_match("", "x"))
+
+# search: the first match anywhere; named groups; groups that took no part are ""
+drop(regex.search(r"(?P<year>\d{4})-(?<month>\d\d)", "on 2026-12-13 we"))
+drop(regex.search("a|ab", "ab"), regex.search("x", "abc"))
+drop(regex.full_match("(a)|(b)", "b"))
+drop(regex.search("a*?b", "aaab"), regex.search("(a+?)", "aaa"), regex.search("(a+)", "aaa"))
+
+# contains
+drop(regex.contains("b+", "abbbc"), regex.contains("^b", "abc"), regex.contains("", ""))
+
+# find_all and search_all: left to right, not overlapping, empty matches
+drop(regex.find_all(r"\w+", "héllo wörld, 你好 42_x"))
+drop(regex.find_all("", "abc"), regex.find_all("x*", "abxd"), regex.find_all("z", "abc"))
+drop(regex.search_all(r"(\w)(\d)", "a1 b2 c"))
+
+# replace: $1, ${name}, $0 and $$
+drop(regex.replace(r"(\w+)@(\w+)", "bob@home amy@work", r"$2:$1"))
+drop(regex.replace(r"(?<user>\w+)@", "bob@home", r"[${user}] $0 $$"))
+drop(regex.replace("x*", "abxd", "-"), regex.replace("a", "", "b"), regex.replace("(a)|b", "ab", r"<$1>"))
+
+# split
+drop(regex.split(r"\s*,\s*", "a , b,c ,d"), regex.split("", "abc"), regex.split("x", ""))
+drop(regex.split("a*", "abaabaccadaaae"), regex.split(",", ",a,,b,"))
+
+# escape
+drop(regex.escape(r"1+1=2? (yes) [a-z] {x} $5 ^ | \ . * #"))
+drop(regex.full_match(regex.escape("a.b*c"), "a.b*c"), regex.full_match(regex.escape("a.b*c"), "axbbc"))
+
+# classes, anchors and flags
+drop(regex.full_match("[^a-c]+", "xyz"), regex.full_match(r"[\w-]+", "a-b_c"), regex.full_match("[]a]+", "]a]"))
+drop(regex.find_all(r"[\d\s]+", "a1 2b"), regex.find_all(r"\D+", "a1 2b"), regex.find_all(r"[^\W\d]+", "ab12cd"))
+drop(regex.full_match("(?s).+", "a\nb"), regex.full_match(".+", "a\nb"))
+drop(regex.find_all("(?m)^\\w", "one\ntwo\nthree"), regex.find_all("^\\w", "one\ntwo"))
+drop(regex.find_all("(?m)o$", "one\ntwo\nthree"), regex.contains(r"o\z", "two\n"))
+drop(regex.find_all(r"\bfoo\b", "foo food foo.bar"), regex.find_all(r"\Bo\B", "foo food"))
+drop(regex.full_match(r"a{2,3}", "aaa"), regex.full_match(r"a{2,3}", "aaaa"), regex.full_match(r"a{2,}", "aaaaa"))
+drop(regex.full_match(r"x{,2}", r"x{,2}"), regex.full_match(r"a{2}?", "aa"), regex.full_match(r"a{0}", ""))
+drop(regex.full_match(r"(a*)*", "aaa"), regex.full_match(r"(a|b)*c", "ababc"), regex.search("(|a)*", "aa"))
+
+# Unicode: characters, escapes, case
+drop(regex.find_all(".", "a😀é"), regex.full_match(r"\x41é\x{1F600}", "Aé😀"))
+drop(regex.full_match("(?i)σ", "Σ"), regex.full_match("(?i)ПРИВЕТ", "привет"), regex.full_match("(?i)é", "É"))
+drop(regex.full_match("(?i)[a-c]+", "AbC"), regex.full_match("(?i)[^a]", "A"), regex.full_match("(?i)k", "\u{212A}"))
+drop(regex.full_match("a(?i)b", "aB"), regex.full_match("a(?i)b", "AB"), regex.full_match("(?i:a)b", "Ab"), regex.full_match("(?i:a)b", "AB"))
+drop(regex.full_match("(?i)a(?-i)b", "Ab"), regex.full_match("(?i)a(?-i)b", "AB"))
+drop(regex.full_match(r"[à-ÿ]+", "éèü"), regex.full_match(r"\s+", " \t\u{3000}"))
+
+# no catastrophic backtracking: these finish at once
+plant long = "a".repeat(30000)
+drop(regex.contains("(a*)*b", long), regex.full_match("(x+x+)+y", "x".repeat(3000)))
+drop(len(regex.find_all("a", long)), len(regex.replace("a", long, "bb")))
+
+# bad bytes: only . and negated classes match them
+plant broken = "a" + hex.decode("ff") + "b"
+drop(len(regex.find_all(".", broken)), regex.full_match("a[^a]b", broken) != none, regex.contains(r"[\x{0}-\x{10FFFF}]b", broken))
+
+# errors: every bad pattern, and bad replacements
+for p in ["(ab", "ab)", "[abc", "[]", "a**", "a+*", "*a", "+", "?", r"\1", r"(?=x)", r"(?!x)", r"(?<=x)", r"(?<!x)",
+          "(?P<1a>x)", "(?P<>x)", "(?P<n", "(?P=n)", "(?<n>a)(?<n>b)", "[z-a]", r"[a-\d]", r"a{1001}", r"a{3,2}",
+          r"\p{L}", r"\q", r"\x{110000}", r"\x{d800}", r"\xg", r"\x{}", r"\x{12", "(?x)", "(?)", "(?i",
+          r"(?:(?:a{1000}){1000})", "\\", "é\\"] {
+    try {
+        drop(regex.contains(p, "abc"))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+for r in [r"$", r"$x", r"${nope}", r"$3", r"${1"] {
+    try {
+        drop(regex.replace("(a)(b)", "ab", r))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+for name in ["full_match", "search", "find_all", "search_all", "split", "replace"] {
+    try {
+        if name == "full_match" { drop(regex.full_match("(", "")) }
+        if name == "search" { drop(regex.search("(", "")) }
+        if name == "find_all" { drop(regex.find_all("(", "")) }
+        if name == "search_all" { drop(regex.search_all("(", "")) }
+        if name == "split" { drop(regex.split("(", "")) }
+        if name == "replace" { drop(regex.replace("(", "", "")) }
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}

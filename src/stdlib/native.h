@@ -205,5 +205,6 @@ extern const PlumNativeModule plum_module_compress;
 extern const PlumNativeModule plum_module_archive;
 extern const PlumNativeModule plum_module_bigint_core; /* plum.bigint, internal: under bigint */
 extern const PlumNativeModule plum_module_random;
+extern const PlumNativeModule plum_module_regex;
 
 #endif /* PLUM_STDLIB_NATIVE_H */
