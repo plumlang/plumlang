@@ -34,6 +34,7 @@ Format for a new entry:
 - **Compiler**: new warning W0402 for a `for` loop or `list(...)` over a range of numbers that is empty, like `for n in 99..0`, with how to count down (#194).
 - **Docs**: docs/bytecode.md's instruction table lists the instructions whose description takes two lines in opcodes.h (it left them out, so the numbers after them were off) (#194).
 - **Language**: `throw` is also an expression, of a new type *never* that fits wherever any type is expected: `plant t = next() ?? throw ParseError("unexpected end")`, `else => throw E("...")` in a `match` with a value, an `if` branch, a `=>` body, an argument. `exit(code)` has the same type. A statement whose value is never ends the path, like a `throw` statement (W0501 after it; no `return` needed) (#190).
+- **Docs**: spec 6.4 says what a lambda can change: the local variables it captures, which it shares with the function around it, and module variables, which every function and lambda in the module, top-level lambdas included, read and change directly; not parameters, loop variables or `root` constants. This is what the checker already did (#203).
 - **Compiler**: one syntax mistake gives one error. After an error inside a `match` arm, parsing picks up at the next arm instead of reporting each later arm; a bracket that is never closed is reported once, without an "expected ..." error for the line after it; an `if` or loop whose `{` is missing is one error, without a second one for its unmatched `}` (#202).
 ## v2.3.0 — 2026-11-26
 

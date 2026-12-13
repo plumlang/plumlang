@@ -1,0 +1,22 @@
+# command: check
+# What a lambda can't change: a parameter, a loop variable, a root constant.
+root LIMIT = 10
+
+branch f(n: int) {
+    plant g = () => {
+        n += 1
+    }
+    for i in 0..LIMIT {
+        plant h = () => {
+            i += 1
+        }
+        h()
+    }
+    g()
+}
+
+plant k = () => {
+    LIMIT = 5
+}
+f(1)
+k()

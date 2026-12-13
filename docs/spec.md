@@ -805,9 +805,31 @@ plant sorted = people.sorted_by((p) => p.age)
 ```
 
 Lambda parameter types can be left out when the context gives them, as in
-`filter` above. A lambda captures the variables it uses; it sees their
-current values (a captured `plant` can be changed by the lambda only if it
-is declared in an enclosing function, not across tasks).
+`filter` above.
+
+A lambda captures the local variables it uses from the functions around
+it. It shares them rather than copying them: it sees their current values,
+and when it changes a captured `plant`, the function (and every other
+lambda that captured it) sees the change, even after the function has
+returned.
+
+Module variables (a `plant` at the top of a file) aren't captured: there is
+one of each, and every function and lambda in the module, a lambda written
+at the top level included, reads and changes that one, as a declared
+function does (6.1):
+
+```plum
+plant moves = 0
+plant count_move = () => {
+    moves += 1
+}
+count_move()
+count_move()
+drop(moves)        # 2
+```
+
+What a function can't change, a lambda can't either: a parameter, a loop
+variable or a `root` constant (E0304).
 
 ### 6.5 Recursion
 
