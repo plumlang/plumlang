@@ -61,6 +61,8 @@ plum test examples/garden           # every one under a directory
 plum test shapes_test.plum          # one file (its name may be anything)
 plum test --filter circle           # only the tests whose name contains "circle"
 plum test --json                    # a JSON report, for editors and CI
+plum test --coverage                # ...and which lines of your code the tests ran
+plum test --coverage=lcov lcov.info # the same, and an LCOV file for editors and CI
 ```
 
 In a package (a directory with `plum.toml`), run `plum test` in that
@@ -139,6 +141,53 @@ errors still go to standard error):
 | `output` | for a failed test: what it printed |
 | `broken` | the test files that have compile errors |
 | `passed`, `failed` | how many tests passed and failed |
+| `coverage` | with `--coverage`: each file's `lines` with a statement, how many of them `run`, and the line numbers `not_run` (see [Coverage](#coverage)) |
+
+## Coverage
+
+`plum test --coverage` shows, after the report, which lines of your code
+the tests ran:
+
+```text
+$ plum test --coverage
+shapes_test.plum
+  ok   test_area
+  ok   test_describe
+
+2 passed, 0 failed
+
+coverage: lines run by the tests
+  lib/parse.plum       4/4     100.0%
+  lib/shapes.plum     16/21     76.2%   not run: 9, 17, 34-41
+  total               20/25     80.0%
+```
+
+- A line counts when a statement starts on it, the expression of a
+  `branch f() => expression` is on it, or a `match` arm's value is. A
+  statement over several lines counts on its first; `}`, `else`, comments,
+  declarations of trees and kinds, and `seed` lines don't count.
+- `not run` lists the lines that never ran; `34-41` means every line from
+  34 to 41 that counts, so lines between them with no statement don't
+  break a range.
+- The files are the modules of your project the test files import
+  (`seed ./shapes`). The test files themselves aren't counted, nor the
+  standard library or installed packages. A file no test imports isn't
+  listed.
+- Every test runs in a fresh program, so a module's top-level code counts
+  once per test.
+
+`--coverage=lcov FILE` also writes the counts to `FILE` in the LCOV format
+(`genhtml`, Codecov, Coveralls, and editor extensions such as Coverage
+Gutters read it): an `SF:` record per file, and a `DA:line,count` for each
+line that counts, with how many times it ran over all the tests. If `FILE`
+can't be written, the exit code is 3. With `--json`, the report has a
+`coverage` list instead of the table.
+
+Coverage costs nothing when it is off. The modules are compiled with a
+`COVER` instruction before each statement only for `--coverage`
+([bytecode.md](bytecode.md#coverage)); every other run, `plum test`
+without it included, runs the same instructions as before. With it, the
+tests run somewhat slower, and small functions aren't inlined.
 
 ## In CI
 
@@ -149,4 +198,13 @@ command. With GitHub Actions and
 ```yaml
 - uses: plumlang/setup-plum@v1
 - run: plum test
+```
+
+With coverage uploaded to Codecov:
+
+```yaml
+- run: plum test --coverage=lcov lcov.info
+- uses: codecov/codecov-action@v5
+  with:
+    files: lcov.info
 ```

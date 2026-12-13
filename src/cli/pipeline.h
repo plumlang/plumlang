@@ -17,4 +17,12 @@ bool plum_cli_check(PlumModules *modules);
  * errors, which are in the modules' lists. */
 PlumCompiled plum_cli_compile(PlumModules *modules);
 
+/* The same, with coverage probes (PlumCompileModule.cover) in the user's
+ * own modules: the files of the project the program imports, but not the
+ * program's own file, the standard library or installed packages. */
+PlumCompiled plum_cli_compile_covered(PlumModules *modules);
+
+/* Is this module one plum_cli_compile_covered counts? */
+bool plum_cli_module_covered(const PlumModules *modules, size_t index);
+
 #endif /* PLUM_CLI_PIPELINE_H */

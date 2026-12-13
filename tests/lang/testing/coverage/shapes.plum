@@ -1,0 +1,42 @@
+# module: shapes, which coverage_test.plum and coverage_json_test.plum measure
+seed math
+
+plant made = 0
+
+kind Shape { Circle(r: float), Square(side: float), Point }
+
+branch area(s: Shape) -> float => match s {
+    Circle(r) => math.PI * r * r
+    Square(side) => side * side
+    Point => 0.0
+}
+
+branch describe(n: int) -> str {
+    made += 1
+    if n < 0 {
+        return "negative"
+    } else if n == 0 {
+        return "zero"
+    }
+    plant parts: list[str] = []
+    plant i = 0
+    while i < n {
+        parts.push("*")
+        i += 1
+    }
+    return parts.join("")
+}
+
+branch parse(text: str) -> int {
+    try {
+        return int(text)
+    } catch e: ParseError {
+        return -1
+    }
+}
+
+# No test calls this: all of its lines are reported as not run.
+branch never_called() -> int {
+    plant x = 1
+    return x + 1
+}
