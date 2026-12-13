@@ -1273,6 +1273,29 @@ static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
 static bool is_int_like(const PlumTy *t);
 static void check_not_negative(Checker *c, const PlumExpr *index, const PlumTy *what);
 
+/*
+ * Is the callee `x?.name`, where `x` may be none but what `name` gives on a
+ * real `x` is a function that is always there: a method, or a field of a
+ * plain function type? Only then does `?.` make the call none-safe; a
+ * field that itself holds an optional function may be none either way.
+ */
+static bool optional_call(Checker *c, const PlumExpr *callee) {
+    if (callee->kind != PLUM_EXPR_FIELD || !callee->as.field.optional) {
+        return false;
+    }
+    const PlumTy *obj = callee->as.field.object->ty;
+    if (obj != NULL && obj->kind == PLUM_TY_OPTIONAL) {
+        obj = obj->as.elem;
+    }
+    if (obj != NULL && obj->kind == PLUM_TY_TREE) {
+        const PlumField *f = find_field(obj->as.decl, callee->as.field.name);
+        if (f != NULL) {
+            return f->type != NULL && from_syntax(c, f->type)->kind != PLUM_TY_OPTIONAL;
+        }
+    }
+    return true;
+}
+
 static PlumTy *check_call(Checker *c, PlumExpr *e) {
     PlumExpr *callee = e->as.call.callee;
     PlumSymbol *sym = callee->kind == PLUM_EXPR_NAME ? callee->symbol : NULL;
@@ -1326,6 +1349,23 @@ static PlumTy *check_call(Checker *c, PlumExpr *e) {
     if (plum_ty_is_loose(f)) {
         args_loose(c, e);
         return c->t.unknown;
+    }
+    if (f->kind == PLUM_TY_OPTIONAL && f->as.elem->kind == PLUM_TY_FUNC &&
+        !optional_call(c, callee)) {
+        /* f(x) where f may be none: as for any value that may be none */
+        if (callee->kind == PLUM_EXPR_NAME && callee->symbol != NULL) {
+            const char *n = callee->symbol->name;
+            plum_diag_error(c->diags, callee->span, "E0408",
+                            "'%s' may be none, so it can't be called; check it first with 'if "
+                            "plant', like 'if plant g = %s { g(...) }'",
+                            n, n);
+        } else {
+            plum_diag_error(c->diags, callee->span, "E0408",
+                            "this function may be none, so it can't be called; check it first "
+                            "with 'if plant'");
+        }
+        args_loose(c, e);
+        return c->t.error;
     }
     if (f->kind == PLUM_TY_OPTIONAL && f->as.elem->kind == PLUM_TY_FUNC) {
         /* x?.method(): the call happens only when x is not none */

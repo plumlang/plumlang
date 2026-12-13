@@ -418,6 +418,12 @@ instead of an error, and `last()` says what it means.
 `(int, int) -> int` is the type of a function taking two `int`s and
 returning an `int`. `() -> none` takes nothing and returns nothing.
 
+A function that may be none, `((int) -> int)?`, is called only after
+checking it, like any optional value (E0408): `if plant g = f { g(1) }`.
+`box?.f(1)` calls a function held in a field of an optional object, and is
+`none` when the object is; the field's own type must be a function, not
+an optional one.
+
 Brackets around a single type are only brackets: `(int)` is `int`, and
 an optional function is written `((int) -> int)?` (without them, `(int)
 -> int?` returns an `int?`). With two or more types and no `->`, the
