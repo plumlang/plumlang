@@ -1,0 +1,38 @@
+["The quick", "brown fox", "jumps over", "the lazy", "dog"]
+["a", "", "long", "words", "here"] [] ["superc", "alifra", "gilist", "ic"]
+["你好世", "界你好", "世界", "漢字"]
+> a
+
+>   b
+
+def f():
+    return 1
+
+x
+
+a
+	b  a
+b 
+Hello, … Hello Hello...
+你好… é… 
+3 4 1 2 0
+parse_http_request parse-http-request parseHttpRequest ParseHttpRequest Parse Http Request
+parse_http_request parse-http-request parseHttpRequest ParseHttpRequest Parse Http Request
+hello_world hello-world helloWorld HelloWorld Hello World
+hello_world_x hello-world-x helloWorldX HelloWorldX Hello World X
+version2_beta version2-beta version2Beta Version2Beta Version2 Beta
+xml_http_request2 xml-http-request2 xmlHttpRequest2 XmlHttpRequest2 Xml Http Request2
+école_normale école-normale écoleNormale ÉcoleNormale École Normale
+привет_мир привет-мир приветМир ПриветМир Привет Мир
+a a a A A
+    
+    
+get_id get-id getId GetId Get Id
+["o", "n", "e", "t", "w", "o"] [""] ["a", "b"] ["x", "😀😀", "😀"]
+ a - a
+- b
+ abc ab… ab…
+text.wrap: the width is 0; it must be at least 1
+text.wrap: the width is -1; it must be at least 1
+text.truncate: the width is -1; it can't be negative
+text.truncate: the ellipsis takes 3 columns, more than the width, 2

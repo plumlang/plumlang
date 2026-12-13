@@ -215,5 +215,6 @@ extern const PlumNativeModule plum_module_zone; /* plum.zone, internal: under da
 extern const PlumNativeModule plum_module_process; /* plum.process, internal: under process */
 extern const PlumNativeModule plum_module_mime;
 extern const PlumNativeModule plum_module_terminal;
+extern const PlumNativeModule plum_module_text;
 
 #endif /* PLUM_STDLIB_NATIVE_H */
