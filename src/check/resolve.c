@@ -537,6 +537,9 @@ static void resolve_expr(Resolver *r, PlumExpr *e) {
     case PLUM_EXPR_RANGE:
         resolve_expr(r, e->as.range.low);
         resolve_expr(r, e->as.range.high);
+        if (e->as.range.step != NULL) {
+            resolve_expr(r, e->as.range.step);
+        }
         break;
     case PLUM_EXPR_IS:
     case PLUM_EXPR_AS:

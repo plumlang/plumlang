@@ -17,8 +17,8 @@ if [ "$(cat "$tmp/table"; printf .)" != "$(cat "$tmp/doc"; printf .)" ]; then
     echo "bytecode: docs/bytecode.md is out of date; run 'make bytecode-doc'"
     exit 1
 fi
-sed -n '/^#define PLUM_OPCODES(X)/,/^$/p' "$root/src/compiler/opcodes.h" |
-    sed -n 's/.*X(\([A-Z_0-9]*\), [0-9], .*/\1/p' >"$tmp/names"
+sed -n '/^#define PLUM_OPCODES(X)/,/^$/p' "$root/src/compiler/opcodes.h" | tr -d '\\' |
+    tr '\n' ' ' | grep -o 'X([A-Z_0-9]*, [0-9],' | sed 's/X(\([A-Z_0-9]*\),.*/\1/' >"$tmp/names"
 status=0
 while read -r op; do
     if ! cat "$root"/src/compiler/*.c | grep -q "PLUM_OP_$op\([^A-Z_0-9]\|$\)"; then

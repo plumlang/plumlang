@@ -189,6 +189,9 @@ These words are reserved and cannot be used as identifiers:
 | `spawn` | start a task |
 | `weak` | a non-owning reference |
 
+`step` is a keyword only right after a range, `0..10 step 2` (section
+4.11); everywhere else it is an ordinary name.
+
 `true` and `false` are also accepted as spellings of `good` and `bad`, so
 programs from other languages read naturally. The formatter keeps whichever
 spelling a file uses.
@@ -585,6 +588,38 @@ if age in 13..=19 { }      # 13 <= age and age <= 19
 plant indexes = list(0..5) # [0, 1, 2, 3, 4]
 ```
 
+A range counts up by 1. In a `for` loop or `list(...)` it can take a
+step, an `int` written after `step`, to skip or to count down; the end is
+still left out by `..` and kept by `..=`:
+
+```plum
+for n in 99..=1 step -1 { }      # 99 98 ... 1
+for i in 0..10 step 3 { }        # 0 3 6 9
+plant evens = list(0..=10 step 2) # [0, 2, 4, 6, 8, 10]
+```
+
+A range with a positive step goes up while it is below its end (or at it,
+with `..=`), one with a negative step goes down while it is above its end.
+A step of 0 is a compile error when it is written as a number (E0431) and
+a `ValueError` when the loop starts otherwise. Adding the step never
+overflows: the range ends instead. A step anywhere else, in a slice, after
+`in` or in a pattern, is an error (E0431).
+
+A range never counts down on its own: `99..0` is empty, as `0..n` is for
+`n` of 0, so a loop over `0..len(xs)` runs zero times for an empty list
+instead of counting backwards. A `for` loop or `list(...)` whose range has
+numbers for its ends (and step) and holds no number is almost always a
+mistake, so it gets a warning (W0402) that says how to count down.
+
+*Why `step` and not methods.* A range isn't a value (it is written where it
+is used), and `.` binds tighter than `..`, so methods would need brackets:
+`(0..10).step(2)`, `(0..=99).rev()`. A word after the range reads as it
+does in Kotlin (`0..10 step 2`) and needs none. A negative step says the
+direction in the place it is used; Kotlin's separate `downTo`, Swift's
+`stride(from:to:by:)` and Python's `range(start, stop, step)` were
+considered: `step` alone covers both, and keeps `step` free as a name
+everywhere but right after a range.
+
 ## 5. Statements
 
 ### 5.1 Blocks
@@ -680,7 +715,8 @@ plant xs = [1, 2]
 for x in xs { xs.push(x) }   # runs twice; xs is then [1, 2, 1, 2]
 ```
 
-There is no C-style `for (init; condition; step)`; use a range or `while`.
+There is no C-style `for (init; condition; step)`; use a range, with a
+`step` to skip or count down (4.11), or `while`.
 
 ### 5.6 break and continue
 

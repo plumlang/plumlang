@@ -30,6 +30,9 @@ Format for a new entry:
 - **Language**: raw strings `r"..."` and `r"""..."""`: no escapes and no interpolation, for regular expressions, JSON and Windows paths (spec 2.6, with the alternatives considered) (#197).
 - **Language**: `match` arms may be separated by commas, so a short match fits on one line: `match t { Name(n) => n, else => "" }`; a trailing comma is allowed. `plum fmt` keeps a one-line match on one line when it fits in 100 characters and has no block arms, and otherwise puts one arm per line (#192).
 - **Language**: a format's width and precision can come from an int expression: `"{name:<{width}}"`, `"{x:>{w}.{digits}f}"`. A width outside 0 to 4096 or a precision outside 0 to 100 is a `ValueError` when the string is made; a `{...}` anywhere else in a format is E0220. New instruction `TO_STRING_SIZED` (#193).
+- **Language**: ranges take a step in `for` loops and `list(...)`: `for n in 99..=1 step -1`, `0..100 step 2`, `list(10..0 step -3)`. `step` is a keyword only right after a range. A step of 0 is E0431 when written as a number and a `ValueError` otherwise; a step elsewhere (a slice, `in`, a pattern) is E0431. Plain `a..b` loops compile as before. New instructions `FOR_STEP` and `FOR_STEP_NEXT` (#194).
+- **Compiler**: new warning W0402 for a `for` loop or `list(...)` over a range of numbers that is empty, like `for n in 99..0`, with how to count down (#194).
+- **Docs**: docs/bytecode.md's instruction table lists the instructions whose description takes two lines in opcodes.h (it left them out, so the numbers after them were off) (#194).
 - **Compiler**: one syntax mistake gives one error. After an error inside a `match` arm, parsing picks up at the next arm instead of reporting each later arm; a bracket that is never closed is reported once, without an "expected ..." error for the line after it; an `if` or loop whose `{` is missing is one error, without a second one for its unmatched `}` (#202).
 ## v2.3.0 — 2026-11-26
 

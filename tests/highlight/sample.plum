@@ -109,6 +109,9 @@ for i in 0..3 {
         count += i
     }
 }
+for n in 9..=0 step -3 {
+    count += n
+}
 while count > 100 {
     count = count - 1
 }

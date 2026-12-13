@@ -150,6 +150,10 @@ static void print_expr(FILE *out, const PlumExpr *e, int indent) {
         print_expr(out, e->as.range.low, indent);
         fputc(' ', out);
         print_expr(out, e->as.range.high, indent);
+        if (e->as.range.step != NULL) {
+            fputs(" step ", out);
+            print_expr(out, e->as.range.step, indent);
+        }
         fputc(')', out);
         break;
     case PLUM_EXPR_IS:

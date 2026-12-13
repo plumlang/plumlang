@@ -132,6 +132,12 @@ static void slot_uses(PlumOpcode op, uint16_t a, uint16_t b, uint16_t c, int use
         uses[(*nuses)++] = a;
         uses[(*nuses)++] = a + 1;
         return;
+    case PLUM_OP_FOR_STEP:
+    case PLUM_OP_FOR_STEP_NEXT:
+        uses[(*nuses)++] = a;
+        uses[(*nuses)++] = a + 1;
+        uses[(*nuses)++] = a + 2;
+        return;
     case PLUM_OP_MAKE_CLOSURE:
         *all = true; /* the cells of the locals it captures */
         return;
@@ -193,10 +199,12 @@ static long jump_of(PlumOpcode op, uint16_t a, uint16_t b, uint16_t c, bool *end
     case PLUM_OP_JUMP_IF_NOT_MOD_EQ0_LK:
     case PLUM_OP_JUMP_IF_NOT_MOD_NE0_LK:
     case PLUM_OP_FOR_RANGE:
+    case PLUM_OP_FOR_STEP:
     case PLUM_OP_FOR_EACH:
     case PLUM_OP_FOR_EACH2:
         return c;
     case PLUM_OP_FOR_NEXT:
+    case PLUM_OP_FOR_STEP_NEXT:
     case PLUM_OP_LOOP_IF_LT_INT_LK:
     case PLUM_OP_LOOP_IF_LE_INT_LK:
     case PLUM_OP_LOOP_IF_GT_INT_LK:

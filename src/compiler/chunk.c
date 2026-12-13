@@ -207,7 +207,12 @@ static void disassemble_chunk(FILE *out, const PlumFunction *fn) {
             fprintf(out, " %u %u %u  ; local %u %s local %u, else -> %04zu", a, b, c3, a,
                     b ? "<=" : "<", a + 1u, next + c3);
             break;
+        case PLUM_OP_FOR_STEP:
+            fprintf(out, " %u %u %u  ; local %u by local %u to local %u%s, else -> %04zu", a, b, c3,
+                    a, a + 2u, a + 1u, b ? " (inclusive)" : "", next + c3);
+            break;
         case PLUM_OP_FOR_NEXT:
+        case PLUM_OP_FOR_STEP_NEXT:
             fprintf(out, " %u %u %u  ; -> %04zu", a, b, c3, next - c3);
             break;
         case PLUM_OP_GLOBAL_ADD_INT_K:

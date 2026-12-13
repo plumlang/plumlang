@@ -1,0 +1,58 @@
+# Ranges with a step (spec 4.11): count down, or skip.
+for n in 3..=1 step -1 {
+    drop("{n} bottles")
+}
+
+plant doors: list[int] = []
+for d in 0..10 step 3 {
+    doors.push(d)
+}
+drop(doors)
+
+# the end is excluded with .., included with ..=, in either direction
+drop(list(0..9 step 3), list(0..=9 step 3))
+drop(list(9..0 step -3), list(9..=0 step -3))
+drop(list(10..0 step -4), list(1..2 step 100))
+
+# the step can be any int expression
+plant by = 2
+plant total = 0
+for i in 0..100 step by * 5 {
+    total += i
+}
+drop(total)
+
+# empty: the bounds aren't constants, so no warning
+plant low = 5
+plant high = 1
+for i in low..high step 1 {
+    drop("never", i)
+}
+drop(list(low..high step 2), list(high..low step -1))
+
+# break and continue
+for i in 20..0 step -2 {
+    if i == 14 {
+        continue
+    }
+    if i < 10 {
+        break
+    }
+    drop(i)
+}
+
+# each time round has its own variable
+plant fs: list[() -> int] = []
+for i in 10..0 step -4 {
+    fs.push(() => i)
+}
+drop(fs.map((f) => f()))
+
+# near the largest and smallest ints: no overflow
+for i in 9223372036854775800..=9223372036854775807 step 3 {
+    drop(i)
+}
+for i in -9223372036854775800..=-9223372036854775807 step -4 {
+    drop(i)
+}
+drop(list(9223372036854775806..=9223372036854775807 step 9223372036854775807))

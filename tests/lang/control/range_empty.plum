@@ -1,0 +1,13 @@
+# command: check
+# exit: 0
+# A range whose ends are numbers and that holds no number is almost
+# always a mistake: a range counts up unless its step is negative.
+for n in 99..0 {
+    drop(n)
+}
+for n in 99..=0 step -1 {
+    drop(n)
+}
+drop(list(10..=1), list(5..5), list(0..0 step 2), list(1..10 step -1), list(10..1 step 3))
+plant step = 1
+drop(list(0..3 step step))

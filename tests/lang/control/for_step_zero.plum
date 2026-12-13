@@ -1,0 +1,13 @@
+# A step of 0 would never get anywhere: a ValueError when the loop starts.
+branch count(by: int) -> list[int] => list(0..10 step by)
+
+drop(count(5))
+try {
+    drop(count(0))
+} catch e: ValueError {
+    drop(e.message)
+}
+plant by = 0
+for i in 0..10 step by {
+    drop(i)
+}

@@ -244,6 +244,10 @@
     X(FOR_RANGE, 3, "jump forward [c] if local [a] is past local [a+1] (<, or <= if [b])")         \
     X(FOR_NEXT, 3,                                                                                 \
       "if local [a] + 1 is within local [a+1] (<, or <= if [b]): add 1, jump back [c]")            \
+    X(FOR_STEP, 3,                                                                                 \
+      "step local [a+2] (0: ValueError); jump forward [c] if local [a] is past local [a+1]")       \
+    X(FOR_STEP_NEXT, 3,                                                                            \
+      "if local [a] + local [a+2] is within local [a+1]: add the step, jump back [c]")             \
     /* Errors */                                                                                   \
     X(TRY, 1, "until END_TRY: on an error, unwind and jump forward [a] with the error pushed")     \
     X(END_TRY, 1, "the last [a] tries are over")                                                   \

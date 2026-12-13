@@ -20,6 +20,7 @@ typedef struct Checker {
     PlumTy *result;           /* the current function's result type; NULL at top level */
     PlumSymbol *self_tree;    /* the tree whose method is being checked */
     const PlumExpr *range_ok; /* the one range expression allowed right now */
+    const PlumExpr *step_ok;  /* the one range that may have a step: a for loop's, list(...)'s */
     const PlumExpr *echoed;   /* the REPL prints this statement's value: it is used */
 } Checker;
 
@@ -1003,6 +1004,7 @@ static PlumTy *call_conversion(Checker *c, PlumExpr *call, PlumSymbol *type) {
             return plum_ty_wrap(&c->t, PLUM_TY_LIST, c->t.integer);
         }
         c->range_ok = arg;
+        c->step_ok = arg;
         check_expr(c, arg, NULL);
         return plum_ty_wrap(&c->t, PLUM_TY_LIST, c->t.integer);
     }
@@ -1777,6 +1779,76 @@ static bool negative_literal(const PlumExpr *e, int64_t *value) {
     return false;
 }
 
+/* An int written as a number: 5, or -5. */
+static bool int_literal(const PlumExpr *e, int64_t *value) {
+    if (e->kind == PLUM_EXPR_INT) {
+        *value = e->as.i;
+        return true;
+    }
+    return negative_literal(e, value);
+}
+
+/* `a..b step s` (spec 4.11): an int step, in a for loop or list(...), not 0. */
+static void check_step(Checker *c, PlumExpr *e, bool allowed) {
+    PlumExpr *step = e->as.range.step;
+    PlumTy *t = check_expr(c, step, c->t.integer);
+    char a[TYBUF];
+    if (!plum_ty_is_loose(t) && !is_int_like(t)) {
+        plum_diag_error(c->diags, step->span, "E0403", "a range's step is an int, found %s",
+                        tx(t, a));
+    }
+    int64_t v;
+    if (int_literal(step, &v) && v == 0) {
+        plum_diag_error(c->diags, step->span, "E0431",
+                        "a range's step can't be 0; count up with a step above 0, down with one "
+                        "below 0");
+    } else if (!allowed) {
+        plum_diag_error(c->diags, step->span, "E0431",
+                        "a step can only be given to the range of a for loop or of list(...)");
+    }
+}
+
+/*
+ * A range whose ends (and step) are numbers and that holds no number is
+ * almost always a mistake: `for n in 99..0` runs zero times, since a
+ * range counts up unless its step is negative.
+ */
+static void warn_empty_range(Checker *c, const PlumExpr *e) {
+    int64_t lo, hi, step = 1;
+    if (!int_literal(e->as.range.low, &lo) || !int_literal(e->as.range.high, &hi) ||
+        (e->as.range.step != NULL && !int_literal(e->as.range.step, &step)) || step == 0) {
+        return;
+    }
+    bool inclusive = e->as.range.inclusive;
+    bool empty = step > 0 ? (inclusive ? lo > hi : lo >= hi) : (inclusive ? lo < hi : lo <= hi);
+    if (!empty) {
+        return;
+    }
+    char range[96];
+    int n = snprintf(range, sizeof range, "%lld%s%lld", (long long)lo, inclusive ? "..=" : "..",
+                     (long long)hi);
+    char plain[96];
+    memcpy(plain, range, sizeof plain);
+    if (e->as.range.step != NULL && n > 0 && (size_t)n < sizeof range) {
+        snprintf(range + n, sizeof range - (size_t)n, " step %lld", (long long)step);
+    }
+    if (e->as.range.step == NULL && lo > hi) {
+        plum_diag_warning(c->diags, e->span, "W0402",
+                          "the range %s is empty: a range counts up; to count down, write "
+                          "'%s step -1'",
+                          range, plain);
+    } else if (e->as.range.step == NULL || lo == hi) {
+        plum_diag_warning(c->diags, e->span, "W0402",
+                          "the range %s is empty: '..' leaves out its end, which is where it "
+                          "starts",
+                          range);
+    } else {
+        plum_diag_warning(c->diags, e->span, "W0402",
+                          "the range %s is empty: it starts %s %lld and counts %s", range,
+                          step > 0 ? "above" : "below", (long long)hi, step > 0 ? "up" : "down");
+    }
+}
+
 /*
  * Indexes count from 0 and are never negative (spec 3.4): xs[-1] and
  * j.at(-1) can never give an item, so they are errors, with what to write
@@ -2102,6 +2174,11 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
                             "a range can only be used in a for loop, a slice, with 'in', as a "
                             "match pattern or in list(...); it isn't a value of its own");
         }
+        /* a range that counts: a for loop's or list(...)'s (a slice's has
+         * its own errors); out of place, it is one error (E0418), not a
+         * second for its step */
+        bool counts = e == c->step_ok;
+        bool step_ok = counts || e != c->range_ok;
         PlumTy *lo = check_expr(c, e->as.range.low, c->t.integer);
         PlumTy *hi = check_expr(c, e->as.range.high, c->t.integer);
         if ((!plum_ty_is_loose(lo) && !is_int_like(lo)) ||
@@ -2109,6 +2186,12 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
             char b[TYBUF];
             plum_diag_error(c->diags, e->span, "E0403", "a range needs int ends, found %s and %s",
                             tx(lo, a), tx(hi, b));
+        }
+        if (e->as.range.step != NULL) {
+            check_step(c, e, step_ok);
+        }
+        if (counts) {
+            warn_empty_range(c, e);
         }
         t = c->t.range;
         break;
@@ -2342,6 +2425,7 @@ static void check_for(Checker *c, PlumStmt *s) {
         return;
     }
     c->range_ok = iterable;
+    c->step_ok = iterable;
     PlumTy *it = check_expr(c, iterable, NULL);
     PlumTy *first = c->t.unknown, *second = NULL;
     bool two = s->as.for_.second != NULL;
@@ -2713,7 +2797,8 @@ static bool uses_self(const PlumExpr *e) {
     case PLUM_EXPR_BINARY:
         return uses_self(e->as.binary.left) || uses_self(e->as.binary.right);
     case PLUM_EXPR_RANGE:
-        return uses_self(e->as.range.low) || uses_self(e->as.range.high);
+        return uses_self(e->as.range.low) || uses_self(e->as.range.high) ||
+               (e->as.range.step != NULL && uses_self(e->as.range.step));
     case PLUM_EXPR_IS:
     case PLUM_EXPR_AS:
         return uses_self(e->as.cast.value);

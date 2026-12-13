@@ -69,7 +69,7 @@ typedef enum PlumExprKind {
     PLUM_EXPR_MAP,
     PLUM_EXPR_UNARY,  /* - ~ not */
     PLUM_EXPR_BINARY, /* arithmetic, comparison, and/or, ??, in */
-    PLUM_EXPR_RANGE,  /* a..b, a..=b */
+    PLUM_EXPR_RANGE,  /* a..b, a..=b, a..b step s */
     PLUM_EXPR_IS,     /* x is Type */
     PLUM_EXPR_AS,     /* x as Type */
     PLUM_EXPR_CALL,
@@ -160,6 +160,7 @@ struct PlumExpr {
         struct {
             PlumExpr *low;
             PlumExpr *high;
+            PlumExpr *step; /* a..b step s; NULL without a step */
             bool inclusive;
         } range;
         struct {

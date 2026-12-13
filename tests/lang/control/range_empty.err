@@ -1,0 +1,19 @@
+tests/lang/control/range_empty.plum:5:10: warning[W0402]: the range 99..0 is empty: a range counts up; to count down, write '99..0 step -1'
+ 5 | for n in 99..0 {
+   |          ^~~~~
+tests/lang/control/range_empty.plum:11:11: warning[W0402]: the range 10..=1 is empty: a range counts up; to count down, write '10..=1 step -1'
+11 | drop(list(10..=1), list(5..5), list(0..0 step 2), list(1..10 step -1), list(10..1 step 3))
+   |           ^~~~~~
+tests/lang/control/range_empty.plum:11:25: warning[W0402]: the range 5..5 is empty: '..' leaves out its end, which is where it starts
+11 | drop(list(10..=1), list(5..5), list(0..0 step 2), list(1..10 step -1), list(10..1 step 3))
+   |                         ^~~~
+tests/lang/control/range_empty.plum:11:37: warning[W0402]: the range 0..0 step 2 is empty: '..' leaves out its end, which is where it starts
+11 | drop(list(10..=1), list(5..5), list(0..0 step 2), list(1..10 step -1), list(10..1 step 3))
+   |                                     ^~~~~~~~~~~
+tests/lang/control/range_empty.plum:11:56: warning[W0402]: the range 1..10 step -1 is empty: it starts below 10 and counts down
+11 | drop(list(10..=1), list(5..5), list(0..0 step 2), list(1..10 step -1), list(10..1 step 3))
+   |                                                        ^~~~~~~~~~~~~
+tests/lang/control/range_empty.plum:11:77: warning[W0402]: the range 10..1 step 3 is empty: it starts above 1 and counts up
+11 | drop(list(10..=1), list(5..5), list(0..0 step 2), list(1..10 step -1), list(10..1 step 3))
+   |                                                                             ^~~~~~~~~~~~
+6 warnings

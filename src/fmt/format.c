@@ -152,7 +152,7 @@ static size_t inner_last(const Fmt *f, const PlumExpr *e) {
     case PLUM_EXPR_BINARY:
         return outer_last(f, e->as.binary.right);
     case PLUM_EXPR_RANGE:
-        return outer_last(f, e->as.range.high);
+        return outer_last(f, e->as.range.step != NULL ? e->as.range.step : e->as.range.high);
     case PLUM_EXPR_UNARY:
         return outer_last(f, e->as.unary.operand);
     case PLUM_EXPR_TRY:
@@ -866,6 +866,10 @@ static void expr_bare(Fmt *f, const PlumExpr *e) {
         expr(f, e->as.range.low);
         put(f, e->as.range.inclusive ? "..=" : "..");
         expr(f, e->as.range.high);
+        if (e->as.range.step != NULL) {
+            put(f, " step ");
+            expr(f, e->as.range.step);
+        }
         break;
     case PLUM_EXPR_IS:
     case PLUM_EXPR_AS:
