@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_regex.plum:4: ValueError: regex.contains: bad pattern "[a-z": the [ at character 1 has no closing ]
+  in <main>, line 4

@@ -16,6 +16,7 @@ or corrupt memory; every failure must be a clear error.
 | `http` | network bytes | the `net.http` server (as requests), its client (as a response), `parse_url`, `parse_query` |
 | `inflate` | gzip, zlib or DEFLATE data (the first byte picks the format) | the inflater of `compress` and `archive`, under a 1 MiB output limit; what decompresses must compress and read back the same |
 | `bigint` | the text of an integer | `bigint.parse` in bases 2 to 36, printing and reading back, and the arithmetic on what parses |
+| `regex` | a pattern line, then text | every `regex` function, which must agree with each other |
 
 Run them with clang (Linux or macOS):
 

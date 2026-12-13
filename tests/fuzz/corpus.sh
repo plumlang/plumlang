@@ -11,7 +11,7 @@ here=$(dirname "$0")
 root="$here/../.."
 
 rm -rf "$dir"
-for t in lexer parser check run json format http inflate bigint; do
+for t in lexer parser check run json format http inflate bigint regex; do
     mkdir -p "$dir/$t"
 done
 
@@ -94,4 +94,12 @@ for num in '0' '-0' '+7' '1_000_000' '18446744073709551616' '-922337203685477580
     'ffffffffffffffffffffffffffffffff' 'zz_zz' '1010101' '12x' '_1' '1__2' '' '-'; do
     i=$((i + 1))
     printf '%s' "$num" >"$dir/bigint/$i"
+# Regex: a pattern, a newline, and a text.
+i=0
+for case in 'a(b|c)*d\nxabcbd' '(?i)ПРИВЕТ\nпривет' '^(\\w+)@(?<host>\\w+)$\nbob@home' \
+    '(a*)*b\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' '[^\\d\\s]+?x{2,3}\nab xxx' \
+    '(?m)^.$\na\nb\n' '\\bfoo\\B\nfoobar foo' 'x*\nabxd' '[\\x{1F600}-\\x{1F64F}]\n😀' \
+    '(|a)+?(?s:.)\naa' '(?P<n>a)|b{0,2}?\nbbba'; do
+    i=$((i + 1))
+    printf '%b' "$case" >"$dir/regex/$i"
 done
