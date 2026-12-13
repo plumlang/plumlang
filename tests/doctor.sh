@@ -68,7 +68,7 @@ doctor="$tmp/bin/$exe"
 # All well: on PATH first, a writable cache, a CA bundle; no network.
 PATH="$tmp/bin:$base_path"
 check "version line" 0 '^plum [0-9]+\.[0-9]+\.[0-9]+ ' -- "$doctor" doctor
-check "binary" 0 "^OK +binary: .*bin/$exe" -- "$doctor" doctor
+check "binary" 0 "^OK +binary: .*bin.$exe" -- "$doctor" doctor
 check "on PATH" 0 '^OK +PATH: `plum` runs this binary' -- "$doctor" doctor
 check "cache not made" 0 '^OK +Orchard cache: .*not made yet' -- "$doctor" doctor
 check "orchard url" 0 '^OK +Orchard: file://.*\(PLUM_ORCHARD\)' -- "$doctor" doctor
@@ -101,9 +101,9 @@ mkdir -p "$tmp/other"
 printf '#!/bin/sh\necho other\n' >"$tmp/other/$exe"
 chmod +x "$tmp/other/$exe"
 PATH="$tmp/other:$tmp/bin:$base_path"
-check "shadowed" 0 '^WARN +PATH: `plum` runs .*other/plum' -- "$doctor" doctor
+check "shadowed" 0 '^WARN +PATH: `plum` runs .*other.plum' -- "$doctor" doctor
 PATH="$tmp/bin:$tmp/other:$base_path"
-check "another later" 0 '^WARN +PATH: another plum, .*other/plum.*, is later on PATH' -- "$doctor" doctor
+check "another later" 0 '^WARN +PATH: another plum, .*other.plum.*, is later on PATH' -- "$doctor" doctor
 check "warnings counted" 0 '^1 warning, 0 failures$' -- "$doctor" doctor
 PATH="$tmp/bin:$base_path"
 

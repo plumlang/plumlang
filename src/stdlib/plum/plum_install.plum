@@ -39,7 +39,7 @@ branch home() -> str? {
 branch manager_of(path: str) -> Manager? {
     plant p = same_form(path)
     plant lower = p.lower()
-    if p.contains("/Cellar/") or p.starts_with("/opt/homebrew/") or p.starts_with("/home/linuxbrew/") {
+    if lower.contains("/cellar/") or p.starts_with("/opt/homebrew/") or p.starts_with("/home/linuxbrew/") {
         return Manager("Homebrew", "brew upgrade plumlang/tap/plum")
     }
     if p.starts_with("/nix/store/") {
