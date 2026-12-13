@@ -1,0 +1,61 @@
+# exit: 0
+# log: levels, fields, one line per message, and the time stamp (checked
+# by its shape: it changes). The messages go to standard error.
+seed log
+seed io
+
+log.show_time(bad)
+log.debug("not shown: below info")
+log.info("starting")
+log.warn("disk almost full", {"free": "2%", "path": "/var"})
+log.error("failed", {"code": 7, "retry": good, "ratio": 0.5, "none": none, "list": [1, "a"], "map": {"k": 1}})
+log.info("quoted", {"empty": "", "spaced": "two words", "eq": "a=b", "quote": "say \"hi\"", "line": "a\nb", "plain": "ok"})
+log.info("line one\nline two\r\nthree")
+log.set_level("debug")
+log.debug("now shown")
+log.set_level("WARN")
+log.info("not shown: below warn")
+log.warn("shown at warn")
+log.set_level("error")
+log.warn("not shown: below error")
+log.error("only errors now")
+io.write_err("level={log.level()} debug={log.enabled("debug")} error={log.enabled("Error")}\n")
+
+# format gives the line without writing it
+io.write_err(log.format("info", "made", {"id": 3}) + "\n")
+log.show_time(good)
+plant stamped = log.format("warn", "x")
+io.write_err("local stamp: {len(stamped)} {stamped[4]}{stamped[7]}{stamped[10]}{stamped[13]}{stamped[16]} {stamped[19..len(stamped)]}\n")
+log.show_time(good, utc: good)
+plant utc = log.format("info", "y")
+io.write_err("utc stamp: {len(utc)} {utc[4]}{utc[7]}{utc[10]}{utc[13]}{utc[16]}{utc[19]} {utc[20..len(utc)]}\n")
+
+# every error
+for level in ["loud", ""] {
+    try {
+        log.set_level(level)
+    } catch e: ValueError {
+        io.write_err(e.message + "\n")
+    }
+}
+try {
+    drop(log.enabled("trace"))
+} catch e: ValueError {
+    io.write_err(e.message + "\n")
+}
+try {
+    drop(log.format("fatal", "x"))
+} catch e: ValueError {
+    io.write_err(e.message + "\n")
+}
+try {
+    log.info("x", [1, 2])
+} catch e: ValueError {
+    io.write_err(e.message + "\n")
+}
+try {
+    log.error("x", "text")
+} catch e: ValueError {
+    io.write_err(e.message + "\n")
+}
+io.write_err("level is still {log.level()}\n")
