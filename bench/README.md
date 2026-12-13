@@ -319,7 +319,9 @@ of five, pinned to one core). The first rows were measured on main before
 | The slot base in a local, frames carrying their constants, one compare (`call_room`) for whether a call takes the fast way | 2–3% fewer cycles with GCC 15, but with GCC 13 (what CI builds with) `dispatch` 19% and `loop` 50% slower | no |
 | `hot` attributes on the call and return labels | no difference | no |
 
-Tail calls (`return f(...)` of a function's own call, `TAIL_SELF`) and
+Tail calls (`return f(...)` of a function's own call, `TAIL_SELF`; since
+#275 also in an arm of an `if` or `match` expression that is the returned
+value) and
 inlining small functions that can't fail don't change these benchmarks;
 they let such code run without the recursion limit, or without a call
 (spec 6.5). A call now costs about 155 instructions and 31 cycles

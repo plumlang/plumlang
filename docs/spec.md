@@ -842,7 +842,10 @@ a runtime error.
 A declared function that returns a call of itself by name,
 `return f(...)` (or `=> f(...)`), outside any `try`, is a *tail call*:
 the new call takes the place of the running one instead of going on top
-of it. Such a function can recurse any number of times without reaching
+of it. The call may also be an arm of an `if` or `match` expression that
+is the whole value of the `return`, at any depth:
+`=> if n == 0 { acc } else { f(n - 1, acc + n) }` is a tail call in its
+`else` arm. Such a function can recurse any number of times without reaching
 the stack limit, and a stack trace shows the call once, with how many
 tail calls replaced it:
 
