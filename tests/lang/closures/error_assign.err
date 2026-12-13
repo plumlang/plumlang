@@ -1,0 +1,10 @@
+tests/lang/closures/error_assign.plum:7:9: error[E0304]: can't change the parameter 'n'; copy it first: plant n2 = n
+ 7 |         n += 1
+   |         ^
+tests/lang/closures/error_assign.plum:11:13: error[E0304]: can't change the loop variable 'i'; it is set by the loop
+11 |             i += 1
+   |             ^
+tests/lang/closures/error_assign.plum:19:5: error[E0304]: can't change 'LIMIT': it is a root constant; declare it with 'plant' to change it
+19 |     LIMIT = 5
+   |     ^~~~~
+3 errors

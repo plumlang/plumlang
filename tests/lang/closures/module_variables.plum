@@ -1,0 +1,27 @@
+# Module variables aren't captured: every function and lambda in the module,
+# top-level ones included, reads and changes the same variable (spec 6.4).
+plant moves = 0
+
+plant hanoi = (n: int, from: str, to: str, via: str) => {
+    moves += 1
+}
+
+branch move_all(n: int) {
+    for i in 0..n {
+        hanoi(i, "A", "C", "B")
+    }
+    plant twice = () => {
+        moves += 2  # a lambda inside a function changes it too
+    }
+    twice()
+}
+
+hanoi(1, "A", "C", "B")
+move_all(3)
+drop("{moves} moves")
+
+plant log: list[str] = []
+plant note = (s: str) => log.push(s)
+note("a")
+note("b")
+drop(log)
