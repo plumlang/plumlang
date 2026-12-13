@@ -25,6 +25,18 @@ bool plum_os_is_dir(const char *path);
 int plum_os_make_dir(const char *path);
 int plum_os_remove_dir(const char *path);
 
+/* What is at a path, without following a symbolic link there. */
+typedef enum PlumFileKind {
+    PLUM_FILE_NONE, /* nothing, or it can't be looked at */
+    PLUM_FILE_REGULAR,
+    PLUM_FILE_DIR,
+    PLUM_FILE_LINK,  /* a symbolic link (on Windows, any reparse point) */
+    PLUM_FILE_OTHER, /* a device, a pipe, a socket */
+} PlumFileKind;
+
+/* The kind of thing at `path`, and its size in bytes (0 for a directory). */
+PlumFileKind plum_os_file_kind(const char *path, int64_t *size);
+
 /*
  * The names in a directory (without "." and ".."), each passed to `add`.
  * Returns 0 or an errno-style code.
