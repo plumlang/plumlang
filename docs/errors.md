@@ -753,6 +753,12 @@ tree Point {
 A field or method whose name starts with `_` used outside its tree's
 methods (or those of trees extending it). The underscore makes it private.
 
+A tree's constructor called in another module than the tree's can't fill
+its private fields either, by position or by name: they take their
+defaults. A private field without a default makes the constructor
+unusable there; the tree's module gives it an `init`, or a function that
+makes one (spec 8.2).
+
 ### E0424
 
 A method the language calls itself, written with the wrong shape:

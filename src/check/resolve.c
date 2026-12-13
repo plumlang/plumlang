@@ -35,6 +35,7 @@ typedef struct Resolver {
     PlumSymbol *self;             /* the method's self (lambdas inside it capture it) */
     const PlumExpr *spawned;      /* the lambda of `spawn (() => ...)()` being resolved */
     int spawn_depth;              /* function depth inside the innermost such lambda; 0 outside */
+    const PlumProgram *home;      /* the module being resolved; NULL for a REPL entry */
 } Resolver;
 
 const char *plum_symbol_kind_text(PlumSymbolKind kind) {
@@ -98,6 +99,7 @@ static PlumSymbol *new_symbol(Resolver *r, PlumSymbolKind kind, const char *name
     sym->function_depth = r->function_depth;
     sym->global = r->scope != NULL && r->scope->kind == SCOPE_MODULE;
     sym->defined = true;
+    sym->home = r->home;
     return sym;
 }
 
@@ -1264,6 +1266,7 @@ void plum_resolve(const PlumProgram *program, PlumArena *arena, PlumInterner *na
     Scope builtins, module;
     push(&r, &builtins, SCOPE_BUILTIN);
     add_builtins(&r);
+    r.home = program;
     push(&r, &module, SCOPE_MODULE);
 
     declare_module(&r, program);
