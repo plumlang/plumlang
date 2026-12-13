@@ -3585,14 +3585,14 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             int64_t end = inclusive ? hi + (hi < INT64_MAX) : hi;
             if (lo < 0 || lo > end || (uint64_t)end > size || (inclusive && hi == INT64_MAX)) {
                 plum_release(v);
-                char end_text[32] = "";
-                if ((flags & 2) == 0) {
-                    snprintf(end_text, sizeof end_text, "%s%lld", inclusive ? "=" : "",
-                             (long long)hi);
+                if ((flags & 2) != 0) { /* no buffer here: it would slow the whole loop */
+                    FAIL(PLUM_ERROR_INDEX, "slice %lld.. is out of range for a %s of %zu %s%s",
+                         (long long)lo, text ? "string" : "list", size,
+                         text ? "character" : "item", size == 1 ? "" : "s");
                 }
-                FAIL(PLUM_ERROR_INDEX, "slice %lld..%s is out of range for a %s of %zu %s%s",
-                     (long long)lo, end_text, text ? "string" : "list", size,
-                     text ? "character" : "item", size == 1 ? "" : "s");
+                FAIL(PLUM_ERROR_INDEX, "slice %lld..%s%lld is out of range for a %s of %zu %s%s",
+                     (long long)lo, inclusive ? "=" : "", (long long)hi, text ? "string" : "list",
+                     size, text ? "character" : "item", size == 1 ? "" : "s");
             }
             PlumValue out;
             if (text) {
