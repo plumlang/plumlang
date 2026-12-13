@@ -18,6 +18,7 @@
  *   plum add, remove, install, update, package, publish, search
  *                            the package commands (src/cli/orchard.c)
  *   plum lsp                 the language server, for editors (src/lsp/)
+ *   plum doctor              check the installation (src/stdlib/plum/plum_doctor.plum)
  *
  * Exit codes: 0 success, 1 the program failed, 2 wrong usage,
  * 3 the source file could not be read.
@@ -83,6 +84,7 @@ static void print_help(FILE *out) {
           "  plum explain <code>         Explain an error code in full, like E0402\n"
           "  plum lsp                    The language server, for editors (docs/lsp.md)\n"
           "  plum version                Show the version and build\n"
+          "  plum doctor [--network]     Check the installation: PATH, cache, TLS, Orchard\n"
           "  plum tokens <file>          Print the tokens of a file (debugging)\n"
           "  plum ast <file>             Print the syntax tree of a file (debugging)\n"
           "  plum dis <file>             Print the compiled bytecode (debugging)\n"
@@ -434,6 +436,9 @@ int main(int argc, char **argv) {
     }
     if (strcmp(cmd, "repl") == 0) {
         return plum_repl_main();
+    }
+    if (strcmp(cmd, "doctor") == 0) {
+        return plum_tool_command("plum.doctor", argc, argv);
     }
     if (plum_orchard_is_command(cmd)) {
         return plum_orchard_command(argc, argv);

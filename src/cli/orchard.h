@@ -12,4 +12,9 @@ bool plum_orchard_is_command(const char *name);
  * the exit code. */
 int plum_orchard_command(int argc, char **argv);
 
+/* Run a command written in Plumlang and built into plum, the embedded
+ * `module` (plum.orchard, plum.doctor), with plum's own argc and argv:
+ * argv[1] is the command, and os.args() gives it and its arguments. */
+int plum_tool_command(const char *module, int argc, char **argv);
+
 #endif /* PLUM_CLI_ORCHARD_H */

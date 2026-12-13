@@ -1,0 +1,103 @@
+# module: plum.install, where this plum is and what installed it: for plum doctor and plum upgrade.
+#
+# Built into plum; only plum's own programs can seed it. The path of the
+# binary comes from the internal module plum.pkg (src/orchard/native.c).
+
+seed os
+seed fs
+seed plum.pkg as pkg
+
+# A package manager that installed plum, and the command that upgrades it.
+tree Manager {
+    name: str
+    upgrade: str
+}
+
+branch on_windows() -> bool => os.platform() == "windows"
+
+# The running plum, absolute and with links resolved; none where the
+# system won't say.
+branch exe() -> str? {
+    if plant raw = pkg.exe() {
+        return pkg.real_path(raw) ?? raw
+    }
+    return none
+}
+
+# A path with forward slashes (and lower case on Windows), for comparing.
+branch same_form(path: str) -> str {
+    plant p = path.replace("\\", "/")
+    return if on_windows() { p.lower() } else { p }
+}
+
+branch home() -> str? {
+    plant h = os.env("HOME") ?? os.env("USERPROFILE") ?? ""
+    return if h == "" { none } else { h }
+}
+
+# The package manager that owns the binary at `path`, if one does.
+branch manager_of(path: str) -> Manager? {
+    plant p = same_form(path)
+    plant lower = p.lower()
+    if p.contains("/Cellar/") or p.starts_with("/opt/homebrew/") or p.starts_with("/home/linuxbrew/") {
+        return Manager("Homebrew", "brew upgrade plumlang/tap/plum")
+    }
+    if p.starts_with("/nix/store/") {
+        return Manager("Nix", "nix profile upgrade plum, or update the Nix configuration that installs it")
+    }
+    if lower.contains("/node_modules/") {
+        return Manager("npm", "npm install -g @plumlang/plumlang@latest")
+    }
+    if lower.contains("/microsoft/winget/") {
+        return Manager("winget", "winget upgrade Elixpo.Plumlang")
+    }
+    if lower.contains("/scoop/apps/") {
+        return Manager("Scoop", "scoop update plum")
+    }
+    if lower.contains("/mise/installs/") {
+        return Manager("mise", "mise upgrade plumlang")
+    }
+    if lower.contains("/.asdf/installs/") {
+        return Manager("asdf", "asdf install plumlang latest")
+    }
+    if lower.contains("/aquaproj-aqua/") {
+        return Manager("aqua", "aqua update plumlang/plumlang")
+    }
+    if p == "/usr/bin/plum" and fs.is_dir("/var/lib/pacman/local") {
+        for entry in fs.list("/var/lib/pacman/local") {
+            if entry.starts_with("plum-bin-") {
+                return Manager("the AUR package plum-bin", "yay -Syu plum-bin (or your AUR helper, or makepkg)")
+            }
+        }
+    }
+    if p == "/usr/local/bin/plum" and (fs.exists("/.dockerenv") or fs.exists("/run/.containerenv")) {
+        return Manager("a container image", "docker pull elixpo/plumlang (or ghcr.io/plumlang/plum), then rebuild your image")
+    }
+    return none
+}
+
+# Where the install scripts put plum: PLUM_INSTALL/bin, by default
+# ~/.plum/bin (install.sh) or %LOCALAPPDATA%\Plumlang\bin (install.ps1).
+branch by_install_script(path: str) -> bool {
+    plant p = same_form(path)
+    plant dirs: list[str] = []
+    if plant custom = os.env("PLUM_INSTALL") {
+        dirs.push(custom)
+    }
+    if plant h = home() {
+        dirs.push(h + "/.plum")
+    }
+    if plant local = os.env("LOCALAPPDATA") {
+        dirs.push(local + "/Plumlang")
+    }
+    for dir in dirs {
+        plant want = same_form(dir)
+        while want.ends_with("/") {
+            want = want[0..len(want) - 1]
+        }
+        if p == want + "/bin/plum" or p == want + "/bin/plum.exe" {
+            return good
+        }
+    }
+    return bad
+}
