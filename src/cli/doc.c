@@ -251,7 +251,7 @@ static void check_fences(Reader *r, size_t first, size_t last) {
 /* The doc comment of the declaration that starts at `at` (NULL if none),
  * marked as used; *line gets its first line. */
 static char *take_doc(Reader *r, PlumSpan at, unsigned *line) {
-    size_t first, last;
+    size_t first = 0, last = 0;
     *line = 0;
     if (!plum_doc_run_before(r->source, r->comments, at, &first, &last)) {
         return NULL;
@@ -493,7 +493,7 @@ static bool read_text(const char *path, const char *text, size_t len, const char
         r.used = plum_alloc_zeroed(comments.len + 1, sizeof(bool));
         out->name = plum_strdup(name);
         out->file = plum_strdup(file);
-        size_t first, last;
+        size_t first = 0, last = 0;
         if (plum_doc_module_run(&source, &comments, &program, &first, &last)) {
             for (size_t i = first; i <= last; i++) {
                 r.used[i] = true;
@@ -879,10 +879,10 @@ static void find_examples(const char *doc, unsigned line, Examples *out) {
      * blank lines between. */
     bool attach = false;
     while (*s != '\0') {
-        const char *next;
+        const char *next = NULL;
         size_t n = line_len(s, &next);
-        const char *info;
-        size_t info_len;
+        const char *info = NULL;
+        size_t info_len = 0;
         if (!fence(s, n, &info, &info_len)) {
             size_t k = 0;
             while (k < n && is_space(s[k])) {
@@ -905,8 +905,8 @@ static void find_examples(const char *doc, unsigned line, Examples *out) {
         s = next, at++;
         while (*s != '\0') {
             n = line_len(s, &next);
-            const char *i2;
-            size_t l2;
+            const char *i2 = NULL;
+            size_t l2 = 0;
             if (fence(s, n, &i2, &l2) && l2 == 0) {
                 s = next, at++;
                 break;
@@ -950,7 +950,7 @@ static char *example_program(const Example *ex, const Source *src, const char *m
     }
     const char *s = ex->code;
     while (*s != '\0') {
-        const char *next;
+        const char *next = NULL;
         size_t n = line_len(s, &next);
         size_t k = 0;
         while (k < n && (s[k] == ' ' || s[k] == '\t')) {
@@ -1024,7 +1024,7 @@ static char *example_program(const Example *ex, const Source *src, const char *m
 static void print_indented(const char *text) {
     const char *s = text;
     while (*s != '\0') {
-        const char *next;
+        const char *next = NULL;
         size_t n = line_len(s, &next);
         printf("      %.*s\n", (int)n, s);
         s = next;

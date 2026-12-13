@@ -568,8 +568,8 @@ static void md_block(Site *site, Text *out, const char *md, int shift) {
             s = next;
             continue;
         }
-        size_t marker;
-        ListKind lk;
+        size_t marker = 0;
+        ListKind lk = LIST_NONE;
         if (ln == 0) {
             flush_all(&b);
         } else if (indent < 4 && ln >= 3 && memcmp(l, "```", 3) == 0) {

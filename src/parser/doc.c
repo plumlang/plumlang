@@ -101,7 +101,7 @@ bool plum_doc_run_before(const PlumSource *source, const PlumCommentList *commen
 }
 
 char *plum_doc_before(const PlumSource *source, const PlumCommentList *comments, PlumSpan at) {
-    size_t first, last;
+    size_t first = 0, last = 0;
     if (!plum_doc_run_before(source, comments, at, &first, &last)) {
         return NULL;
     }
@@ -139,7 +139,7 @@ bool plum_doc_module_run(const PlumSource *source, const PlumCommentList *commen
 
 char *plum_doc_module(const PlumSource *source, const PlumCommentList *comments,
                       const PlumProgram *program) {
-    size_t first, last;
+    size_t first = 0, last = 0;
     if (!plum_doc_module_run(source, comments, program, &first, &last)) {
         return NULL;
     }
