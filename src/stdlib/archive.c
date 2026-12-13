@@ -256,8 +256,20 @@ typedef struct Key {
     size_t index;
 } Key;
 
-static int by_key(const void *x, const void *y) {
+static int by_key_only(const void *x, const void *y) {
     return strcmp(((const Key *)x)->key, ((const Key *)y)->key);
+}
+
+/* Ties go by position, so the report names the later entry on every platform
+   (qsort isn't stable). */
+static int by_key(const void *x, const void *y) {
+    const Key *a = x;
+    const Key *b = y;
+    int c = strcmp(a->key, b->key);
+    if (c != 0) {
+        return c;
+    }
+    return (a->index > b->index) - (a->index < b->index);
 }
 
 static char *lower(const char *s) {
@@ -274,7 +286,7 @@ static char *lower(const char *s) {
 static ptrdiff_t find(const Key *keys, size_t count, const char *path) {
     char *k = lower(path);
     Key probe = {k, 0};
-    const Key *hit = count > 0 ? bsearch(&probe, keys, count, sizeof *keys, by_key) : NULL;
+    const Key *hit = count > 0 ? bsearch(&probe, keys, count, sizeof *keys, by_key_only) : NULL;
     plum_free(k);
     return hit != NULL ? (ptrdiff_t)hit->index : -1;
 }
