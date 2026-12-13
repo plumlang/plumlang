@@ -138,7 +138,7 @@ static int stream_read(Stream *s) {
         return 0;
     }
     DWORD got = 0;
-    if (!ReadFile(s->fd, buf, avail < CHUNK ? avail : CHUNK, &got, NULL) || got == 0) {
+    if (!ReadFile(s->fd, buf, avail < (DWORD)CHUNK ? avail : (DWORD)CHUNK, &got, NULL) || got == 0) {
         close_pipe(&s->fd);
         return -1;
     }
@@ -503,7 +503,7 @@ static bool spawn(PlumNative *n, Proc *p, const PlumList *argv, const char *cwd,
     bool ok = true;
     for (int i = 0; i < 3 && ok; i++) {
         if (modes[i] == MODE_PIPE) {
-            SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
+            SECURITY_ATTRIBUTES sa = {(DWORD)sizeof sa, NULL, TRUE};
             HANDLE r = NULL, w = NULL;
             ok = CreatePipe(&r, &w, &sa, CHUNK) != 0;
             if (ok) {
@@ -516,7 +516,7 @@ static bool spawn(PlumNative *n, Proc *p, const PlumList *argv, const char *cwd,
                 }
             }
         } else if (modes[i] == MODE_NULL) {
-            SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
+            SECURITY_ATTRIBUTES sa = {(DWORD)sizeof sa, NULL, TRUE};
             child[i] = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE,
                                    FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
             ok = child[i] != INVALID_HANDLE_VALUE;
@@ -549,7 +549,7 @@ static bool spawn(PlumNative *n, Proc *p, const PlumList *argv, const char *cwd,
     } else {
         STARTUPINFOW si;
         memset(&si, 0, sizeof si);
-        si.cb = sizeof si;
+        si.cb = (DWORD)sizeof si;
         si.dwFlags = STARTF_USESTDHANDLES;
         si.hStdInput = child[0];
         si.hStdOutput = child[1];
