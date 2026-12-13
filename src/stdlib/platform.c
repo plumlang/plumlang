@@ -153,8 +153,16 @@ const char *plum_os_name(void) {
     return "windows";
 }
 
-bool plum_os_set_env(const char *name, const char *value) {
-    return _putenv_s(name, value) == 0;
+int plum_os_set_env(const char *name, const char *value) {
+    /* the C runtime's copy and the system's both change, so getenv and
+     * the programs started later see it; "" removes a variable here */
+    return _putenv_s(name, value != NULL ? value : "") == 0 ? 0 : EINVAL;
+}
+
+void plum_os_each_env(void (*add)(void *ctx, const char *entry), void *ctx) {
+    for (char **e = _environ; e != NULL && *e != NULL; e++) {
+        add(ctx, *e);
+    }
 }
 
 #else
@@ -321,6 +329,19 @@ void plum_os_temp_dir(char *buf, size_t size) {
     }
 }
 
+extern char **environ;
+
+int plum_os_set_env(const char *name, const char *value) {
+    int r = value != NULL ? setenv(name, value, 1) : unsetenv(name);
+    return r == 0 ? 0 : errno;
+}
+
+void plum_os_each_env(void (*add)(void *ctx, const char *entry), void *ctx) {
+    for (char **e = environ; e != NULL && *e != NULL; e++) {
+        add(ctx, *e);
+    }
+}
+
 const char *plum_os_name(void) {
 #if defined(__APPLE__)
     return "macos";
@@ -331,10 +352,6 @@ const char *plum_os_name(void) {
 #else
     return "unix";
 #endif
-}
-
-bool plum_os_set_env(const char *name, const char *value) {
-    return setenv(name, value, 1) == 0;
 }
 #endif
 

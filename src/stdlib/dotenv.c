@@ -373,7 +373,7 @@ static bool d_load(ARGS) {
         if (!override && getenv(name->chars) != NULL) {
             continue;
         }
-        if (!plum_os_set_env(name->chars, value->chars)) {
+        if (plum_os_set_env(name->chars, value->chars) != 0) {
             plum_native_throw(n, PLUM_ERROR_IO, "dotenv.load: %s couldn't be set", name->chars);
             plum_release(map);
             return false;
