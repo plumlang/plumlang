@@ -1,0 +1,10 @@
+tests/lang/stdlib/error_stats_type.plum:3:17: error[E0402]: 'values' expects a list of numbers, found list[str]
+3 | drop(stats.mean(names))
+  |                 ^~~~~
+tests/lang/stdlib/error_stats_type.plum:4:16: error[E0402]: 'values' expects a list of numbers, found list[bool]
+4 | drop(stats.max([good, bad]))
+  |                ^~~~~~~~~~~
+tests/lang/stdlib/error_stats_type.plum:5:31: error[E0402]: 'p' expects float, found str
+5 | drop(stats.percentile([1, 2], "50"))
+  |                               ^~~~
+3 errors

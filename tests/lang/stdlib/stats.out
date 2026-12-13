@@ -1,0 +1,47 @@
+34.25 35.5 41
+25 41
+64.91666666666667 48.6875
+8.05708797684788 6.977642868476432
+20.6875 20.25 19.0 19.0 23.25
+1.75 2.5
+3 1 0.5 int float
+7 7.666666666666667
+5.0 5.0 5 0.0 0.0
+5.0 5.0
+2.0 2.5 0.5
+1 5 0.2
+0 15.0
+10 17.0
+25 20.0
+40 29.0
+50 35.0
+75 40.0
+90 46.0
+100 50.0
+1.75 2.875
+30.0 30.0
+1e+308 1.7e+308
+0.1
+0.3333333333333333
+9007199254740992.0
+0.0 0.0
+nan nan nan
+nan nan nan
+inf nan nan
+-inf inf 1.0
+nan
+stats.mean: the list is empty
+stats.median: the list is empty
+stats.mode: the list is empty
+stats.variance: the list is empty
+stats.pvariance: the list is empty
+stats.stdev: the list is empty
+stats.pstdev: the list is empty
+stats.percentile: the list is empty
+stats.min: the list is empty
+stats.max: the list is empty
+stats.variance: a sample needs at least two numbers; use pvariance for the whole population
+stats.stdev: a sample needs at least two numbers; use pstdev for the whole population
+stats.percentile: -1 is not a percentile; give 0 to 100
+stats.percentile: 100.5 is not a percentile; give 0 to 100
+stats.percentile: NAN is not a percentile; give 0 to 100

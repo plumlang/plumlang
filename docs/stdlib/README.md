@@ -34,6 +34,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`test`](test.md) | helpers for the tests `plum test` runs, written in Plumlang |
 | [`crypto`](crypto.md) | hashes (SHA-2, SHA-3), HMAC, PBKDF2 and HKDF, secure random bytes, authenticated encryption |
 | [`diff`](diff.md) | line diffs (Myers), unified diffs and a similarity ratio |
+| [`stats`](stats.md) | averages, spread and percentiles of lists of numbers |
 
 `plum stdlib` lists every module's functions with their signatures, and
 `plum stdlib math` one module's (`plum stdlib list` the methods of lists). The reference table on each page is
