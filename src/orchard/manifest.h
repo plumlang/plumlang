@@ -48,6 +48,26 @@ typedef struct PlumDependency {
     PlumSpan span;
 } PlumDependency;
 
+/*
+ * A registry other than Orchard, [registries.NAME] in plum.toml: its URL
+ * (NULL when only PLUM_REGISTRY_NAME_URL gives it) and the packages that
+ * come from it and from nowhere else.
+ */
+typedef struct PlumRegistry {
+    const char *name;
+    const char *url;
+    const char *const *packages;
+    size_t package_count;
+    PlumSpan span;
+} PlumRegistry;
+
+/*
+ * Is `name` a registry's name: 2 to 40 lowercase letters, digits and single
+ * '-', starting with a letter, and not "orchard" (the default registry)?
+ * If not, `why` says why.
+ */
+bool plum_registry_name_valid(const char *name, char *why, size_t size);
+
 typedef struct PlumManifest {
     char *path; /* DIR/plum.toml */
     char *text;
@@ -61,6 +81,7 @@ typedef struct PlumManifest {
     const char *const *keywords;
     size_t keyword_count;
     PLUM_ARRAY(PlumDependency) deps;
+    PLUM_ARRAY(PlumRegistry) registries;
 } PlumManifest;
 
 /*
@@ -72,10 +93,15 @@ int plum_manifest_load(PlumManifest *m, const char *dir);
 void plum_manifest_free(PlumManifest *m);
 const PlumDependency *plum_manifest_dep(const PlumManifest *m, const char *name);
 
+/* The registry `package` comes from: a [registries.NAME] that lists it, or
+ * NULL for Orchard. */
+const PlumRegistry *plum_manifest_registry_of(const PlumManifest *m, const char *package);
+
 typedef struct PlumLockEntry {
     const char *name;
     const char *version;
     const char *sha256;
+    const char *source; /* "orchard" or a registry's name; NULL (Orchard) in older locks */
     const char *const *deps;
     size_t dep_count;
 } PlumLockEntry;

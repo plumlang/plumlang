@@ -80,9 +80,11 @@ expect() {
 # ---- An index, made as the registry's publish workflow makes it ----
 
 mkdir -p "$registry/index" "$registry/packages" "$tmp/bundles" "$tmp/entries"
+entries="$tmp/entries"
 
-# publish DIR DEPENDENCIES_JSON: package (a copy of) DIR and list it in the
-# index. A package with dependencies installs them first, from the index.
+# publish DIR DEPENDENCIES_JSON [PLUM_RANGE]: package (a copy of) DIR and
+# list it in the index of $registry (its entries in $entries). A package
+# with dependencies installs them first, from the index.
 publish() {
     rm -rf "$tmp/src"
     mkdir -p "$tmp/src"
@@ -100,8 +102,8 @@ publish() {
     version=${base##*-}
     mkdir -p "$registry/packages/$pname"
     cp "$tmp/bundles/$file" "$registry/packages/$pname/$version.plumpkg"
-    printf '{"version": "%s", "sha256": "%s", "dependencies": %s, "plum": ">=0.0", "published": "2026-11-15T00:00:00Z", "yanked": false}\n' \
-        "$version" "$sha" "$2" >>"$tmp/entries/$pname"
+    printf '{"version": "%s", "sha256": "%s", "dependencies": %s, "plum": "%s", "published": "2026-11-15T00:00:00Z", "yanked": false}\n' \
+        "$version" "$sha" "$2" "${3:->=0.0}" >>"$entries/$pname"
 }
 
 # index NAME: write index/NA/NAME.json from its entries.
@@ -110,7 +112,7 @@ index() {
     mkdir -p "$registry/index/$prefix"
     {
         printf '{"name": "%s", "owners": ["plumlang"], "description": "", "repository": "", "keywords": [],\n "versions": [\n' "$1"
-        sed '$!s/$/,/' "$tmp/entries/$1"
+        sed '$!s/$/,/' "$entries/$1"
         printf ']}\n'
     } >"$registry/index/$prefix/$1.json"
 }
@@ -211,7 +213,9 @@ expect "plum.toml is as it was"         sh -c '! grep -q evil plum.toml'
 # Dependencies of dependencies, and conflicts that name both sides.
 check "a dependency's dependency"       0 "added paint ^1.0.0 (1.0.0)" out -- add paint
 expect "the lock has colors 1.0.0"      grep -q '^dependencies = \["colors"\]$' plum.lock
-check "a version conflict"              1 "E0922.*paint 1.0.0 requires colors ^1.0, brush 1.0.0 requires colors ^2.0" err -- add brush
+check "a version conflict"              1 "E0922.*version conflict for 'colors'" err -- add brush
+expect "it names one side"              grep -q "^  app -> brush 1.0.0 requires colors ^2.0$" "$tmp/err.txt"
+expect "and the other"                  grep -q "^  app -> paint 1.0.0 requires colors ^1.0$" "$tmp/err.txt"
 check "no such package"                 1 "E0923.*no package 'nothing-here'" err -- add nothing-here
 check "a bad name"                      1 "E0905" err -- add Bad_Name
 check "a stdlib name"                   1 "E0905.*standard module" err -- add json

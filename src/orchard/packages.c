@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0 */
 #include "orchard/packages.h"
 
+#include "module/loader.h"
 #include "orchard/manifest.h"
 #include "stdlib/embedded.h"
 #include "stdlib/native.h"
@@ -10,6 +11,7 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define PATH_SIZE 4096
@@ -51,6 +53,23 @@ bool plum_seed_is_package(const char *path) {
     }
     /* internal modules (plum.*) aren't listed, but are standard too */
     return !(first == 4 && strncmp(path, "plum", 4) == 0);
+}
+
+/* Was the package in `dir` unpacked from the bundle with this sha256? The
+ * install wrote it to DIR/.orchard-sha256. */
+static bool same_bundle(const char *dir, const char *sha256) {
+    char path[PATH_SIZE];
+    int n = snprintf(path, sizeof path, "%s/.orchard-sha256", dir);
+    if (n < 0 || (size_t)n >= sizeof path) {
+        return false;
+    }
+    size_t len = 0;
+    int err = 0;
+    char *text = plum_read_file(path, &len, &err);
+    bool same = text != NULL && len >= 64 && memcmp(text, sha256, 64) == 0 &&
+                (len == 64 || text[64] == '\n' || text[64] == '\r');
+    free(text);
+    return same;
 }
 
 static bool file_exists(const char *path) {
@@ -266,6 +285,15 @@ char *plum_packages_find(PlumPackages **pp, const char *from_path, int from_pack
                             "the installed package '%s' %s is damaged; delete %s and run `plum "
                             "install`",
                             name, locked->version, dir);
+            return NULL;
+        }
+        if (!same_bundle(dir, locked->sha256)) {
+            /* another project's package of the same name and version, from
+             * another registry, or a bundle that was republished */
+            plum_diag_error(diags, span, "E0909",
+                            "the installed package '%s' %s isn't the bundle plum.lock names "
+                            "(sha256 %.12s...); run `plum install`",
+                            name, locked->version, locked->sha256);
             return NULL;
         }
         in->ok = true;

@@ -56,7 +56,8 @@ static bool report(PlumNative *n, const PlumDiagList *diags, const char *what) {
     return plum_native_throw(n, PLUM_ERROR_PARSE, "%s has problems (above)", what);
 }
 
-/* manifest(dir): plum.toml as a Json object. */
+/* manifest(dir): plum.toml as a Json object; registries is
+ * {name: {url (or none), packages}}. */
 static bool pkg_manifest(ARGS) {
     (void)argc;
     const char *dir = text_of(n, "manifest", args[0]);
@@ -92,12 +93,22 @@ static bool pkg_manifest(ARGS) {
         put(deps, m.deps.items[i].name, str_or_none(m.deps.items[i].range));
     }
     put(t, "dependencies", plum_obj(&deps->obj));
+    PlumTable *registries = plum_native_new_map(n);
+    for (size_t i = 0; i < m.registries.len; i++) {
+        const PlumRegistry *r = &m.registries.items[i];
+        PlumTable *one = plum_native_new_map(n);
+        put(one, "url", str_or_none(r->url));
+        put(one, "packages", string_list(r->packages, r->package_count));
+        put(registries, r->name, plum_obj(&one->obj));
+    }
+    put(t, "registries", plum_obj(&registries->obj));
     plum_manifest_free(&m);
     *result = plum_obj(&t->obj);
     return true;
 }
 
-/* lock(dir): plum.lock as {name: {version, sha256, dependencies}}, or none. */
+/* lock(dir): plum.lock as {name: {version, source, sha256, dependencies}},
+ * or none. An older lock without sources gives "orchard". */
 static bool pkg_lock(ARGS) {
     (void)argc;
     const char *dir = text_of(n, "lock", args[0]);
@@ -122,6 +133,7 @@ static bool pkg_lock(ARGS) {
         PlumTable *entry = plum_native_new_map(n);
         put(entry, "version", str_or_none(e->version));
         put(entry, "sha256", str_or_none(e->sha256));
+        put(entry, "source", str_or_none(e->source != NULL ? e->source : "orchard"));
         put(entry, "dependencies", string_list(e->deps, e->dep_count));
         put(t, e->name, plum_obj(&entry->obj));
     }
