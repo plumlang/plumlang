@@ -138,7 +138,8 @@ static int stream_read(Stream *s) {
         return 0;
     }
     DWORD got = 0;
-    if (!ReadFile(s->fd, buf, avail < (DWORD)CHUNK ? avail : (DWORD)CHUNK, &got, NULL) || got == 0) {
+    if (!ReadFile(s->fd, buf, avail < (DWORD)CHUNK ? avail : (DWORD)CHUNK, &got, NULL) ||
+        got == 0) {
         close_pipe(&s->fd);
         return -1;
     }
