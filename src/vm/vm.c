@@ -1927,10 +1927,14 @@ static bool run_tasks(VM *vm, PlumFunction *main_fn) {
     PlumTask *main = vm->main_task;
     (void)main_fn;
     size_t next = 0;
+    bool last_turns = false; /* the main task has ended; the ready tasks finish their turns */
     for (;;) {
         if (next == vm->ready.len) {
             vm->ready.len = 0;
             next = 0;
+            if (last_turns) {
+                return true; /* every task left waits: it is stopped (spec 12.4) */
+            }
             /* Nobody ready: wait for the next timer or a ready socket. */
             if (!wait_for_events(vm)) {
                 return false; /* everyone waits for someone: deadlock */
@@ -1978,6 +1982,14 @@ static bool run_tasks(VM *vm, PlumFunction *main_fn) {
         vm->frame_count = 0;
         vm->handler_count = 0;
         save_task(vm, t);
+        if (t == main && t->state == TASK_DONE && !vm->session) {
+            /* The program's own code has ended: the tasks that are ready
+             * (spawned and never started, too) run until each ends or
+             * waits (spec 12.4); vm_run_main then finishes the main task.
+             * In the REPL they carry on in the next entry instead. */
+            last_turns = true;
+            continue;
+        }
         if (t == main) {
             /* Who else is in line keeps their place: in the REPL, they
              * carry on when the next entry runs. */

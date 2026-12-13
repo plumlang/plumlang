@@ -1,0 +1,8 @@
+# A task that fails in its last turn, after the program's own code ended,
+# is reported, and the exit code is 1 (spec 12.4, #272).
+branch failing() {
+    throw KeyError("a task failed after the end")
+}
+
+spawn failing()
+drop("the program's own code ends")

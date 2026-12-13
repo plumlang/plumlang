@@ -1,0 +1,6 @@
+the program's own code ends
+a task nothing waits for runs
+a receiver starts, then waits
+the sender is done
+received one
+received two
