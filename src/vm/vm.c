@@ -3883,6 +3883,10 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
                 }
                 set_small(&SLOT(at + 1), pos + 1);
                 if (op == PLUM_OP_FOR_EACH2) {
+                    /* the slot may still hold what an earlier loop left in it */
+                    if (plum_is_ref(SLOT(var))) {
+                        drop_ref(&SLOT(var));
+                    }
                     SLOT(var) = plum_int(pos); /* ints hold no reference */
                     var++;
                 }

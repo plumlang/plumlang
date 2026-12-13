@@ -1,0 +1,20 @@
+# A `for i, x in xs.enumerate()` loop whose slots an earlier loop used:
+# FOR_EACH2 lets go of what the earlier loop left there (the sanitizer
+# builds report a leak otherwise).
+tree Box {
+    n: int
+}
+plant boxes = [Box(1), Box(2)]
+for b in boxes {
+    drop(b.n)
+}
+boxes = []
+for i, word in ["a", "b"].enumerate() {
+    drop("{i} {word}")
+}
+for (n, name) in [(1, "one")] {
+    drop("{n} {name}")
+}
+for i, (n, name) in [(2, "two")].enumerate() {
+    drop("{i} {n} {name}")
+}
