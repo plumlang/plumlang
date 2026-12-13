@@ -28,11 +28,15 @@
 #include "orchard/manifest.h"
 #include "parser/doc.h"
 #include "parser/parser.h"
+#include "plum/version.h"
+#include "stdlib/embedded.h"
+#include "stdlib/native.h"
 #include "stdlib/platform.h"
 #include "util/alloc.h"
 #include "util/arena.h"
 #include "util/array.h"
 #include "util/intern.h"
+#include "vm/methods.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -466,17 +470,9 @@ static void read_items(Reader *r, const PlumProgram *program, Items *items) {
  * `out`. Diagnostics go to standard error. False when the file can't be
  * read or has syntax errors.
  */
-static bool read_module(const char *path, const char *file, const char *name, PlumDocModule *out,
-                        int *status) {
+static bool read_text(const char *path, const char *text, size_t len, const char *file,
+                      const char *name, PlumDocModule *out, int *status) {
     memset(out, 0, sizeof *out);
-    size_t len = 0;
-    int err = 0;
-    char *text = plum_read_file(path, &len, &err);
-    if (text == NULL) {
-        fprintf(stderr, "plum: error: cannot read '%s': %s\n", path, strerror(err));
-        *status = EXIT_NOINPUT;
-        return false;
-    }
     PlumSource source = {path, text, len};
     PlumArena arena;
     PlumInterner names;
@@ -522,6 +518,21 @@ static bool read_module(const char *path, const char *file, const char *name, Pl
     plum_diag_free(&diags);
     plum_interner_free(&names);
     plum_arena_free(&arena);
+    return ok;
+}
+
+static bool read_module(const char *path, const char *file, const char *name, PlumDocModule *out,
+                        int *status) {
+    size_t len = 0;
+    int err = 0;
+    char *text = plum_read_file(path, &len, &err);
+    if (text == NULL) {
+        memset(out, 0, sizeof *out);
+        fprintf(stderr, "plum: error: cannot read '%s': %s\n", path, strerror(err));
+        *status = EXIT_NOINPUT;
+        return false;
+    }
+    bool ok = read_text(path, text, len, file, name, out, status);
     free(text);
     return ok;
 }
@@ -730,6 +741,79 @@ static int read_file(const char *path, PlumDocSet *set, Source *src) {
 }
 
 /* ------------------------------------------------------------------ */
+/* plum doc --stdlib: the standard library                             */
+/* ------------------------------------------------------------------ */
+
+/* A module written in C: its functions and constants, each with its
+ * signature and its line of `plum stdlib`. */
+static PlumDocModule native_module(const PlumNativeModule *n) {
+    PlumDocModule m = {0};
+    m.name = plum_strdup(n->name);
+    m.file = plum_strdup("");
+    m.doc = n->doc != NULL && n->doc[0] != '\0' ? plum_strdup(n->doc) : NULL;
+    Items items = {0};
+    for (size_t i = 0; i < n->function_count; i++) {
+        const PlumNativeFunction *f = &n->functions[i];
+        PlumDocItem it = {0};
+        it.kind = PLUM_DOC_FUNCTION;
+        it.name = plum_strdup(f->name);
+        it.id = plum_strdup(f->name);
+        it.sig = join3(f->name, f->signature, "");
+        it.doc = f->doc != NULL && f->doc[0] != '\0' ? plum_strdup(f->doc) : NULL;
+        plum_array_push(&items, it);
+    }
+    for (size_t i = 0; i < n->constant_count; i++) {
+        const PlumNativeConstant *k = &n->constants[i];
+        PlumDocItem it = {0};
+        it.kind = PLUM_DOC_CONSTANT;
+        it.name = plum_strdup(k->name);
+        it.id = plum_strdup(k->name);
+        it.sig = join3(k->name, ": ", plum_native_constant_type(k));
+        it.doc = k->doc != NULL && k->doc[0] != '\0' ? plum_strdup(k->doc) : NULL;
+        plum_array_push(&items, it);
+    }
+    m.items = items.items;
+    m.item_count = items.len;
+    return m;
+}
+
+/* Every standard module, as `plum stdlib` lists them: those written in C,
+ * the methods of list, map and set beside str's, then those written in
+ * Plumlang (but not plum's own tools, plum.*). */
+static int read_stdlib(PlumDocSet *set, Source *src) {
+    PLUM_ARRAY(PlumDocModule) modules = {0};
+    int status = EXIT_OK;
+    set->name = plum_strdup("stdlib");
+    set->version = plum_strdup(PLUM_VERSION);
+    set->description = plum_strdup("The Plumlang standard library");
+    src->root = plum_strdup(".");
+    for (size_t i = 0; plum_native_module_at(i) != NULL; i++) {
+        plum_array_push(&modules, native_module(plum_native_module_at(i)));
+        if (plum_native_module_at(i) == &plum_module_str) {
+            for (int r = PLUM_RECEIVER_LIST; r <= PLUM_RECEIVER_SET; r++) {
+                plum_array_push(&modules,
+                                native_module(plum_method_reference_of((PlumMethodReceiver)r)));
+            }
+        }
+    }
+    for (size_t i = 0; plum_embedded_module_at(i) != NULL; i++) {
+        const PlumEmbeddedModule *e = plum_embedded_module_at(i);
+        if (strncmp(e->name, "plum.", 5) == 0) {
+            continue;
+        }
+        char *path = join3("<stdlib ", e->name, ">");
+        PlumDocModule mod;
+        if (read_text(path, e->text, e->len, "", e->name, &mod, &status)) {
+            plum_array_push(&modules, mod);
+        }
+        plum_free(path);
+    }
+    set->modules = modules.items;
+    set->module_count = modules.len;
+    return status;
+}
+
+/* ------------------------------------------------------------------ */
 /* plum doc --test: the examples                                       */
 /* ------------------------------------------------------------------ */
 
@@ -791,12 +875,22 @@ static void find_examples(const char *doc, unsigned line, Examples *out) {
     }
     const char *s = doc;
     unsigned at = line;
+    /* An ```output block belongs to the example right before it, with only
+     * blank lines between. */
+    bool attach = false;
     while (*s != '\0') {
         const char *next;
         size_t n = line_len(s, &next);
         const char *info;
         size_t info_len;
         if (!fence(s, n, &info, &info_len)) {
+            size_t k = 0;
+            while (k < n && is_space(s[k])) {
+                k++;
+            }
+            if (k < n) {
+                attach = false;
+            }
             s = next, at++;
             continue;
         }
@@ -821,8 +915,7 @@ static void find_examples(const char *doc, unsigned line, Examples *out) {
             text_put(&code, "\n", 1);
             s = next, at++;
         }
-        if (output && out->len > 0 && plum_array_last(out).expected == NULL) {
-            /* the output of the example right before it */
+        if (output && attach) {
             plum_array_last(out).expected = text_take(&code);
         } else if (wanted) {
             ex.code = text_take(&code);
@@ -830,6 +923,7 @@ static void find_examples(const char *doc, unsigned line, Examples *out) {
         } else {
             plum_array_free(&code);
         }
+        attach = wanted && !output;
     }
 }
 
@@ -1075,11 +1169,13 @@ int plum_doc_command(int argc, char **argv) {
     const char *path = NULL;
     const char *out = NULL;
     PlumDocFormat format = PLUM_DOC_HTML;
-    bool test = false;
+    bool test = false, stdlib = false;
     for (int i = 0; i < argc; i++) {
         const char *a = argv[i];
         if (strcmp(a, "--test") == 0) {
             test = true;
+        } else if (strcmp(a, "--stdlib") == 0) {
+            stdlib = true;
         } else if (strcmp(a, "--out") == 0 || strcmp(a, "-o") == 0) {
             if (i + 1 >= argc) {
                 return usage("--out needs a directory");
@@ -1109,6 +1205,9 @@ int plum_doc_command(int argc, char **argv) {
             return usage("plum doc takes one package directory or file");
         }
     }
+    if (stdlib && (path != NULL || test)) {
+        return usage("--stdlib documents the standard library: no path, and no --test");
+    }
     if (path == NULL) {
         path = ".";
     }
@@ -1119,8 +1218,10 @@ int plum_doc_command(int argc, char **argv) {
     PlumDocSet set = {0};
     Source src = {0};
     int status;
-    bool package = plum_os_is_dir(path);
-    if (package) {
+    bool package = !stdlib && plum_os_is_dir(path);
+    if (stdlib) {
+        status = read_stdlib(&set, &src);
+    } else if (package) {
         status = read_package(path, &set, &src);
     } else {
         FILE *f = fopen(path, "rb");

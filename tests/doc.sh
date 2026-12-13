@@ -122,6 +122,20 @@ expect "--test" "$want/test.out" "$tmp/test"
 exits "one file" 0 $?
 expect "one file" "$want/file.json" "$tmp/file.json"
 
+# The standard library: every module plum stdlib lists.
+"$PLUM" doc --stdlib --format json --out - >"$tmp/stdlib.json" 2>"$tmp/err"
+exits "--stdlib" 0 $?
+for want_name in '"name": "math"' '"signature": "sqrt(x: float) -> float"' '"name": "net.http"' '"name": "list"'; do
+    if grep -q -- "$want_name" "$tmp/stdlib.json"; then
+        pass=$((pass + 1))
+    else
+        echo "FAIL doc: --stdlib has no $want_name"
+        fail=$((fail + 1))
+    fi
+done
+"$PLUM" doc --stdlib tests/doc/sample >/dev/null 2>&1
+exits "--stdlib with a path" 2 $?
+
 # By default, a package's docs go in its doc/ directory.
 mkdir -p "$tmp/copy/soil"
 cp tests/doc/sample/plum.toml tests/doc/sample/garden.plum tests/doc/sample/main.plum "$tmp/copy/"

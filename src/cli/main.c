@@ -88,6 +88,7 @@ static void print_help(FILE *out) {
           "    --format md|json          ...as Markdown pages, or one JSON file\n"
           "    --out DIR                 ...into DIR (json: - for standard output)\n"
           "    --test                    ...or run the ```plum examples in them instead\n"
+          "  plum doc --stdlib           The standard library's docs, the same ways\n"
           "  plum repl                   Type and run code interactively (also plain `plum`)\n"
           "  plum explain <code>         Explain an error code in full, like E0402\n"
           "  plum lsp                    The language server, for editors (docs/lsp.md)\n"
