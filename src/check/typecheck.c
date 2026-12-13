@@ -2344,6 +2344,24 @@ static void check_assign(Checker *c, PlumStmt *s) {
     PlumExpr *target = s->as.assign.target;
     PlumTy *tt = check_expr(c, target, NULL);
     PlumTokenKind op = s->as.assign.op;
+    if (target->kind == PLUM_EXPR_INDEX && target->as.index.object->ty != NULL &&
+        target->as.index.object->ty->kind == PLUM_TY_STR) {
+        /* s[i] = ...: a str is a value that never changes (3.1) */
+        const PlumExpr *str = target->as.index.object;
+        if (str->kind == PLUM_EXPR_NAME) {
+            const char *n = str->as.name;
+            plum_diag_error(c->diags, target->span, "E0304",
+                            "can't change part of a string: strings don't change; build a new "
+                            "one, like %s = %s[0..i] + \"x\" + %s[i + 1..len(%s)]",
+                            n, n, n, n);
+        } else {
+            plum_diag_error(c->diags, target->span, "E0304",
+                            "can't change part of a string: strings don't change; build a new "
+                            "one from slices and '+', and assign it in place of the old one");
+        }
+        check_expr(c, s->as.assign.value, NULL);
+        return;
+    }
     if (op == PLUM_TOK_EQ) {
         expect_type(c, s->as.assign.value, tt);
         return;

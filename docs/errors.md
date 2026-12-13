@@ -452,11 +452,16 @@ plant total = 5
 ### E0304
 
 A change to something that can't change: a `root` constant, a parameter, a
-loop variable, a function or a type.
+loop variable, a function or a type, or a part of a string (strings never
+change: build a new one from slices and `+`).
 
 ```plum
 root MAX = 100
 MAX = 200             # error: declare it with 'plant' to change it
+
+plant s = "plum"
+s[0] = "P"            # error: build a new string
+s = "P" + s[1..len(s)]
 ```
 
 ### E0305
