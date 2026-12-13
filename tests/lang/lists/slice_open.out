@@ -1,0 +1,4 @@
+[20, 30, 40] [10, 20] [10, 20] [] [] [10, 20, 30, 40]
+éllo hé h
+[30, 40] [10, 20, 30] [40]
+slice 5.. is out of range for a list of 4 items

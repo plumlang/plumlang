@@ -339,7 +339,7 @@ from `src/compiler/opcodes.h` by `make bytecode-doc`; `make test` checks it.
 | 108 | `INDEX_LIST_L` | 1 | local [a][index] for a list in a local, which isn't pushed or counted |
 | 109 | `INDEX_LIST_LL` | 2 | local [a][local [b]] for a list and an int in locals, nothing counted |
 | 110 | `LEN_L` | 1 | len() of the str, list, map or set in local [a], which isn't pushed or counted |
-| 111 | `SLICE` | 1 | list or str [low..high] (..= if [a]) as a new one |
+| 111 | `SLICE` | 1 | list or str [low..high] as a new one: ..= if [a] & 1, to the end if [a] & 2 |
 | 112 | `CONTAINS` | 0 | item in collection |
 | 113 | `CONCAT_LIST` | 0 | a + b for lists |
 | 114 | `METHOD` | 2 | call method [a] with [b] arguments on the value under them |

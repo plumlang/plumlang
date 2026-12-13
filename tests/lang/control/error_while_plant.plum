@@ -1,0 +1,8 @@
+# 'while plant' needs a value that may be none (E0408).
+plant n = 3
+while plant x = n {
+    drop(x)
+}
+while plant y = len("abc") {
+    break
+}

@@ -1,0 +1,4 @@
+tests/lang/lists/error_slice_open.plum:3:7: error[E0418]: only a slice can leave out an end of its range, like xs[1..] or xs[..3]; a range anywhere else needs both
+3 | drop([1..])
+  |       ^~~
+1 error

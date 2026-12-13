@@ -1,0 +1,27 @@
+# command: fmt --stdout
+# A method chain whose links start lines of their own keeps them there,
+# one level in (spec 2.3, #276); one on a single line stays on one line.
+plant xs = [1, 2, 3, 4]
+plant total = xs
+    .map((x) => x * 2)
+    # only the big ones
+    .filter((x) => {
+        return x > 2
+    })
+    .sum()
+plant short = xs.map((x) => x + 1).filter((x) => x > 2)
+
+branch first_word(text: str) -> str? {
+    return text
+        .split(" ")
+        .first()
+}
+
+plant name: str? = "plum"
+drop(name
+    ?.upper())
+plant word = "a b"[1..]
+plant start = xs[..2]
+while plant w = first_word("") {
+    drop(w)
+}
