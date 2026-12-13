@@ -16,6 +16,28 @@ Format for a new entry:
 
 ## Unreleased
 
+## v2.4.0 — 2026-12-13
+
+Plumlang 2.4.0 is the language-polish release. Most of it came from writing
+real programs in Plumlang: a ledger, a calculator, 48 Rosetta Code tasks, a
+12-chapter guide with 224 checked examples, and 47 Orchard packages. It adds
+tuples (`plant (q, r) = divmod(17, 5)`), `throw` as an expression
+(`x ?? throw ValueError("...")`), ranges that count down or step
+(`for n in 99..=1 step -1`), one-line `match`, raw strings (`r"..."`), format
+widths from expressions (`"{name:<{width}}"`), and the list methods people
+reach for first (`first`, `last`, `max`, `min`, `sum`, `reversed`, `repeat`,
+`list(a..b)`). One mistake now gives one error, and the messages say why. It
+also fixes a crash (a lambda as a field default), spawned tasks that shared or
+lost variables, and tasks that never ran, and closes a header-injection
+flaw in `net.http` (see **Security**).
+
+Some behaviour changes on purpose, each listed below under **Changed**: a
+literal negative index such as `xs[-1]` is a compile error (use `last()`),
+`Json.at(-1)` gives null, a spawned lambda works on its own copy of what it
+captures, `type_of` names the checker's type (`list[int]`, `byte`),
+`T? == T` calls `equals`, and `net.http` refuses a header with CR, LF or NUL
+in it and a URL with a space in its path (write `%20`).
+
 - **Security**: `net.http` sent header names and values exactly as given, CR, LF and NUL included, so text from a user put in a header (a redirect target, a cookie, a file name) could add headers or split the response (CWE-113, header injection); the client's request headers, method and URL had the same flaw. Now a header name must be an HTTP token and a value must not hold CR, LF or NUL: `with_header` and the new `add_header` throw `ValueError`, a server response with such a header is answered with a 500 (and the error logged), and the client throws `ValueError` before connecting, also for a method that isn't a token or a URL with CR, LF, NUL or a space in its path. Nothing is stripped silently.
 - **Stdlib**: `net.http` keeps every value of a repeated header or query key: `res.add_header(name, value)` sends a line per value (several `set-cookie` headers), `headers_all(name)` on requests and responses (server and client) and `req.query_all(key)` give every value in order. `headers`, `query`, `header()` and `with_header` work as before, with the last value of a repeated name; `with_header` replaces every value.
 - **Language**: tuples. `(A, B)` is a type, `(a, b)` a value of two or more items, `t.0` an item; `plant (q, r) = divmod(17, 5)`, `(a, b) = (b, a)`, `for (k, v) in pairs` and `for i, (a, b) in xs.enumerate()` take one apart (`_` skips an item), and `match` takes tuple patterns like `(0, y)`. Tuples are values that never change; they compare with `==`, order item by item with `<` (and `sort()`, `min()`, `max()`, `sorted_by` keys), can be map keys and set members, print as `(1, "a")`, and `json.stringify` writes them as arrays. No one-item tuple and no `()`; trees aren't taken apart by position (spec 3.8, with the reasons). New errors E0221 and E0432; four new instructions (`BUILD_TUPLE`, `TUPLE_ITEM`, `UNPACK`, `ORDER_TUPLE`); `--mem-stats` counts tuples. The formatter, the REPL, `plum dis` and the language server (hover, completion of `t.`, symbols, semantic tokens) know them. `((int) -> int)?` now parses: brackets around one type are only brackets (#191).
