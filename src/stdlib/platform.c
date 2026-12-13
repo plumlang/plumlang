@@ -228,6 +228,10 @@ bool plum_os_exe_path(char *buf, size_t size) {
     return n > 0 && n < size;
 }
 
+int plum_os_make_executable(const char *path) {
+    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES ? 0 : ENOENT;
+}
+
 bool plum_os_real_path(const char *path, char *buf, size_t size) {
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES &&
            _fullpath(buf, path, size) != NULL;
@@ -479,6 +483,10 @@ bool plum_os_set_echo(bool on) {
 bool plum_os_enable_ansi(int fd) {
     (void)fd;
     return true;
+}
+
+int plum_os_make_executable(const char *path) {
+    return chmod(path, 0755) == 0 ? 0 : errno;
 }
 
 bool plum_os_real_path(const char *path, char *buf, size_t size) {

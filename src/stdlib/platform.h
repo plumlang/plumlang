@@ -125,6 +125,10 @@ bool plum_os_exe_path(char *buf, size_t size);
  * does that, into `buf`; false if it can't be (it doesn't exist). */
 bool plum_os_real_path(const char *path, char *buf, size_t size);
 
+/* Let everyone read and run the file at `path`, and its owner write it
+ * (0755); 0 or an errno-style code. Nothing to do on Windows. */
+int plum_os_make_executable(const char *path);
+
 /* "linux", "macos", "windows", "unix", or "wasm" (the browser). */
 const char *plum_os_name(void);
 
