@@ -23,6 +23,7 @@
  */
 #include "cli/orchard.h"
 #include "cli/pipeline.h"
+#include "cli/reference.h"
 #include "cli/test.h"
 #include "compiler/chunk.h"
 #include "compiler/compiler.h"
@@ -36,6 +37,7 @@
 #include "plum/version.h"
 #include "repl/line.h"
 #include "repl/repl.h"
+#include "stdlib/embedded.h"
 #include "stdlib/native.h"
 #include "stdlib/platform.h"
 #include "util/arena.h"
@@ -318,6 +320,11 @@ static int cmd_stdlib(int argc, char **argv) {
         if (m == NULL) {
             m = plum_method_reference(argv[0]); /* list, map, set */
         }
+        const PlumEmbeddedModule *e = m == NULL ? plum_embedded_module(argv[0]) : NULL;
+        if (e != NULL && plum_reference_listed(e)) {
+            plum_reference_print(e, markdown); /* written in Plumlang */
+            return PLUM_EXIT_OK;
+        }
         if (m == NULL) {
             fprintf(stderr,
                     "plum: error: there is no standard module '%s'\n"
@@ -339,6 +346,13 @@ static int cmd_stdlib(int argc, char **argv) {
                 putchar('\n');
                 print_module(plum_method_reference_of((PlumMethodReceiver)r), markdown);
             }
+        }
+    }
+    /* then the modules written in Plumlang (src/stdlib/plum) */
+    for (size_t i = 0; plum_embedded_module_at(i) != NULL; i++) {
+        if (plum_reference_listed(plum_embedded_module_at(i))) {
+            putchar('\n');
+            plum_reference_print(plum_embedded_module_at(i), markdown);
         }
     }
     return PLUM_EXIT_OK;
