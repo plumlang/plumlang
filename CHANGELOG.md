@@ -16,6 +16,7 @@ Format for a new entry:
 
 ## Unreleased
 
+- **Changed**: a lambda run by `spawn` gets its own copy of the local variables it captures, with their values at the `spawn`, as spec 12.3 says tasks share no variables; it shared them, so a task saw the spawner's later changes and its own assignments changed the spawner's variables. Assigning to such a variable (or an item of one) inside the spawned lambda is now error E0704, which the planned workers use for the same rule. Module variables are not captured and stay shared by the tasks; fields of shared objects too (spec 12.3, #269).
 - **Changed**: assigning to a part of a string (`s[0] = "P"`, `s[0..2] += "x"`, `names[0][0] = "A"`) is error E0304 from `plum check` as well as `plum run`, with a hint to build a new string; `plum check` accepted it and `plum run` reported it as E0601, not supported yet (#268).
 - **Orchard**: `plum publish` in a package below the top of its git repository puts the package's directory in the publish link and suggests the tag `NAME-vVERSION`, so one repository can hold many packages (`--directory DIR` and `--tag TAG` choose others; docs/orchard.md, "Several packages in one repository").
 - **Packaging**: the Docker Hub image is `elixpo/plumlang` (it was to be `plumlang/plum`); `ghcr.io/plumlang/plum` is unchanged.

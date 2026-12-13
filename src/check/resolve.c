@@ -33,6 +33,8 @@ typedef struct Resolver {
     int function_depth;           /* 0 at module level */
     bool in_method;               /* inside a tree's method: self and super are allowed */
     PlumSymbol *self;             /* the method's self (lambdas inside it capture it) */
+    const PlumExpr *spawned;      /* the lambda of `spawn (() => ...)()` being resolved */
+    int spawn_depth;              /* function depth inside the innermost such lambda; 0 outside */
 } Resolver;
 
 const char *plum_symbol_kind_text(PlumSymbolKind kind) {
@@ -369,6 +371,11 @@ static void resolve_params(Resolver *r, PlumParam *params, size_t count) {
 static void resolve_lambda(Resolver *r, PlumExpr *e) {
     Scope scope;
     r->function_depth++;
+    int saved_spawn_depth = r->spawn_depth;
+    if (e == r->spawned) {
+        r->spawn_depth = r->function_depth; /* a task's own code starts here */
+        r->spawned = NULL;
+    }
     push(r, &scope, SCOPE_FUNCTION);
     resolve_params(r, e->as.lambda.params, e->as.lambda.param_count);
     if (e->as.lambda.block != NULL) {
@@ -377,6 +384,7 @@ static void resolve_lambda(Resolver *r, PlumExpr *e) {
         resolve_expr(r, e->as.lambda.body);
     }
     pop(r);
+    r->spawn_depth = saved_spawn_depth;
     r->function_depth--;
 }
 
@@ -582,8 +590,18 @@ static void resolve_expr(Resolver *r, PlumExpr *e) {
         resolve_expr(r, e->as.if_.then);
         resolve_expr(r, e->as.if_.otherwise);
         break;
+    case PLUM_EXPR_SPAWN: {
+        const PlumExpr *saved = r->spawned;
+        const PlumExpr *call = e->as.inner;
+        if (call != NULL && call->kind == PLUM_EXPR_CALL &&
+            call->as.call.callee->kind == PLUM_EXPR_LAMBDA) {
+            r->spawned = call->as.call.callee;
+        }
+        resolve_expr(r, e->as.inner);
+        r->spawned = saved;
+        break;
+    }
     case PLUM_EXPR_TRY:
-    case PLUM_EXPR_SPAWN:
     case PLUM_EXPR_THROW:
         resolve_expr(r, e->as.inner);
         break;
@@ -631,6 +649,34 @@ static void check_assignable(Resolver *r, const PlumExpr *target) {
                         plum_symbol_kind_text(sym->kind));
         return;
     }
+}
+
+/*
+ * An assignment in the lambda of `spawn (() => ...)()` to a local variable
+ * from outside it: the task has its own copy of the variables it captures
+ * (spec 12.3), so the change would never be seen outside. Assigning a
+ * field changes an object, which the task shares; module variables aren't
+ * captured (6.4).
+ */
+static void check_task_assign(Resolver *r, const PlumExpr *target) {
+    if (r->spawn_depth == 0) {
+        return;
+    }
+    while (target->kind == PLUM_EXPR_INDEX) {
+        target = target->as.index.object;
+    }
+    if (target->kind != PLUM_EXPR_NAME || target->symbol == NULL) {
+        return;
+    }
+    const PlumSymbol *sym = target->symbol;
+    if (sym->global || sym->kind != PLUM_SYM_VAR || sym->function_depth >= r->spawn_depth) {
+        return;
+    }
+    plum_diag_error(r->diags, target->span, "E0704",
+                    "a task can't change '%s': it has its own copy of the variables it "
+                    "captures; return the result and get it with wait(), or send it on a "
+                    "Channel",
+                    sym->name);
 }
 
 static void resolve_function(Resolver *r, PlumBranch *b, bool method) {
@@ -740,6 +786,7 @@ static void resolve_stmt(Resolver *r, PlumStmt *s) {
         resolve_expr(r, s->as.assign.value);
         resolve_expr(r, s->as.assign.target);
         check_assignable(r, s->as.assign.target);
+        check_task_assign(r, s->as.assign.target);
         break;
     case PLUM_STMT_BLOCK:
         resolve_block(r, s);

@@ -1,0 +1,16 @@
+tests/lang/tasks/error_captured.plum:14:9: error[E0704]: a task can't change 'total': it has its own copy of the variables it captures; return the result and get it with wait(), or send it on a Channel
+14 |         total = len(lines)
+   |         ^~~~~
+tests/lang/tasks/error_captured.plum:15:9: error[E0704]: a task can't change 'total': it has its own copy of the variables it captures; return the result and get it with wait(), or send it on a Channel
+15 |         total += 1
+   |         ^~~~~
+tests/lang/tasks/error_captured.plum:16:9: error[E0704]: a task can't change 'seen': it has its own copy of the variables it captures; return the result and get it with wait(), or send it on a Channel
+16 |         seen[0] = "x"
+   |         ^~~~
+tests/lang/tasks/error_captured.plum:17:9: error[E0704]: a task can't change 'counts': it has its own copy of the variables it captures; return the result and get it with wait(), or send it on a Channel
+17 |         counts["a"] = 1
+   |         ^~~~~~
+tests/lang/tasks/error_captured.plum:23:13: error[E0704]: a task can't change 'total': it has its own copy of the variables it captures; return the result and get it with wait(), or send it on a Channel
+23 |             total = 2
+   |             ^~~~~
+5 errors
