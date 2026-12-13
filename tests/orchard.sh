@@ -66,6 +66,11 @@ check() {
     pass=$((pass + 1))
 }
 
+# same FILE1 FILE2: the same bytes (cksum: cmp isn't everywhere, MSYS2 among them).
+same() {
+    [ -f "$1" ] && [ -f "$2" ] && [ "$(cksum <"$1")" = "$(cksum <"$2")" ]
+}
+
 # expect NAME COMMAND...: a shell command that must succeed.
 expect() {
     name=$1
@@ -314,7 +319,7 @@ source = "orchard"
 sha256 = "$(sha_of gauge 1.2.0)"
 dependencies = []
 EOF
-expect "the lock is exactly so"         cmp -s plum.lock "$tmp/want.lock"
+expect "the lock is exactly so"         same plum.lock "$tmp/want.lock"
 
 # The locked version stays while it fits; plum update moves it.
 sed 's/^gauge = .*/gauge = "^1.0"/' plum.toml >"$tmp/t" && mv "$tmp/t" plum.toml
@@ -329,7 +334,7 @@ check "update's options"                2 "takes package names only" err -- upda
 cp plum.lock "$tmp/before.lock"
 sed 's/^gauge = .*/gauge = "^2.0"/' plum.toml >"$tmp/t" && mv "$tmp/t" plum.toml
 check "--locked with a stale lock"      1 "E0929.*plum.lock doesn't match plum.toml: it has gauge 1.3.0, outside ^2.0" err -- install --locked
-expect "--locked changed nothing"       cmp -s plum.lock "$tmp/before.lock"
+expect "--locked changed nothing"       same plum.lock "$tmp/before.lock"
 check "install resolves again"          0 "^  gauge 1.3.0 -> 2.0.0$" out -- install
 rm plum.lock
 check "--locked without a lock"         1 "E0929.*no plum.lock" err -- install --locked
@@ -344,10 +349,10 @@ expect "easel 1.0.0"                    sh -c "grep -A1 '^\[packages.easel\]' pl
 expect "colors 1.0.0"                   sh -c "grep -A1 '^\[packages.colors\]' plum.lock | grep -q '\"1.0.0\"'"
 cp plum.lock "$tmp/first.lock"
 check "the same lock again"             0 "3 packages from plum.lock" out -- install
-expect "byte for byte"                  cmp -s plum.lock "$tmp/first.lock"
+expect "byte for byte"                  same plum.lock "$tmp/first.lock"
 rm -rf plum.lock "$tmp/home"
 check "another machine"                 0 "3 packages installed" out -- install
-expect "gets the same lock"             cmp -s plum.lock "$tmp/first.lock"
+expect "gets the same lock"             same plum.lock "$tmp/first.lock"
 
 # A conflict deep down names the whole chain: frame needs easel =2.0.0,
 # which needs colors ^2.0, and paint needs colors ^1.0.
@@ -356,7 +361,7 @@ printf '[package]\nname = "res"\nversion = "0.1.0"\nentry = "main.plum"\n\n[depe
 check "a conflict through a chain"      1 "E0922.*version conflict for 'colors'" err -- install
 expect "the chain"                      grep -q "^  res -> frame 1.0.0 -> easel 2.0.0 requires colors ^2.0$" "$tmp/err.txt"
 expect "the other side"                 grep -q "^  res -> paint 1.0.0 requires colors ^1.0$" "$tmp/err.txt"
-expect "plum.lock is unchanged"         cmp -s plum.lock "$tmp/first.lock"
+expect "plum.lock is unchanged"         same plum.lock "$tmp/first.lock"
 cp "$tmp/before.toml" plum.toml
 
 # Each package's plum range: a version for a newer plum is never chosen.
@@ -379,13 +384,13 @@ cp "$registry/packages/paint/1.0.0.plumpkg" "$tmp/paint.plumpkg"
 sed 's/fixture/fixturf/' "$tmp/paint.plumpkg" >"$registry/packages/paint/1.0.0.plumpkg"
 check "a bad bundle in the lock"        1 "E0920.*checksum mismatch for paint 1.0.0" err -- install
 expect "nothing was unpacked"           sh -c "! test -e '$tmp/home/orchard/colors' && ! test -e '$tmp/home/orchard/easel'"
-expect "the lock is as it was"          cmp -s plum.lock "$tmp/before.lock"
+expect "the lock is as it was"          same plum.lock "$tmp/before.lock"
 cp "$tmp/paint.plumpkg" "$registry/packages/paint/1.0.0.plumpkg"
 cp "$registry/packages/gauge/2.0.0.plumpkg" "$tmp/gauge.plumpkg"
 printf ' ' >>"$registry/packages/gauge/2.0.0.plumpkg"
 check "a bad bundle when adding"        1 "E0920.*checksum mismatch for gauge 2.0.0" err -- add gauge
-expect "plum.toml is as it was"         cmp -s plum.toml "$tmp/before.toml"
-expect "plum.lock is as it was"         cmp -s plum.lock "$tmp/before.lock"
+expect "plum.toml is as it was"         same plum.toml "$tmp/before.toml"
+expect "plum.lock is as it was"         same plum.lock "$tmp/before.lock"
 expect "and nothing is unpacked"        sh -c "! test -e '$tmp/home/orchard/colors' && ! test -e '$tmp/home/orchard/gauge'"
 cp "$tmp/gauge.plumpkg" "$registry/packages/gauge/2.0.0.plumpkg"
 sed "s/$(sha_of colors 1.0.0)/$(sha_of colors 2.0.0)/" "$tmp/before.lock" >plum.lock
@@ -399,7 +404,7 @@ grep -v '^source = ' "$tmp/before.lock" >plum.lock
 check "an older lock, --locked"         0 "4 packages from plum.lock" out -- install --locked
 expect "--locked doesn't rewrite it"    sh -c '! grep -q "^source = " plum.lock'
 check "an older lock"                   0 "plum.lock rewritten in the current format" out -- install
-expect "now with sources"               cmp -s plum.lock "$tmp/before.lock"
+expect "now with sources"               same plum.lock "$tmp/before.lock"
 
 # The cache holds one bundle per name and version: loading checks it is
 # the one plum.lock names.
@@ -423,7 +428,7 @@ fixture widgets 1.0.0
 fixture widgets 1.1.0 '\n[dependencies]\ncolors = "^1.0"\n' '{"colors": "^1.0"}'
 wsha=$(sha_of widgets 1.0.0)
 registry="$tmp/registry" entries="$tmp/entries" flavour=
-expect "two bundles of widgets 1.0.0" sh -c "! cmp -s '$private/packages/widgets/1.0.0.plumpkg' '$registry/packages/widgets/1.0.0.plumpkg'"
+expect "two bundles of widgets 1.0.0" test "$(cksum <"$private/packages/widgets/1.0.0.plumpkg")" != "$(cksum <"$registry/packages/widgets/1.0.0.plumpkg")"
 
 priv="$tmp/priv"
 mkdir -p "$priv"
