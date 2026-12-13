@@ -275,7 +275,7 @@ typedef struct PlumBranch {
 struct PlumStmt {
     PlumStmtKind kind;
     PlumSpan span;
-    /* After resolution: what DECL, IF_PLANT, BRANCH, TREE, TRAIT and KIND
+    /* After resolution: what DECL, IF_PLANT, `while plant`, BRANCH, TREE, TRAIT and KIND
      * declare, and FOR's first name; symbol2 is FOR's second name. The
      * names in a pattern have their symbols on their NAME expressions. */
     PlumSymbol *symbol;
@@ -306,7 +306,9 @@ struct PlumStmt {
             PlumStmt *otherwise; /* a block, another IF, or NULL */
         } if_;
         struct {
-            PlumExpr *cond;
+            PlumExpr *cond;   /* NULL for `while plant` */
+            const char *name; /* `while plant name = value`: the unwrapped name */
+            PlumExpr *value;  /* ... and the optional value, computed each time round */
             PlumStmt *body;
         } while_;
         struct {

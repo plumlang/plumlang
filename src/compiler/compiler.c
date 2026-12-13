@@ -2398,9 +2398,20 @@ static void compile_index(Compiler *c, const PlumExpr *e) {
     }
     compile_expr(c, obj);
     if (idx->kind == PLUM_EXPR_RANGE) {
-        compile_expr(c, idx->as.range.low);
-        compile_expr(c, idx->as.range.high);
-        op1(c, PLUM_OP_SLICE, idx->as.range.inclusive, e->span.line);
+        /* xs[..3] starts at 0; xs[1..] ends at the end (flag 2) */
+        if (idx->as.range.low != NULL) {
+            compile_expr(c, idx->as.range.low);
+        } else {
+            emit_const(c, plum_int(0), e->span);
+        }
+        if (idx->as.range.high != NULL) {
+            compile_expr(c, idx->as.range.high);
+        } else {
+            emit_const(c, plum_int(0), e->span);
+        }
+        op1(c, PLUM_OP_SLICE,
+            (uint16_t)((idx->as.range.inclusive ? 1 : 0) | (idx->as.range.high == NULL ? 2 : 0)),
+            e->span.line);
         return;
     }
     compile_expr(c, idx);
@@ -2796,6 +2807,15 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
         op2(c, PLUM_OP_CALL_NATIVE,
             (uint16_t)plum_native_id(plum_native_function(&plum_module_tasks, "new_channel")), argc,
             line);
+        return;
+    }
+
+    if (callee->kind == PLUM_EXPR_INDEX && callee->as.index.object->kind == PLUM_EXPR_NAME &&
+        callee->as.index.object->symbol != NULL &&
+        callee->as.index.object->symbol->kind == PLUM_SYM_BUILTIN_TYPE &&
+        strcmp(callee->as.index.object->symbol->name, "set") == 0) {
+        /* set[T](): an empty set */
+        op2(c, PLUM_OP_CALL_BUILTIN, (uint16_t)builtin_id("set"), 0, line);
         return;
     }
 
@@ -3375,6 +3395,26 @@ static void compile_while(Compiler *c, const PlumStmt *s) {
     begin_loop(c, &loop, false);
     Jumps exit = {0};
     int row;
+    if (s->as.while_.name != NULL) {
+        /* while plant x = value: each time round, x holds the value; stop
+         * when it is none */
+        int saved = c->fs->next_slot;
+        uint32_t line = s->span.line;
+        compile_expr(c, s->as.while_.value);
+        uint16_t slot = new_local(c, s->symbol, s->span);
+        op1(c, PLUM_OP_SET_LOCAL, slot, line);
+        op1(c, PLUM_OP_GET_LOCAL, slot, line);
+        op(c, PLUM_OP_IS_NONE, line);
+        op(c, PLUM_OP_NOT, line);
+        plum_array_push(&exit, emit_jump(c, PLUM_OP_JUMP_IF_FALSE, line));
+        box_if_captured(c, s->symbol, s->span);
+        compile_block(c, s->as.while_.body);
+        emit_loop(c, loop.start, s->span);
+        patch_jumps(c, &exit, s->span);
+        end_loop(c, &loop, s->span);
+        c->fs->next_slot = saved;
+        return;
+    }
     if (local_literal_comparison(c, s->as.while_.cond, &row)) {
         static const PlumOpcode back[6] = {
             PLUM_OP_LOOP_IF_EQ_INT_LK, PLUM_OP_LOOP_IF_NE_INT_LK, PLUM_OP_LOOP_IF_LT_INT_LK,

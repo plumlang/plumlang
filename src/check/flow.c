@@ -122,7 +122,8 @@ static bool ends(Flow *f, const PlumStmt *s, bool loops) {
     case PLUM_STMT_WHILE: {
         /* `while good` without a break only leaves by returning */
         const PlumExpr *cond = s->as.while_.cond;
-        return cond->kind == PLUM_EXPR_BOOL && cond->as.b && !has_break(s->as.while_.body);
+        return cond != NULL && cond->kind == PLUM_EXPR_BOOL && cond->as.b &&
+               !has_break(s->as.while_.body);
     }
     case PLUM_STMT_TRY: {
         if (ends(f, s->as.try_.finally, loops)) {
@@ -733,6 +734,9 @@ static void walk_stmt(Flow *f, const PlumStmt *s) {
     case PLUM_STMT_WHILE:
     case PLUM_STMT_FOR:
         walk_expr(f, s->kind == PLUM_STMT_WHILE ? s->as.while_.cond : s->as.for_.iterable);
+        if (s->kind == PLUM_STMT_WHILE) {
+            walk_expr(f, s->as.while_.value);
+        }
         f->loop_depth++;
         walk_stmt(f, s->kind == PLUM_STMT_WHILE ? s->as.while_.body : s->as.for_.body);
         f->loop_depth--;

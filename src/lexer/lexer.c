@@ -288,6 +288,41 @@ static void close_forgotten_brackets(Lexer *lx) {
     }
 }
 
+/*
+ * Whether the next line with code on it starts with `.name` or `?.name`:
+ * it continues a method chain (spec 2.3). Blank lines and whole-line `#`
+ * comments in between are passed over. `lx->pos` is at a newline.
+ */
+static bool next_line_continues(const Lexer *lx) {
+    size_t i = lx->pos + 1;
+    for (;;) {
+        while (i < lx->length &&
+               (lx->text[i] == ' ' || lx->text[i] == '\t' || lx->text[i] == '\r')) {
+            i++;
+        }
+        if (i < lx->length && lx->text[i] == '\n') {
+            i++; /* a blank line */
+            continue;
+        }
+        if (i < lx->length && lx->text[i] == '#' &&
+            (i + 1 >= lx->length || lx->text[i + 1] != '[')) {
+            while (i < lx->length && lx->text[i] != '\n') {
+                i++; /* a comment line */
+            }
+            continue;
+        }
+        break;
+    }
+    if (i + 1 < lx->length && lx->text[i] == '?' && lx->text[i + 1] == '.') {
+        i++;
+    }
+    if (i + 1 >= lx->length || lx->text[i] != '.') {
+        return false;
+    }
+    unsigned char c = (unsigned char)lx->text[i + 1];
+    return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80;
+}
+
 static void newline(Lexer *lx) {
     PlumSpan at = here(lx);
     at.length = 1;
@@ -296,7 +331,7 @@ static void newline(Lexer *lx) {
     }
     char top = open_top(lx);
     bool inside = top == '(' || top == '[' || top == 'I' || top == 'F';
-    if (!inside && !continues_line(last_kind(lx))) {
+    if (!inside && !continues_line(last_kind(lx)) && !next_line_continues(lx)) {
         emit(lx, PLUM_TOK_NEWLINE, at);
     }
     advance(lx);

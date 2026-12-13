@@ -168,9 +168,17 @@ static void print_expr(FILE *out, const PlumExpr *e, int indent) {
         break;
     case PLUM_EXPR_RANGE:
         fprintf(out, "(%s ", e->as.range.inclusive ? "..=" : "..");
-        print_expr(out, e->as.range.low, indent);
+        if (e->as.range.low != NULL) {
+            print_expr(out, e->as.range.low, indent);
+        } else {
+            fputc('_', out); /* xs[..3] */
+        }
         fputc(' ', out);
-        print_expr(out, e->as.range.high, indent);
+        if (e->as.range.high != NULL) {
+            print_expr(out, e->as.range.high, indent);
+        } else {
+            fputc('_', out); /* xs[1..] */
+        }
         if (e->as.range.step != NULL) {
             fputs(" step ", out);
             print_expr(out, e->as.range.step, indent);
@@ -386,8 +394,13 @@ static void print_stmt(FILE *out, const PlumStmt *s, int indent) {
         fputc(')', out);
         break;
     case PLUM_STMT_WHILE:
-        fputs("(while ", out);
-        print_expr(out, s->as.while_.cond, indent);
+        if (s->as.while_.name != NULL) {
+            fprintf(out, "(while-plant %s ", s->as.while_.name);
+            print_expr(out, s->as.while_.value, indent);
+        } else {
+            fputs("(while ", out);
+            print_expr(out, s->as.while_.cond, indent);
+        }
         newline(out, indent + 2);
         print_stmt(out, s->as.while_.body, indent + 2);
         fputc(')', out);
