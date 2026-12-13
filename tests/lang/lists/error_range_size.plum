@@ -1,0 +1,2 @@
+plant big = 200000000
+drop(len(list(0..big)))

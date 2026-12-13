@@ -1,0 +1,2 @@
+tests/lang/lists/error_repeat.plum:2: ValueError: repeat(-1): the count must be 0 or more
+  in <main>, line 2

@@ -333,7 +333,7 @@ drop(nickname?.upper())                   # none-safe call: a str?
 
 | Type | Literal | Notes |
 |---|---|---|
-| `list[T]` | `[1, 2, 3]`, `[]` | Ordered, growable. Index from 0 |
+| `list[T]` | `[1, 2, 3]`, `[]`, `[x].repeat(n)`, `list(a..b)` | Ordered, growable. Index from 0 |
 | `map[K, V]` | `{"a": 1}`, `{:}` | Keys are `int`, `str`, `bool`, `byte` or a `kind`; insertion order is kept |
 | `set[T]` | `set([1, 2])` | Unique values, insertion order kept |
 
@@ -346,6 +346,10 @@ plant ages: map[str, int] = {:}
 
 Reading a list out of bounds, or a missing map key with `m[k]`, is a
 runtime error; `m.get(k)` returns `V?` instead.
+
+A list filled with one value is `[x].repeat(n)`, like `"ab".repeat(n)`
+for text; `*` is only arithmetic, for lists as for strings. `list(a..b)`
+is the numbers of a range (section 4.11).
 
 Indexes count from 0 and are never negative, for lists, strings and
 `Json.at` alike: `xs[-1]` is not the last item but out of range, an
@@ -513,14 +517,16 @@ drop("{n:x}  {n:b}")      # hex, binary
 
 `a..b` is the integers from `a` up to but not including `b`; `a..=b`
 includes `b`. A range is written where it is used, in a `for` loop, a
-slice, after `in`, or as a `match` pattern; it is not a value that can be
-stored or passed:
+slice, after `in`, as a `match` pattern, or in `list(...)`, which makes a
+`list[int]` of its numbers; it is not a value that can be stored or
+passed:
 
 ```plum
 for i in 0..5 { }          # 0 1 2 3 4
 plant middle = items[1..3] # a new list of items 1 and 2
 plant word = text[0..5]    # characters 0 to 4
 if age in 13..=19 { }      # 13 <= age and age <= 19
+plant indexes = list(0..5) # [0, 1, 2, 3, 4]
 ```
 
 ## 5. Statements
@@ -1161,7 +1167,8 @@ No Plumlang program can read or write memory it does not own: every index
 is checked, there are no raw pointers, and objects are never used after
 they are freed. A `str` holds at most 1 GiB (2^30 bytes) and a list at
 most 2^27 (134,217,728) items; making a larger one (with `+`, `repeat`,
-`join`, `push`...) throws a `ValueError` before any memory is taken. A
+`join`, `push`, `list(a..b)`...) throws a `ValueError` before any memory
+is taken. A
 program that runs out of memory otherwise ends with `plum: error: out of
 memory` and exit code 1. Values may nest as deep as memory allows: comparing,
 copying and freeing them doesn't recurse in the runtime, and printing

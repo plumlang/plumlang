@@ -1,0 +1,13 @@
+# xs.repeat(n) and list(a..b): filled lists in one expression.
+plant doors = [bad].repeat(5)
+doors[2] = good
+drop(doors)
+drop([1, 2].repeat(3), ["x"].repeat(0), [0].repeat(1))
+plant empty: list[int] = []
+drop(empty.repeat(1000000000000))
+drop(list(0..5), list(1..=3), list(5..2), list(3..=3), list(-2..1))
+plant n = 4
+drop(list(0..n).map((i) => i * i), len(list(n..=n * 2)))
+plant grid = [0].repeat(3).map((row) => [row].repeat(2))
+grid[1][0] = 7
+drop(grid)

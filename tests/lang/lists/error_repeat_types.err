@@ -1,0 +1,22 @@
+tests/lang/lists/error_repeat_types.plum:2:15: error[E0403]: can't multiply list[bool] and int; to repeat a list use .repeat(n), like [0].repeat(n)
+2 | plant flags = [bad] * 100
+  |               ^~~~~~~~~~~
+tests/lang/lists/error_repeat_types.plum:3:15: error[E0403]: can't multiply int and list[int]; to repeat a list use .repeat(n), like [0].repeat(n)
+3 | plant twice = 2 * [1]
+  |               ^~~~~~~
+tests/lang/lists/error_repeat_types.plum:4:11: error[E0416]: list() makes a list of the numbers of a range, like list(0..n), not of list[int]
+4 | drop(list([1, 2]), list("abc"))
+  |           ^~~~~~
+tests/lang/lists/error_repeat_types.plum:4:25: error[E0416]: list() makes a list of the numbers of a range, like list(0..n), not of str
+4 | drop(list([1, 2]), list("abc"))
+  |                         ^~~~~
+tests/lang/lists/error_repeat_types.plum:5:6: error[E0406]: list() takes 1 argument
+5 | drop(list(0..5, 2))
+  |      ^~~~~~~~~~~~~
+tests/lang/lists/error_repeat_types.plum:5:11: error[E0418]: a range can only be used in a for loop, a slice, with 'in', as a match pattern or in list(...); it isn't a value of its own
+5 | drop(list(0..5, 2))
+  |           ^~~~
+tests/lang/lists/error_repeat_types.plum:6:17: error[E0402]: 'times' expects int, found str
+6 | drop([1].repeat("3"))
+  |                 ^~~
+7 errors

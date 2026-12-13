@@ -2472,6 +2472,15 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
             unsupported(c, e->span, "this built-in", 36);
             return;
         }
+        if (id == PLUM_BUILTIN_LIST) {
+            /* list(a..b): the range's ends, and whether it includes b */
+            const PlumExpr *r = e->as.call.args[0].value;
+            compile_expr(c, r->as.range.low);
+            compile_expr(c, r->as.range.high);
+            op(c, r->as.range.inclusive ? PLUM_OP_TRUE : PLUM_OP_FALSE, line);
+            op2(c, PLUM_OP_CALL_BUILTIN, (uint16_t)id, 3, line);
+            return;
+        }
         uint16_t slot;
         if (id == PLUM_BUILTIN_LEN && e->as.call.arg_count == 1 &&
             plain_local(c, e->as.call.args[0].value, &slot)) {

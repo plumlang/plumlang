@@ -1,0 +1,2 @@
+plant times = 2 - 3
+drop(["a"].repeat(times))

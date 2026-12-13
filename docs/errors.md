@@ -621,11 +621,13 @@ A type with the wrong number of type arguments: `list` needs one
 ### E0418
 
 A range (`0..5`) used as a value. A range is written where it is used: in
-a `for` loop, a slice, after `in`, or as a `match` pattern.
+a `for` loop, a slice, after `in`, as a `match` pattern, or in
+`list(...)`, which makes a list of its numbers.
 
 ```plum
 plant r = 0..5        # error
 for i in 0..5 { }     # fix
+plant r = list(0..5)  # or: [0, 1, 2, 3, 4]
 ```
 
 ### E0415

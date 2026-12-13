@@ -1,0 +1,2 @@
+tests/lang/lists/error_repeat_size.plum:1: ValueError: repeat(50000000): the list would have more than 134217728 items, the most a list can hold
+  in <main>, line 1

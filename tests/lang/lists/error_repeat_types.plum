@@ -1,0 +1,6 @@
+# command: check
+plant flags = [bad] * 100
+plant twice = 2 * [1]
+drop(list([1, 2]), list("abc"))
+drop(list(0..5, 2))
+drop([1].repeat("3"))

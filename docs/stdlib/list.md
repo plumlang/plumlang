@@ -11,6 +11,10 @@ drop(xs.map((n) => n * 10))         # [30, 10, 20]
 drop(xs.index_of(2) ?? -1)          # 2
 ```
 
+`[x].repeat(n)` makes a list of `n` copies of `x` (`[bad].repeat(100)`),
+and `list(0..n)` a list of the numbers of a range; `[x] * n` is an error
+that points to `repeat`, as `"ab" * 3` does for text.
+
 Some methods change the list they are called on: `push`, `pop`,
 `insert`, `remove_at`, `clear`, `reverse` and `sort`. Called on a
 variable, they change that variable's list in place (copying it first if
@@ -36,7 +40,9 @@ written only as the list of a `for` loop.
 - `IndexError`: `pop` on an empty list; `insert` or `remove_at` with an
   index out of range (`insert` takes 0 to `len(xs)`).
 - `ValueError`: `push` or `insert` on a list that already holds 2^27
-  items, the most a list can hold (spec section 11.4).
+  items, the most a list can hold, or `repeat` or `list(a..b)` making a
+  longer one (spec section 11.4); `repeat` with a negative count; `join`
+  when the text would be longer than a `str` can hold.
 
 ## Reference
 
@@ -50,6 +56,7 @@ written only as the list of a `for` loop.
 | `first` | `first(self: list[T]) -> T?` | the first item, or none if the list is empty |
 | `last` | `last(self: list[T]) -> T?` | the last item, or none if the list is empty |
 | `clear` | `clear(self: list[T])` | remove every item (in place) |
+| `repeat` | `repeat(self: list[T], times: int) -> list[T]` | the items that many times over: [0].repeat(3) is [0, 0, 0] |
 | `reverse` | `reverse(self: list[T])` | reverse the order of the items in place; gives none (reversed() gives a new list) |
 | `reversed` | `reversed(self: list[T]) -> list[T]` | a copy with the items in reverse order |
 | `sort` | `sort(self: list[T])` | sort in place, smallest first (numbers, strings or objects with compare()); gives none (sorted() gives a new list) |
