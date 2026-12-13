@@ -337,6 +337,21 @@ static void walk_expr(Flow *f, const PlumExpr *e) {
         f->loop_depth = 0;
         if (e->as.lambda.block != NULL) {
             walk_stmt(f, e->as.lambda.block);
+            /* A block lambda with a result, given by its context or by its
+             * returns (spec 6.4), must return it on every path, as a
+             * function with '-> type' must. */
+            const PlumTy *t = e->ty;
+            const PlumTy *result = t != NULL && t->kind == PLUM_TY_FUNC ? t->as.func.result : NULL;
+            const PlumStmt *body = e->as.lambda.block;
+            if (result != NULL && result->kind != PLUM_TY_NONE && !plum_ty_is_loose(result) &&
+                !ends(f, body, false)) {
+                const PlumStmt *last = body->as.block.count > 0
+                                           ? body->as.block.stmts[body->as.block.count - 1]
+                                           : body;
+                plum_diag_error(f->diags, last->span, "E0501",
+                                "this lambda doesn't return a value on every path; add a "
+                                "'return' after this");
+            }
         } else {
             walk_expr(f, e->as.lambda.body);
         }

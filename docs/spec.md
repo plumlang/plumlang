@@ -912,7 +912,47 @@ plant sorted = people.sorted_by((p) => p.age)
 ```
 
 Lambda parameter types can be left out when the context gives them, as in
-`filter` above.
+`filter` above: a parameter, variable or result of a function type, or a
+method such as `map` that says what its function takes. With no context, each
+parameter needs its type (E0409).
+
+A lambda's result type is the type of its expression, `(x: int) => x * 2`
+gives an `int`. A lambda with a block body gets its result type from its
+context when the context gives one; every `return` must then fit it, as in a
+function with `-> T`. Otherwise its `return` statements give it, the way the
+branches of an `if` expression give that expression's type:
+
+- the values of the returns must agree on one type: equal types, `int`
+  with `float` (a `float`), or a value with `none` (an optional). Returns
+  that don't agree are an error (E0402); give the lambda its type from a
+  variable, `plant f: (int) -> str = (n) => { ... }`;
+- with no `return` that has a value, the result is `none`, as for a
+  function without `-> T`; a `return` without a value beside one with a
+  value is an error (E0411);
+- a lambda with a result must return it on every path (E0501);
+- only the lambda's own returns count, not those of a lambda or function
+  inside it.
+
+```plum
+plant label = (n: int) => {
+    if n == 1 {
+        return "one"
+    }
+    return "{n} items"
+}                                  # (int) -> str
+drop(label(3) + "!")               # 3 items!
+plant half = (n: int) => {
+    if n % 2 == 0 {
+        return n // 2
+    }
+    return n / 2
+}                                  # (int) -> float
+```
+
+A lambda stored in a variable can call that variable only when the
+variable's type is written, since the lambda's own result isn't known
+while it is being worked out: `plant fact: (int) -> int = (n) => ...`
+(E0409). A `branch` can always call itself.
 
 A lambda captures the local variables it uses from the functions around
 it. It shares them rather than copying them: it sees their current values,

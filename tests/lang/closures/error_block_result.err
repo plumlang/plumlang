@@ -1,0 +1,22 @@
+tests/lang/closures/error_block_result.plum:7:12: error[E0402]: this lambda returns int here but str before; its returns must agree on one type, or give the lambda its type with 'plant f: (...) -> type = ...'
+ 7 |     return n
+   |            ^
+tests/lang/closures/error_block_result.plum:11:9: error[E0411]: this 'return' gives no value, but the lambda returns int elsewhere; every return needs a value
+11 |         return
+   |         ^~~~~~
+tests/lang/closures/error_block_result.plum:19:12: error[E0402]: this lambda returns list[int] here but float before; its returns must agree on one type, or give the lambda its type with 'plant f: (...) -> type = ...'
+19 |     return [n]
+   |            ^~~
+tests/lang/closures/error_block_result.plum:22:12: error[E0409]: the parameter 'x' needs a type: nothing around this lambda says what it takes; write it like '(x: int) => ...'
+22 | plant d = (x) => x + 1
+   |            ^
+tests/lang/closures/error_block_result.plum:27:13: error[E0402]: the arms of this match give different types: str and int
+27 |     else => 2
+   |             ^
+tests/lang/closures/error_block_result.plum:31:34: error[E0409]: the type of 'fib' isn't known here: it is used before its declaration gives it one; write its type, like 'plant fib: (int) -> int = ...', or make it a 'branch'
+31 |     return if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+   |                                  ^~~
+tests/lang/closures/error_block_result.plum:31:47: error[E0409]: the type of 'fib' isn't known here: it is used before its declaration gives it one; write its type, like 'plant fib: (int) -> int = ...', or make it a 'branch'
+31 |     return if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+   |                                               ^~~
+7 errors
