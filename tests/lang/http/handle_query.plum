@@ -1,0 +1,9 @@
+# app.handle() splits a query off the path, as a request from the network has it (#270).
+seed net.http
+
+plant app = http.server()
+app.get("/q", (req) => http.text("{req.path} a={req.query.get("a")} b={req.query.get("b")}"))
+drop(app.handle(http.Request("GET", "/q?a=5&b=x%20y")).body)
+drop(app.handle(http.Request("GET", "/q?a=5&b=1", {"b": "given"})).body)
+drop(app.handle(http.Request("GET", "/q?")).body)
+drop(app.handle(http.Request("GET", "/nothing?a=1")).status)
