@@ -116,7 +116,7 @@ plum run --mem-stats program.plum   # report how much memory the program used
 | [Examples](examples/README.md) | Small complete programs, including a REST API and a multi-file package. |
 | [Bytecode](docs/bytecode.md) | The instruction set of the virtual machine. |
 | [REPL](docs/repl.md) | The interactive prompt: entries, commands and keys. |
-| [Packages](docs/orchard.md) | Orchard: `plum add`, `plum.toml`, `plum.lock`, publishing, and the registry's formats. |
+| [Packages](docs/orchard.md) | Orchard: `plum add`, `plum update`, `plum.toml`, `plum.lock` and how it resolves, private registries, publishing, and the registry's formats. |
 | [Testing](docs/test.md) | `plum test`: writing tests, running them, and reading the report. |
 | [Language server](docs/lsp.md) | `plum lsp`: what editors get, and how to set it up in each. |
 | [pre-commit](docs/pre-commit.md) | The `plum-fmt` and `plum-check` hooks, and a sample `.pre-commit-config.yaml`. |
