@@ -1,0 +1,109 @@
+# module: process, running other programs, built into plum.
+#
+# Written in Plumlang on top of plum.process, the part in C
+# (src/stdlib/process.c): starting a program with a list of arguments and
+# no shell, and its pipes. Waiting for a program lets the other tasks run.
+# The source is src/stdlib/plum/process.plum; `make stdlib-embed` builds
+# it into the binary.
+
+seed plum.process as sys
+
+## What a program that ran to its end gave: its exit code and output.
+tree Result {
+    code: int
+    stdout: str
+    stderr: str
+
+    ## Did it succeed (exit code 0)?
+    branch ok() -> bool => self.code == 0
+}
+
+## A program's standard output or error, as a pipe to read.
+tree Output {
+    _id: int
+    _which: int  # 1 stdout, 2 stderr
+
+    ## The next line, without its line break; none at the end.
+    branch read_line(timeout: float = 0.0) -> str? => sys.read_line(self._id, self._which, timeout)
+
+    ## Everything up to the end: the program closes it, usually by ending.
+    branch read_all(timeout: float = 0.0) -> str => sys.read_all(self._id, self._which, timeout)
+}
+
+## A program's standard input, as a pipe to write.
+tree Input {
+    _id: int
+
+    ## Write all of `text`, waiting for room as needed.
+    branch write(text: str, timeout: float = 0.0) => sys.write(self._id, text, timeout)
+
+    ## Close it: the program reads the end of its input.
+    branch close() => sys.close_input(self._id)
+}
+
+## A program that was started.
+tree Process {
+    pid: int
+    stdin: Input
+    stdout: Output
+    stderr: Output
+    _id: int
+
+    ## Wait for it to end and give its exit code (128 + the signal's number
+    ## if a signal ended it). With a timeout, an IOError if it is still
+    ## running then.
+    branch wait(timeout: float = 0.0) -> int => sys.wait(self._id, timeout)
+
+    ## Stop it now (SIGKILL; TerminateProcess on Windows).
+    branch kill() => sys.kill(self._id)
+}
+
+## Start `command` (the program, then its arguments) without waiting for
+## it. Each of stdin, stdout and stderr is "pipe" (to use from here),
+## "inherit" (this program's own) or "null" (nothing); stderr may be
+## "stdout" to go where stdout goes. `env` adds to (or changes) the
+## environment, all of it replaced with `clear_env`; `cwd` is the working
+## directory to start in.
+branch start(
+    command: list[str],
+    stdin: str = "inherit",
+    stdout: str = "pipe",
+    stderr: str = "inherit",
+    cwd: str? = none,
+    env: map[str, str]? = none,
+    clear_env: bool = bad,
+) -> Process {
+    plant id = sys.start(command, cwd ?? "", env ?? {:}, clear_env, stdin, stdout, stderr)
+    return Process(sys.pid(id), Input(id), Output(id, 1), Output(id, 2), id)
+}
+
+## Run `command` to its end and give its exit code and what it printed.
+## `input` is written to its standard input (else it reads this program's);
+## with `capture: bad`, its output goes to this program's instead of the
+## result. After `timeout` seconds (0: no limit) it is stopped and an
+## IOError thrown.
+branch run(
+    command: list[str],
+    input: str? = none,
+    cwd: str? = none,
+    env: map[str, str]? = none,
+    clear_env: bool = bad,
+    timeout: float = 0.0,
+    capture: bool = good,
+) -> Result {
+    plant out = if capture { "pipe" } else { "inherit" }
+    plant id = sys.start(
+        command,
+        cwd ?? "",
+        env ?? {:},
+        clear_env,
+        if input == none { "inherit" } else { "pipe" },
+        out,
+        out,
+    )
+    plant code = sys.collect(id, input ?? "", timeout)
+    if not capture {
+        return Result(code, "", "")
+    }
+    return Result(code, sys.read_all(id, 1, 0.0), sys.read_all(id, 2, 0.0))
+}

@@ -1,0 +1,65 @@
+0 good good
+[plain]
+[two words]
+[]
+[a"quote]
+[back\slash\]
+[\\"]
+[tab	here]
+[$HOME]
+[*]
+
+3 bad to stdout to stderr
+good
+PLUMS
+AND PEARS
+
+good
+good
+300000 300000
+from the parent from the parent good
+PLUM_PROCESS_TEST=from the parent
+PLUM_EXTRA=(unset)
+
+PLUM_PROCESS_TEST=from the parent
+PLUM_EXTRA=given
+
+PLUM_PROCESS_TEST=changed
+
+PLUM_PROCESS_TEST=(unset)
+PLUM_EXTRA=only
+
+none none
+PLUM_PROCESS_TEST=(unset)
+
+good
+
+good
+got line 1
+got line 2
+got line 3
+0
+FIRST SECOND 0
+to stdout
+to stderr
+ 0
+to stderr none 5
+run: 'plum' didn't finish within 0.3 seconds; it was stopped
+read_line: timed out after 0.1 seconds
+wait: 'plum' is still running after 0.1 seconds
+good
+meanwhile
+7
+ValueError: start: the command is empty; give the program and its arguments, like ["git", "status"]
+ValueError: start: the program's name is empty
+IOError
+IOError
+ValueError: start: stdout: "file" isn't a way to connect it; use "pipe", "inherit" or "null"
+ValueError: start: stdin: "stdout" isn't a way to connect it; use "pipe", "inherit" or "null"
+ValueError: start: env: 'A=B' isn't a variable's name, or its value has a zero byte
+ValueError: run: the timeout must be 0 (none) to 10,000,000 seconds
+ValueError: write: the stdin of 'plum' isn't a pipe; start it with stdin: "pipe"
+ValueError: read_all: the stderr of 'plum' isn't a pipe; start it with stderr: "pipe"
+ValueError: set_env(): '' isn't a variable's name; a name is not empty and has no '=' or zero byte
+ValueError: set_env(): 'A=B' isn't a variable's name; a name is not empty and has no '=' or zero byte
+ValueError: unset_env(): 'A=B' isn't a variable's name; a name is not empty and has no '=' or zero byte
