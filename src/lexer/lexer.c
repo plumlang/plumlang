@@ -687,6 +687,24 @@ static void skip_indent(Lexer *lx, size_t indent) {
 }
 
 /*
+ * At "{{" in a string: whether it is Python's way of writing a brace
+ * ("{{x}}") rather than an interpolation of a map literal
+ * ("{{"a": 1}["a"]}"). A map literal has a ':' before its first '}'.
+ */
+static bool python_brace(const Lexer *lx) {
+    for (size_t i = lx->pos + 2; i < lx->length; i++) {
+        char c = lx->text[i];
+        if (c == ':') {
+            return false;
+        }
+        if (c == '}' || c == '\n') {
+            return true;
+        }
+    }
+    return true;
+}
+
+/*
  * Read string text up to the closing quote(s) or a `{`, and emit one token:
  * STRING or STRING_HEAD when `first`, else STRING_MID or STRING_TAIL. On
  * `{`, an interpolation is opened and lexing goes back to normal tokens.
@@ -697,6 +715,7 @@ static void lex_string_part(Lexer *lx, bool first, bool triple, size_t indent, P
     start.length = 0;
     lx->buf.len = 0;
     bool line_start = false;
+    bool doubled = false; /* reported a Python-style "{{": take "}}" as its end */
 
     if (first && triple) {
         /* The first newline after the opening """ is dropped. */
@@ -725,6 +744,23 @@ static void lex_string_part(Lexer *lx, bool first, bool triple, size_t indent, P
                 plum_arena_strndup(lx->arena, lx->buf.items ? lx->buf.items : "", lx->buf.len);
             tok->as.str.len = lx->buf.len;
             return;
+        }
+
+        if ((c == '{' && peek_at(lx, 1) == '{' && python_brace(lx)) ||
+            (c == '}' && doubled && peek_at(lx, 1) == '}')) {
+            /* "{{x}}" is how Python writes braces. */
+            PlumSpan at = here(lx);
+            advance(lx);
+            advance(lx);
+            at = span_from(lx, at);
+            if (c == '{') {
+                plum_diag_error(lx->diags, at, "E0128",
+                                "'{{' doesn't write a brace in Plumlang; write '\\{' for a "
+                                "literal '{' and '\\}' for '}', as in \"\\{x\\}\"");
+                doubled = true;
+            }
+            buf_append(lx, c == '{' ? "{" : "}", 1);
+            continue;
         }
 
         bool closes = c == '"' && (!triple || (peek_at(lx, 1) == '"' && peek_at(lx, 2) == '"'));

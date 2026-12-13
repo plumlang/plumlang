@@ -3,6 +3,7 @@
 
 #include "util/alloc.h"
 #include "util/array.h"
+#include "util/fmt.h"
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -442,7 +443,13 @@ static void nested_slots(const char *f, int *slots, size_t count) {
         i = 1;
     }
     for (int slot = 0; slot < 2; slot++) {
+        if (slot == 0 && i < n && f[i] == '0') {
+            i++; /* zeros: "{x:0{w}}" */
+        }
         if (slot == 1) {
+            if (i < n && f[i] == ',') {
+                i++; /* thousands: "{x:{w},.{p}}" */
+            }
             if (i >= n || f[i] != '.') {
                 break;
             }
@@ -510,6 +517,34 @@ static void parse_nested_format(PlumParser *p, PlumInterpPart *part) {
     }
 }
 
+/*
+ * A format the runtime couldn't read is E0129, here rather than when the
+ * string is made. A nested "{}" stands for a number: "<{}.{}" reads as
+ * "<1.1".
+ */
+static void check_format(PlumParser *p, const char *format, PlumSpan span) {
+    char text[256];
+    size_t len = 0;
+    for (size_t i = 0; format[i] != '\0' && len + 2 < sizeof text; i++) {
+        if (format[i] == '{' && format[i + 1] == '}') {
+            text[len++] = '1';
+            i++;
+        } else {
+            text[len++] = format[i];
+        }
+    }
+    text[len] = '\0';
+    PlumFormat spec;
+    char error[256];
+    if (!plum_format_parse(text, &spec, error, sizeof error)) {
+        if (strcmp(text, format) != 0) {
+            /* say it about the format as written */
+            plum_format_parse(format, &spec, error, sizeof error);
+        }
+        error_at(p, span, "E0129", "%s", error);
+    }
+}
+
 static PlumExpr *parse_interp(PlumParser *p) {
     const PlumToken *head = advance(p);
     PLUM_ARRAY(PlumInterpPart) parts = {0};
@@ -520,9 +555,15 @@ static PlumExpr *parse_interp(PlumParser *p) {
     for (;;) {
         PlumInterpPart part = {NULL, 0, plum_parse_expr(p), NULL, NULL, NULL};
         if (check(p, PLUM_TOK_FORMAT)) {
-            part.format = advance(p)->as.str.chars;
+            const PlumToken *tok = advance(p);
+            part.format = tok->as.str.chars;
+            if (tok->as.str.len > 0) {
+                check_format(p, part.format, tok->span);
+            }
         } else if (check(p, PLUM_TOK_FORMAT_HEAD)) {
+            PlumSpan from = peek(p)->span;
             parse_nested_format(p, &part);
+            check_format(p, part.format, join(from, previous(p)->span));
         }
         plum_array_push(&parts, part);
 
