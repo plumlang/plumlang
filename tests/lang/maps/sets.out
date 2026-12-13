@@ -3,5 +3,5 @@ good bad set([3, 2, 5])
 3
 2
 5
-set good good
+set[int] good good
 set([3, 2, 5]) set([])

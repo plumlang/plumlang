@@ -1,0 +1,39 @@
+# type_of(x) is x's type as the checker knows it; an object gives its own
+# tree or kind, which may be a subtree of the type it is held as (#273).
+seed json
+
+tree Animal {
+    name: str = ""
+}
+
+tree Dog : Animal {}
+
+kind Shape {
+    Circle(r: float)
+    Dot
+}
+
+branch f(x: int, y: str) -> bool => good
+
+plant pet: Animal = Dog()
+plant maybe: int? = 5
+plant nothing: str? = none
+drop(type_of(1), type_of(1.5), type_of(good), type_of("s"), type_of(byte(200)), type_of(none))
+drop(type_of([1]), type_of([[1.5]]), type_of({"a": 1}), type_of(set([1, 2])))
+drop(type_of(json.parse("[1, 2]")), type_of(json.parse(r"{}")), type_of(json.parse("null")))
+drop(type_of(maybe), type_of(nothing), type_of(f), type_of((x: int) => x + 1))
+drop(type_of(pet), type_of(Dog()), type_of(Shape.Dot), type_of(Shape.Circle(1.0)))
+drop(type_of(Channel[str]()), type_of(spawn f(1, "a")))
+try {
+    throw ValueError("x")
+} catch e {
+    drop(type_of(e))
+}
+
+# the argument is still computed
+branch noisy() -> list[str] {
+    drop("computed")
+    return []
+}
+
+drop(type_of(noisy()))

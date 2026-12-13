@@ -873,13 +873,22 @@ These are always available without `seed`:
 | `ask(prompt: str = "") -> str?` | print the prompt, read a line from standard input; `none` at end of input |
 | `len(x) -> int` | length of a string (in characters), list, map or set |
 | `int`, `float`, `str`, `byte` | conversions (section 3.2) |
-| `type_of(x) -> str` | the type's name, for messages and debugging |
+| `type_of(x) -> str` | the name of `x`'s type, for messages and debugging (below) |
 | `assert(cond: bool, message: str = "")` | throw an `AssertError` if `cond` is `bad` |
 | `exit(code: int = 0) -> never` | end the program; usable as a value of any type (10.2) |
 | `freeze(x)` | a frozen copy of `x`, which every worker can read at once (planned for 3.0, section 12.7) |
 
 `drop` is an ordinary function, not a statement: it is always called with
 parentheses, `drop("hi")`.
+
+`type_of(x)` names the type of `x` as the checker knows it, written as in
+error messages: `int`, `byte`, `str?`, `list[int]`, `map[str, float]`,
+`Json` (whatever the document holds), `(int) -> int` for a function,
+`Task[str]`, `Channel[int]`, `Connection`. For an object of a tree, trait
+or kind, it is the tree or kind the object was made from, which the
+program may hold as a tree it extends or a trait: an `Animal` variable
+holding a `Dog` gives `Dog`, and `catch e` gives the error's own tree,
+like `ValueError`. The argument is still computed.
 
 ## 8. Trees: classes and objects (Stage 5)
 
