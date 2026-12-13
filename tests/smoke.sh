@@ -79,6 +79,7 @@ check "fmt --check after formatting" 0 ""                   out -- fmt --check "
 check "fmt --check a directory"     0 ""                    out -- fmt --check "$tmp"
 check "fmt --stdout"                0 "^plant x = 1$"       out -- fmt --stdout "$tmp/messy.plum"
 check "help lists test"             0 "plum test"           out -- help
+check "help lists doc"              0 "plum doc"            out -- help
 check "test a package directory"    0 "^5 passed, 0 failed$" out -- test "$here/../examples/garden"
 check "test finds files in subdirectories" 0 "garden_test.plum$" out -- test "$here/../examples"
 check "test a filter that matches nothing" 0 "no tests match 'nothing'" out -- test --filter nothing "$here/../examples"

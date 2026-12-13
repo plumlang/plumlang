@@ -29,6 +29,7 @@ For more about this error, run `plum explain E0402`.
 | E03xx | Names |
 | E04xx | Types |
 | E05xx | Control flow |
+| W02xx | Doc comments, from `plum doc` ([doc.md](doc.md)) |
 | W04xx | Type warnings (the program still runs) |
 | W05xx | Control-flow warnings (the program still runs) |
 | E06xx | Compiling to bytecode |
@@ -979,6 +980,29 @@ match light {
 ```
 
 ## Warnings
+
+### W0201
+
+A doc comment (`##` lines, spec 2.2) that documents nothing, reported by
+`plum doc`: doc comments document the declaration on the line right
+after them, so a blank line between the two, a `plant` or `seed` below
+them, or the end of the file leaves them documenting nothing. `##` lines
+inside a function's body are ordinary comments and aren't reported.
+
+```plum
+## The area of a circle.          # warning: the blank line cuts it off
+
+branch area(r: float) -> float => 3.14159 * r ** 2
+
+## The area of a circle.          # fix: right above the declaration
+branch circle_area(r: float) -> float => 3.14159 * r ** 2
+```
+
+### W0202
+
+A code block in a doc comment that is never closed, reported by
+`plum doc`: the rest of the doc comment would be code. End it with a
+`##` line of three backticks.
 
 ### W0401
 

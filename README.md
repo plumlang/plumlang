@@ -107,6 +107,7 @@ plum check program.plum             # report every error without running
 plum fmt .                          # format every .plum file here (--check: only list them)
 plum fmt --stdin < program.plum     # format standard input to standard output, for editors
 plum test                           # run the test_ functions in every *_test.plum, see docs/test.md
+plum doc                            # API docs from ## comments, as HTML in doc/, see docs/doc.md
 plum stdlib [module]                # list the standard library
 plum explain E0402                  # the full explanation of an error code, see docs/errors.md
 plum lsp                            # the language server for editors, see docs/lsp.md
@@ -128,6 +129,7 @@ plum run --mem-stats program.plum   # report how much memory the program used
 | [REPL](docs/repl.md) | The interactive prompt: entries, commands and keys. |
 | [Packages](docs/orchard.md) | Orchard: `plum add`, `plum update`, `plum.toml`, `plum.lock` and how it resolves, private registries, publishing, and the registry's formats. |
 | [Testing](docs/test.md) | `plum test`: writing tests, running them, and reading the report. |
+| [API documentation](docs/doc.md) | `plum doc`: HTML, Markdown and JSON docs of a package from its doc comments, and running their examples. |
 | [Language server](docs/lsp.md) | `plum lsp`: what editors get, and how to set it up in each. |
 | [pre-commit](docs/pre-commit.md) | The `plum-fmt` and `plum-check` hooks, and a sample `.pre-commit-config.yaml`. |
 | [Playground](docs/playground.md) | Plumlang in the browser: `make wasm`, the npm package [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang), and the JavaScript API for embedding it. |

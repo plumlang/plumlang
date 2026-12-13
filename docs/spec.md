@@ -102,8 +102,9 @@ case), with no blank line or other comment between, document it. A
 file's first `##` lines, with only blank lines and other comments before
 them, document the module, unless they are directly before a
 declaration. Each line's text, without the `##` and one space after it,
-is Markdown. The language server shows it on hover, and documentation
-tools read it. A `##` line anywhere else is an ordinary comment.
+is Markdown. The language server shows it on hover, and `plum doc`
+makes API documentation of it ([doc.md](doc.md)). A `##` line anywhere
+else is an ordinary comment.
 
 ```plum
 ## Shapes and their areas.
@@ -2473,6 +2474,7 @@ plum run - [args...]                # run the program on standard input
 plum program.plum [args...]         # the same as plum run
 plum check program.plum             # check for errors without running
 plum test [paths...]                # run the tests (14.3)
+plum doc [package-or-file]          # API documentation from doc comments (docs/doc.md)
 plum fmt files-or-directories...    # format source files in place (14.1)
 plum fmt --check paths...           # ...change nothing; list files that would change
 plum fmt --stdin                    # format standard input to standard output
