@@ -458,6 +458,7 @@ typedef struct Walk {
     void (*visit)(struct Walk *w, const Occ *o);
     void *ctx;
     int depth;
+    void (*stmt)(struct Walk *w, const PlumStmt *s); /* each statement first, if not NULL */
 } Walk;
 
 static void walk_expr(Walk *w, const PlumExpr *e);
@@ -722,6 +723,9 @@ static void walk_stmt(Walk *w, const PlumStmt *s) {
         return;
     }
     w->depth++;
+    if (w->stmt != NULL) {
+        w->stmt(w, s);
+    }
     size_t start = s->span.offset;
     size_t end = span_end(s->span, w->m->len);
     switch (s->kind) {
@@ -874,7 +878,7 @@ static Finder find_at(const PlumModule *m, size_t offset) {
     Finder f;
     memset(&f, 0, sizeof f);
     f.offset = offset;
-    Walk w = {m, find_visit, &f, 0};
+    Walk w = {m, find_visit, &f, 0, NULL};
     for (size_t i = 0; i < m->program.count; i++) {
         walk_stmt(&w, m->program.stmts[i]);
     }
@@ -1813,7 +1817,7 @@ static int by_start(const void *x, const void *y) {
 void plum_lsp_references(const PlumLspAnalysis *a, const PlumLspTarget *t, bool declaration,
                          PlumLspRanges *out) {
     Refs r = {a, t, declaration, out};
-    Walk w = {a->main, refs_visit, &r, 0};
+    Walk w = {a->main, refs_visit, &r, 0, NULL};
     for (size_t i = 0; i < a->main->program.count; i++) {
         walk_stmt(&w, a->main->program.stmts[i]);
     }
@@ -2534,7 +2538,7 @@ static void member_items(Items *items, const PlumLspAnalysis *a, const char *tex
     PlumLspAnalysis *b = plum_lsp_analyze(a->main->path, patched, patched_len, read, read_ctx);
     plum_free(patched);
     const PlumExpr *field = NULL;
-    Walk w = {b->main, member_visit, &field, 0};
+    Walk w = {b->main, member_visit, &field, 0, NULL};
     for (size_t i = 0; i < b->main->program.count; i++) {
         walk_stmt(&w, b->main->program.stmts[i]);
     }
@@ -2756,7 +2760,7 @@ static void call_visit(Walk *w, const Occ *o) {
 
 static const PlumExpr *find_call(const PlumModule *m, const CallAt *at) {
     CallFinder f = {at, NULL};
-    Walk w = {m, call_visit, &f, 0};
+    Walk w = {m, call_visit, &f, 0, NULL};
     for (size_t i = 0; i < m->program.count; i++) {
         walk_stmt(&w, m->program.stmts[i]);
     }
@@ -3080,6 +3084,252 @@ void plum_lsp_signature_help(PlumJsonWriter *w, const PlumLspAnalysis *a, const 
 }
 
 /* ------------------------------------------------------------------ */
+/* Inlay hints                                                         */
+/* ------------------------------------------------------------------ */
+
+typedef struct Hint {
+    size_t at;   /* where it goes in the text */
+    char *label; /* owned */
+    bool type;   /* a type (": int") or else a parameter's name ("size:") */
+} Hint;
+
+typedef struct Hints {
+    const PlumLspAnalysis *a;
+    size_t start, end; /* the range asked about */
+    PLUM_ARRAY(Hint) items;
+} Hints;
+
+static void add_hint(Hints *h, size_t at, const char *label, bool type) {
+    if (at < h->start || at > h->end) {
+        return;
+    }
+    Hint hint = {at, plum_strdup(label), type};
+    plum_array_push(&h->items, hint);
+}
+
+/* ": T" after the name `name`, found as a word in text[from, to), when
+ * its type is known. */
+static void type_hint(Hints *h, const PlumModule *m, const char *name, size_t from, size_t to,
+                      const PlumTy *ty) {
+    char buf[160];
+    const char *text = name != NULL ? type_text(ty, buf, sizeof buf) : NULL;
+    if (text == NULL || strcmp(name, "_") == 0) {
+        return;
+    }
+    long at = find_word(m->text, m->len, from, to, name);
+    if (at < 0) {
+        return;
+    }
+    char label[170];
+    snprintf(label, sizeof label, ": %s", text);
+    add_hint(h, (size_t)at + strlen(name), label, true);
+}
+
+/* The names a pattern binds (plant (a, b) = ..., for (k, v) in ...). */
+static void pattern_hints(Hints *h, const PlumModule *m, const PlumExpr *p, int depth) {
+    if (p == NULL || depth > 32) {
+        return;
+    }
+    if (p->kind == PLUM_EXPR_NAME && p->symbol != NULL) {
+        type_hint(h, m, p->as.name, p->span.offset, span_end(p->span, m->len), p->symbol->ty);
+    } else if (p->kind == PLUM_EXPR_TUPLE) {
+        for (size_t i = 0; i < p->as.list.count; i++) {
+            pattern_hints(h, m, p->as.list.items[i], depth + 1);
+        }
+    }
+}
+
+/* Is the value's type plain from the value itself: Circle(2.0), Light.Off? */
+static bool says_its_type(const PlumExpr *v) {
+    const PlumExpr *callee = v != NULL && v->kind == PLUM_EXPR_CALL ? v->as.call.callee : v;
+    if (callee == NULL) {
+        return false;
+    }
+    if (callee->kind == PLUM_EXPR_FIELD) {
+        callee = callee->as.field.object; /* Kind.Case */
+    }
+    const PlumSymbol *sym =
+        callee != NULL && callee->kind == PLUM_EXPR_NAME ? callee->symbol : NULL;
+    return sym != NULL &&
+           (sym->kind == PLUM_SYM_TREE || sym->kind == PLUM_SYM_KIND || sym->kind == PLUM_SYM_CASE);
+}
+
+static void hint_stmt(Walk *w, const PlumStmt *s) {
+    Hints *h = w->ctx;
+    const PlumModule *m = w->m;
+    size_t start = s->span.offset;
+    size_t end = span_end(s->span, m->len);
+    switch (s->kind) {
+    case PLUM_STMT_DECL:
+        if (s->as.decl.type != NULL) {
+            return; /* written out */
+        }
+        if (s->as.decl.pattern != NULL) {
+            pattern_hints(h, m, s->as.decl.pattern, 0);
+        } else if (s->symbol != NULL && !says_its_type(s->as.decl.value)) {
+            size_t to = s->as.decl.value != NULL ? s->as.decl.value->span.offset : end;
+            type_hint(h, m, s->as.decl.name, start, to, s->symbol->ty);
+        }
+        return;
+    case PLUM_STMT_IF_PLANT:
+        if (s->symbol != NULL && s->as.if_.value != NULL) {
+            type_hint(h, m, s->as.if_.name, start, s->as.if_.value->span.offset, s->symbol->ty);
+        }
+        return;
+    case PLUM_STMT_FOR: {
+        size_t to = s->as.for_.iterable != NULL ? s->as.for_.iterable->span.offset : end;
+        if (s->as.for_.first_pattern != NULL) {
+            pattern_hints(h, m, s->as.for_.first_pattern, 0);
+        } else if (s->symbol != NULL) {
+            type_hint(h, m, s->as.for_.first, start, to, s->symbol->ty);
+        }
+        if (s->as.for_.second_pattern != NULL) {
+            pattern_hints(h, m, s->as.for_.second_pattern, 0);
+        } else if (s->as.for_.second != NULL && s->symbol2 != NULL) {
+            long first = s->as.for_.first != NULL
+                             ? find_word(m->text, m->len, start, to, s->as.for_.first)
+                             : -1;
+            size_t from = first >= 0 ? (size_t)first + 1 : start;
+            if (s->as.for_.first_pattern != NULL) {
+                from = span_end(s->as.for_.first_pattern->span, m->len);
+            }
+            type_hint(h, m, s->as.for_.second, from, to, s->symbol2->ty);
+        }
+        return;
+    }
+    default:
+        return;
+    }
+}
+
+/* The name a parameter in a signature label starts with: "size" of
+ * "size: int = 3"; false for `self`, and for `values...`, which takes
+ * every argument left. */
+static bool param_name(const char *label, const LabelParam *p, char *out, size_t size) {
+    size_t n = 0;
+    while (p->start + n < p->end && is_name_char(label[p->start + n])) {
+        n++;
+    }
+    if (n == 0 || n >= size || memchr(label + p->start, '.', p->end - p->start) != NULL) {
+        return false; /* values...: every argument is that one */
+    }
+    memcpy(out, label + p->start, n);
+    out[n] = '\0';
+    return strcmp(out, "self") != 0;
+}
+
+/* Does the argument already say the parameter's name: size, self.size? */
+static bool named_like(const PlumExpr *arg, const char *name) {
+    if (arg->kind == PLUM_EXPR_NAME) {
+        return strcmp(arg->as.name, name) == 0;
+    }
+    if (arg->kind == PLUM_EXPR_FIELD && arg->as.field.name != NULL) {
+        return strcmp(arg->as.field.name, name) == 0;
+    }
+    return false;
+}
+
+/* Parameter names before the arguments of a call of two or more, to a
+ * function, method, constructor or case whose signature is known; not
+ * for the built-ins (drop, len, ...), nor where an argument already says
+ * its parameter's name. */
+static void call_hints(Hints *h, const PlumExpr *call) {
+    const PlumExpr *callee = call->as.call.callee;
+    if (call->as.call.arg_count < 2 || callee == NULL ||
+        (callee->kind == PLUM_EXPR_NAME && callee->symbol != NULL &&
+         callee->symbol->kind == PLUM_SYM_BUILTIN_FUNC)) {
+        return;
+    }
+    Buf label = {0};
+    const char *doc = NULL;
+    if (!call_label(h->a, call, &label, &doc)) {
+        plum_array_free(&label);
+        return;
+    }
+    const char *text = buf_text(&label);
+    LabelParam params[MAX_PARAMS];
+    size_t count = label_params(text, params, MAX_PARAMS);
+    for (size_t i = 0; i < call->as.call.arg_count && i < count; i++) {
+        const PlumArg *arg = &call->as.call.args[i];
+        char name[128];
+        if (arg->name != NULL) {
+            break; /* keyword arguments say their names, and come last */
+        }
+        if (arg->value == NULL || !param_name(text, &params[i], name, sizeof name - 1)) {
+            break;
+        }
+        if (named_like(arg->value, name)) {
+            continue;
+        }
+        strcat(name, ":");
+        add_hint(h, arg->value->span.offset, name, false);
+    }
+    plum_array_free(&label);
+}
+
+static void hint_visit(Walk *w, const Occ *o) {
+    Hints *h = w->ctx;
+    if (o->kind != OCC_EXPR) {
+        return;
+    }
+    const PlumExpr *e = o->expr;
+    if (e->kind == PLUM_EXPR_CALL) {
+        call_hints(h, e);
+    } else if (e->kind == PLUM_EXPR_LAMBDA) {
+        /* (p) => ...: the types the lambda's parameters were given */
+        for (size_t i = 0; i < e->as.lambda.param_count; i++) {
+            const PlumParam *p = &e->as.lambda.params[i];
+            if (p->type == NULL && p->symbol != NULL) {
+                type_hint(h, w->m, p->name, p->span.offset, span_end(p->span, w->m->len),
+                          p->symbol->ty);
+            }
+        }
+    }
+}
+
+static int by_hint(const void *x, const void *y) {
+    const Hint *a = x, *b = y;
+    if (a->at != b->at) {
+        return a->at < b->at ? -1 : 1;
+    }
+    return (int)a->type - (int)b->type;
+}
+
+void plum_lsp_inlay_hints(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t start, size_t end) {
+    const PlumModule *m = a->main;
+    Hints h = {a, start, end, {0}};
+    Walk walk = {m, hint_visit, &h, 0, hint_stmt};
+    for (size_t i = 0; i < m->program.count; i++) {
+        walk_stmt(&walk, m->program.stmts[i]);
+    }
+    if (h.items.len > 1) {
+        qsort(h.items.items, h.items.len, sizeof *h.items.items, by_hint);
+    }
+    PlumLspLines lines;
+    plum_lsp_lines_init(&lines, m->text, m->len);
+    plum_jw_array(w);
+    for (size_t i = 0; i < h.items.len; i++) {
+        const Hint *hint = &h.items.items[i];
+        plum_jw_object(w);
+        plum_jw_key(w, "position");
+        write_position(w, &lines, hint->at);
+        plum_jw_key(w, "label");
+        plum_jw_string(w, hint->label);
+        plum_jw_key(w, "kind");
+        plum_jw_int(w, hint->type ? 1 : 2); /* InlayHintKind.Type, .Parameter */
+        if (!hint->type) {
+            plum_jw_key(w, "paddingRight");
+            plum_jw_bool(w, true);
+        }
+        plum_jw_object_end(w);
+        plum_free(hint->label);
+    }
+    plum_jw_array_end(w);
+    plum_lsp_lines_free(&lines);
+    plum_array_free(&h.items);
+}
+
+/* ------------------------------------------------------------------ */
 /* Semantic tokens                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -3361,7 +3611,7 @@ void plum_lsp_semantic_tokens(PlumJsonWriter *w, const PlumLspAnalysis *a) {
     lexed_free(&l);
     /* names, by what they stand for */
     Sem sem = {a, &tokens};
-    Walk walk = {m, sem_visit, &sem, 0};
+    Walk walk = {m, sem_visit, &sem, 0, NULL};
     for (size_t i = 0; i < m->program.count; i++) {
         walk_stmt(&walk, m->program.stmts[i]);
     }
@@ -3464,10 +3714,12 @@ static size_t seed_line_at(const PlumModule *m) {
     return at;
 }
 
-/* A quick fix: one edit, inserting `text` at `at`, for diagnostic `d`. */
-static void write_fix(PlumJsonWriter *w, const PlumModule *m, const PlumLspLines *lines,
-                      const char *uri, const PlumDiag *d, const char *title, size_t at,
-                      const char *text) {
+/* A quick fix for diagnostic `d`: one edit, putting `text` in place of
+ * text[from, to). The one an editor applies by itself (Fix all, or a
+ * keyboard shortcut) is the `preferred` one. */
+static void write_edit(PlumJsonWriter *w, const PlumModule *m, const PlumLspLines *lines,
+                       const char *uri, const PlumDiag *d, const char *title, size_t from,
+                       size_t to, const char *text, bool preferred) {
     plum_jw_object(w);
     plum_jw_key(w, "title");
     plum_jw_string(w, title);
@@ -3477,8 +3729,10 @@ static void write_fix(PlumJsonWriter *w, const PlumModule *m, const PlumLspLines
     plum_jw_array(w);
     write_one_diagnostic(w, lines, m, d);
     plum_jw_array_end(w);
-    plum_jw_key(w, "isPreferred");
-    plum_jw_bool(w, true);
+    if (preferred) {
+        plum_jw_key(w, "isPreferred");
+        plum_jw_bool(w, true);
+    }
     plum_jw_key(w, "edit");
     plum_jw_object(w);
     plum_jw_key(w, "changes");
@@ -3487,7 +3741,7 @@ static void write_fix(PlumJsonWriter *w, const PlumModule *m, const PlumLspLines
     plum_jw_array(w);
     plum_jw_object(w);
     plum_jw_key(w, "range");
-    write_range(w, lines, at, at);
+    write_range(w, lines, from, to);
     plum_jw_key(w, "newText");
     plum_jw_string(w, text);
     plum_jw_object_end(w);
@@ -3495,6 +3749,248 @@ static void write_fix(PlumJsonWriter *w, const PlumModule *m, const PlumLspLines
     plum_jw_object_end(w);
     plum_jw_object_end(w);
     plum_jw_object_end(w);
+}
+
+/* A quick fix inserting `text` at `at`. */
+static void write_fix(PlumJsonWriter *w, const PlumModule *m, const PlumLspLines *lines,
+                      const char *uri, const PlumDiag *d, const char *title, size_t at,
+                      const char *text) {
+    write_edit(w, m, lines, uri, d, title, at, at, text, true);
+}
+
+/* What a message says to write instead, quoted after one of its phrases:
+ * "did you mean 'count'?", "in Plumlang it is 'str'", "the absent value
+ * is 'none'", "prints with drop(...)". */
+static bool suggested_name(const char *message, char *out, size_t size) {
+    static const char *const before[] = {"did you mean '", "in Plumlang it is '",
+                                         "the absent value is '", "is written '",
+                                         "the current object is '"};
+    for (size_t i = 0; i < sizeof before / sizeof before[0]; i++) {
+        const char *at = strstr(message, before[i]);
+        if (at != NULL) {
+            return quoted_name(at + strlen(before[i]) - 1, out, size);
+        }
+    }
+    static const char *const calls[] = {"prints with drop(", "reads a line with ask("};
+    for (size_t i = 0; i < sizeof calls / sizeof calls[0]; i++) {
+        const char *at = strstr(message, calls[i]);
+        if (at != NULL) {
+            const char *name = strstr(calls[i], "with ") + 5;
+            size_t n = strlen(name) - 1;
+            if (n >= size) {
+                return false;
+            }
+            memcpy(out, name, n);
+            out[n] = '\0';
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The last place `name` stands as a word in text[from, to), or -1: the
+ * `area` of `shapes.area`. */
+static long find_last_word(const char *text, size_t len, size_t from, size_t to, const char *name) {
+    long last = -1;
+    for (long at = find_word(text, len, from, to, name); at >= 0;
+         at = find_word(text, len, (size_t)at + 1, to, name)) {
+        last = at;
+    }
+    return last;
+}
+
+/* xs[-1] (E0430): the brackets around the index at text[from, to), and
+ * the object before them when it is a plain name or a field of one
+ * (xs, self.items), which can be written twice. */
+typedef struct NegativeIndex {
+    size_t open, close; /* the '[' and the ']' */
+    size_t object;      /* where the plain object starts; == open if it isn't one */
+} NegativeIndex;
+
+static bool negative_index(const PlumModule *m, size_t from, size_t to, NegativeIndex *out) {
+    const char *t = m->text;
+    size_t open = from;
+    while (open > 0 && (t[open - 1] == ' ' || t[open - 1] == '\t')) {
+        open--;
+    }
+    size_t close = to;
+    while (close < m->len && (t[close] == ' ' || t[close] == '\t')) {
+        close++;
+    }
+    if (open == 0 || t[open - 1] != '[' || close >= m->len || t[close] != ']') {
+        return false;
+    }
+    out->open = open - 1;
+    out->close = close;
+    size_t object = out->open;
+    while (object > 0 && (is_name_char(t[object - 1]) || t[object - 1] == '.')) {
+        object--;
+    }
+    if (object < out->open &&
+        (t[object] == '.' || (t[object] >= '0' && t[object] <= '9') || t[out->open - 1] == '.')) {
+        object = out->open; /* .5[...] or a.[ can't be */
+    }
+    out->object = object;
+    return true;
+}
+
+/* E0430: xs[-1] is xs.last() (which gives T?, none for an empty list),
+ * or, keeping the type, xs[len(xs) - 1]; s[-2] is s[len(s) - 2]. */
+static void negative_index_fix(PlumJsonWriter *w, const PlumModule *m, const PlumLspLines *lines,
+                               const char *uri, const PlumDiag *d, size_t from, size_t to) {
+    const char *index = strstr(d->message, "index -");
+    NegativeIndex at;
+    if (index == NULL || !negative_index(m, from, to, &at)) {
+        return;
+    }
+    long long n = strtoll(index + 7, NULL, 10);
+    bool list = strstr(d->message, "use last()") != NULL;
+    char title[192];
+    if (list && n == 1) {
+        write_edit(w, m, lines, uri, d, "Use .last() (none for an empty list)", at.open,
+                   at.close + 1, ".last()", true);
+    }
+    size_t object_len = at.open - at.object;
+    if (object_len == 0 || object_len > 64 || n <= 0 ||
+        (!list && strstr(d->message, "s[len(s) - 1]") == NULL)) {
+        return; /* a Json's at(), or an object that isn't a plain name */
+    }
+    char text[160];
+    snprintf(text, sizeof text, "len(%.*s) - %lld", (int)object_len, m->text + at.object, n);
+    snprintf(title, sizeof title, "Use %.*s[%s]", (int)object_len, m->text + at.object, text);
+    write_edit(w, m, lines, uri, d, title, from, to, text, !(list && n == 1));
+}
+
+/* The match expression a diagnostic's span is exactly. */
+typedef struct MatchFinder {
+    PlumSpan span;
+    const PlumExpr *match;
+} MatchFinder;
+
+static void match_visit(Walk *w, const Occ *o) {
+    MatchFinder *f = w->ctx;
+    if (o->kind == OCC_EXPR && o->expr->kind == PLUM_EXPR_MATCH &&
+        o->expr->span.offset == f->span.offset && o->expr->span.length == f->span.length) {
+        f->match = o->expr;
+    }
+}
+
+/* The case a match pattern names: Circle(r), Point, Shape.Point; NULL
+ * for any other pattern. */
+static const char *pattern_case(const PlumExpr *p) {
+    if (p->kind == PLUM_EXPR_CALL) {
+        p = p->as.call.callee;
+    }
+    if (p->kind == PLUM_EXPR_NAME && p->symbol != NULL && p->symbol->kind == PLUM_SYM_CASE) {
+        return p->symbol->name;
+    }
+    if (p->kind == PLUM_EXPR_FIELD && p->as.field.name != NULL) {
+        return p->as.field.name;
+    }
+    return NULL;
+}
+
+/* E0503: an arm for each case of the kind the match doesn't cover,
+ * `Case(_, _) => throw ValueError("Case is not handled yet")`, after the
+ * last arm, written like the others: one per line, or after a comma when
+ * the match is on one line. */
+static void missing_arms_fix(PlumJsonWriter *w, const PlumModule *m, const PlumLspLines *lines,
+                             const char *uri, const PlumDiag *d) {
+    MatchFinder f = {d->span, NULL};
+    Walk walk = {m, match_visit, &f, 0, NULL};
+    for (size_t i = 0; i < m->program.count && f.match == NULL; i++) {
+        walk_stmt(&walk, m->program.stmts[i]);
+    }
+    const PlumExpr *e = f.match;
+    const PlumTy *ty = e != NULL ? e->as.match.subject->ty : NULL;
+    if (ty == NULL || ty->kind != PLUM_TY_KIND || ty->as.decl == NULL ||
+        ty->as.decl->decl == NULL || ty->as.decl->decl->kind != PLUM_STMT_KIND) {
+        return;
+    }
+    size_t end = span_end(e->span, m->len);
+    if (end == 0 || m->text[end - 1] != '}') {
+        return;
+    }
+    size_t close = end - 1;
+    const PlumStmt *kind = ty->as.decl->decl;
+    /* one line, or one arm per line with the first arm's indent */
+    size_t open = span_end(e->as.match.subject->span, m->len);
+    bool one_line = memchr(m->text + open, '\n', close - open) == NULL;
+    size_t indent_from = close;
+    size_t indent_to = close;
+    if (!one_line) {
+        size_t at = e->as.match.arm_count > 0 ? e->as.match.arms[0].span.offset : close;
+        indent_from = at;
+        while (indent_from > 0 && m->text[indent_from - 1] != '\n') {
+            indent_from--;
+        }
+        indent_to = indent_from;
+        while (indent_to < at && (m->text[indent_to] == ' ' || m->text[indent_to] == '\t')) {
+            indent_to++;
+        }
+    }
+    Buf text = {0};
+    size_t missing = 0;
+    const char *first = NULL;
+    for (size_t c = 0; c < kind->as.kind.case_count; c++) {
+        const PlumCase *cs = &kind->as.kind.cases[c];
+        bool covered = false;
+        for (size_t i = 0; i < e->as.match.arm_count && !covered; i++) {
+            for (size_t k = 0; k < e->as.match.arms[i].pattern_count; k++) {
+                const char *name = pattern_case(e->as.match.arms[i].patterns[k]);
+                covered = covered || (name != NULL && strcmp(name, cs->name) == 0);
+            }
+        }
+        if (covered) {
+            continue;
+        }
+        first = first != NULL ? first : cs->name;
+        missing++;
+        if (one_line) {
+            buf_str(&text, ", ");
+        } else {
+            buf_add(&text, m->text + indent_from, indent_to - indent_from);
+            if (indent_to == indent_from) {
+                buf_str(&text, "    ");
+            }
+        }
+        buf_str(&text, cs->name); /* a pattern names the case alone (spec 5.3) */
+        for (size_t k = 0; k < cs->param_count; k++) {
+            buf_str(&text, k == 0 ? "(_" : ", _");
+        }
+        buf_str(&text,
+                cs->param_count > 0 ? ") => throw ValueError(\"" : " => throw ValueError(\"");
+        buf_str(&text, cs->name);
+        buf_str(&text, " is not handled yet\")");
+        if (!one_line) {
+            buf_str(&text, "\n");
+        }
+    }
+    if (missing > 0) {
+        size_t at = close;
+        const char *insert = buf_text(&text);
+        if (one_line) {
+            /* after the last arm; after its comma, if it has one */
+            while (at > open && (m->text[at - 1] == ' ' || m->text[at - 1] == '\t')) {
+                at--;
+            }
+            if (m->text[at - 1] == ',') {
+                insert++; /* " B => ..." */
+            }
+        } else {
+            while (at > 0 && m->text[at - 1] != '\n') {
+                at--; /* the start of the line with the `}` */
+            }
+        }
+        char title[192];
+        if (missing == 1) {
+            snprintf(title, sizeof title, "Add the missing arm for '%s'", first);
+        } else {
+            snprintf(title, sizeof title, "Add the %zu missing arms", missing);
+        }
+        write_edit(w, m, lines, uri, d, title, at, at, insert, true);
+    }
+    plum_array_free(&text);
 }
 
 static bool module_file_exists(const char *path, PlumModuleReader read, void *read_ctx) {
@@ -3515,10 +4011,22 @@ void plum_lsp_code_actions(PlumJsonWriter *w, const PlumLspAnalysis *a, const ch
         const PlumDiag *d = &m->diags.items.items[i];
         size_t from = d->span.offset, to = span_end(d->span, m->len);
         char name[128];
-        if (from > end || to < start || !quoted_name(d->message, name, sizeof name)) {
+        if (from > end || to < start) {
             continue;
         }
         char title[192];
+        if (strcmp(d->code, "E0503") == 0) {
+            missing_arms_fix(w, m, &lines, uri, d);
+            continue;
+        }
+        if (strcmp(d->code, "E0430") == 0) {
+            negative_index_fix(w, m, &lines, uri, d, from, to);
+            continue;
+        }
+        if (!quoted_name(d->message, name, sizeof name)) {
+            continue;
+        }
+        bool seeded = false;
         if (strcmp(d->code, "W0502") == 0) {
             /* never used: `_x` keeps it without the warning */
             long at = find_word(m->text, m->len, from, to, name);
@@ -3536,18 +4044,31 @@ void plum_lsp_code_actions(PlumJsonWriter *w, const PlumLspAnalysis *a, const ch
                 snprintf(title, sizeof title, "Add `seed %s`", name);
                 snprintf(seed, sizeof seed, "%sseed %s\n", nl, name);
                 write_fix(w, m, &lines, uri, d, title, seed_line_at(m), seed);
-                continue;
+                seeded = true;
             }
             char rel[136];
             snprintf(rel, sizeof rel, "./%s", name);
-            char *path = m->path[0] != '<' ? plum_module_path(m->path, rel) : NULL;
+            char *path = !seeded && m->path[0] != '<' ? plum_module_path(m->path, rel) : NULL;
             if (path != NULL && !plum_lsp_same_path(path, m->path) &&
                 module_file_exists(path, read, read_ctx)) {
                 snprintf(title, sizeof title, "Add `seed ./%s`", name);
                 snprintf(seed, sizeof seed, "%sseed ./%s\n", nl, name);
                 write_fix(w, m, &lines, uri, d, title, seed_line_at(m), seed);
+                seeded = true;
             }
             plum_free(path);
+        }
+        char instead[128];
+        if ((strcmp(d->code, "E0301") == 0 || strcmp(d->code, "E0305") == 0) &&
+            suggested_name(d->message, instead, sizeof instead)) {
+            /* a misspelled name, or one from another language; a module's
+             * name is more likely a missing seed, the fix preferred then */
+            long at = find_last_word(m->text, m->len, from, to, name);
+            if (at >= 0) {
+                snprintf(title, sizeof title, "Change to '%s'", instead);
+                write_edit(w, m, &lines, uri, d, title, (size_t)at, (size_t)at + strlen(name),
+                           instead, !seeded);
+            }
         }
     }
     plum_jw_array_end(w);

@@ -22,5 +22,17 @@
 # a header block comment over several lines: the seed goes after all of it
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/pkg/fix3.plum","languageId":"plum","version":1,"text":"#[ A header block comment\n   over three lines,\n   #[ nested ]# ]#\n\ndrop(math.floor(2.5))\n"}}}
 {"jsonrpc":"2.0","id":9,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT@/pkg/fix3.plum"},"range":{"start":{"line":4,"character":5},"end":{"line":4,"character":5}},"context":{"diagnostics":[]}}}
-{"jsonrpc":"2.0","id":10,"method":"shutdown"}
+# E0503: the arms a match misses, after its last arm, with its indent;
+# on one line after a comma (the last arm's own, if it has one)
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/arms.plum","languageId":"plum","version":1,"text":"kind Shape { Circle(r: float), Rect(w: float, h: float), Point }\n\nbranch area(s: Shape) -> float => match s {\n    Circle(r) => r * r\n}\n\nbranch name(s: Shape) -> str {\n    return match s { Point => \"point\", }\n}\n\nbranch show(s: Shape) {\n    match s {\n        Rect(w, h) => drop(w * h)\n    }\n}\n\ndrop(area(Shape.Point), name(Shape.Point), match Shape.Point { Point => 1 })\nshow(Shape.Point)\n"}}}
+{"jsonrpc":"2.0","id":11,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT@/arms.plum"},"range":{"start":{"line":0,"character":0},"end":{"line":19,"character":0}},"context":{"diagnostics":[]}}}
+# E0430: xs[-1] is xs.last() (preferred), or xs[len(xs) - 1]; xs[-2] and
+# s[-1] index from len(); [4][-1] has no plain name to repeat: last() only
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/negative.plum","languageId":"plum","version":1,"text":"plant xs = [1, 2, 3]\nplant s = \"abc\"\ndrop(xs[-1], xs[ -2 ], s[-1], [4][-1])\n"}}}
+{"jsonrpc":"2.0","id":12,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT@/negative.plum"},"range":{"start":{"line":2,"character":0},"end":{"line":2,"character":40}},"context":{"diagnostics":[]}}}
+# E0301 and E0305: the name the message suggests, a misspelling or the
+# Plumlang word for another language's (string, print, null, True)
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/names.plum","languageId":"plum","version":1,"text":"plant countt = 1\ndrop(count)\nplant x: string = \"a\"\nprint(x, null, True)\n"}}}
+{"jsonrpc":"2.0","id":13,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"@ROOT@/names.plum"},"range":{"start":{"line":0,"character":0},"end":{"line":4,"character":0}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":20,"method":"shutdown"}
 {"jsonrpc":"2.0","method":"exit"}

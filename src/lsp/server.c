@@ -666,6 +666,8 @@ static void initialize_result(PlumJsonWriter *w) {
     plum_jw_string(w, "quickfix");
     plum_jw_array_end(w);
     plum_jw_object_end(w);
+    plum_jw_key(w, "inlayHintProvider");
+    plum_jw_bool(w, true);
     plum_jw_key(w, "semanticTokensProvider");
     plum_jw_object(w);
     plum_jw_key(w, "legend");
@@ -859,6 +861,18 @@ static void code_actions(Server *s, PlumJsonWriter *w, const Doc *d, const PlumJ
     plum_lsp_code_actions(w, d->analysis, d->uri, start, end < start ? start : end, read_module, s);
 }
 
+/* Inlay hints for the range asked about, or the whole file. */
+static void inlay_hints(PlumJsonWriter *w, const Doc *d, const PlumJson *params) {
+    const PlumJson *range = plum_json_get(params, "range");
+    size_t start = 0;
+    size_t end = d->len;
+    if (range != NULL && range->kind == PLUM_JSON_OBJECT) {
+        start = offset_of(d, plum_json_get(range, "start"));
+        end = offset_of(d, plum_json_get(range, "end"));
+    }
+    plum_lsp_inlay_hints(w, d->analysis, start, end < start ? start : end);
+}
+
 /* prepareRename: the name and its range; rename: the edits. A name that
  * can't be renamed is an error, with the reason for the editor to show. */
 static void rename_request(Server *s, const PlumJson *id, const PlumJson *params, const Doc *d,
@@ -947,8 +961,9 @@ static void request(Server *s, const char *method, const PlumJson *id, const Plu
     bool signature = strcmp(method, "textDocument/signatureHelp") == 0;
     bool tokens = strcmp(method, "textDocument/semanticTokens/full") == 0;
     bool actions = strcmp(method, "textDocument/codeAction") == 0;
+    bool hints = strcmp(method, "textDocument/inlayHint") == 0;
     if (!hover && !definition && !completion && !symbols && !format && !refs && !prepare &&
-        !rename && !signature && !tokens && !actions) {
+        !rename && !signature && !tokens && !actions && !hints) {
         send_error(s, id, ERR_METHOD_NOT_FOUND, "unknown method");
         return;
     }
@@ -1000,6 +1015,8 @@ static void request(Server *s, const char *method, const PlumJson *id, const Plu
         plum_lsp_target_free(&t);
     } else if (actions) {
         code_actions(s, &w, d, params);
+    } else if (hints) {
+        inlay_hints(&w, d, params);
     } else if (tokens) {
         plum_lsp_semantic_tokens(&w, d->analysis);
     } else if (signature) {
