@@ -1,0 +1,28 @@
+# A spawned lambda can't change the local variables it captures: the task
+# has its own copy (spec 12.3, #269). Module variables and fields are fine.
+tree Box {
+    v: int = 0
+}
+plant module_count = 0
+
+branch work(lines: list[str]) -> int {
+    plant total = 0
+    plant seen: list[str] = []
+    plant counts = {"a": 0}
+    plant b = Box()
+    spawn (() => {
+        total = len(lines)
+        total += 1
+        seen[0] = "x"
+        counts["a"] = 1
+        b.v = 1
+        module_count += 1
+        plant mine = 0
+        mine += 1
+        plant _later = () => {
+            total = 2
+        }
+    })()
+    return total
+}
+drop(work([]))

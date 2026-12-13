@@ -1,0 +1,29 @@
+# A spawned lambda gets its own copy of the local variables it captures,
+# with their values at the spawn (spec 12.3, #269).
+seed time
+
+plant module_count = 0
+
+branch run() {
+    plant n = 1
+    plant names = ["ada"]
+    plant job = spawn (() => {
+        time.sleep(0.0)
+        plant copy = names
+        copy.push("task")
+        module_count += 1     # module variables are shared by the tasks
+        return "task saw n={n} names={names} copy={copy}"
+    })()
+    n = 2
+    names.push("grace")
+    drop(job.wait())
+    drop("after: n={n} names={names} module_count={module_count}")
+
+    # a lambda that is only called still shares them (spec 6.4)
+    plant bump = () => {
+        n += 10
+    }
+    bump()
+    drop(n)
+}
+run()

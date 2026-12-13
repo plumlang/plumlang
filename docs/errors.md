@@ -937,19 +937,30 @@ root LIMIT = 10
 branch work() -> int => LIMIT * 2        # fix
 ```
 
-### E0704 (planned)
+### E0704
 
-The function given to `workers.start` assigns to a variable it captured.
-The worker got a copy of that variable when it started, so the change
-would never reach the code that started it. Return the result, or send it
-on a channel.
+The lambda of `spawn (() => ...)()` assigns to a local variable it
+captured, or changes an item of one (`xs[0] = 1`). The task got its own
+copy of that variable when it was spawned (spec 12.3), so the change would
+never reach the code that spawned it. Return the result and get it with
+`wait()`, or send it on a channel. Module variables aren't captured, and
+assigning a field changes an object, which the task shares; neither is
+this error.
 
 ```plum
-plant total = 0
-workers.start(() => { total = sum(rows) })      # error
-plant w = workers.start(() => sum(rows))        # fix
-total = w.wait()
+branch count_words(lines: list[str]) -> int {
+    plant total = 0
+    spawn (() => {
+        total = len(lines)                      # error
+    })()
+    plant job = spawn (() => len(lines))()      # fix
+    return job.wait()
+}
 ```
+
+The function given to `workers.start` (planned for 3.0, spec 12.5.1) will
+follow the same rule, for the same reason: the worker gets a copy of what
+it captures.
 
 ### E0705 (planned)
 

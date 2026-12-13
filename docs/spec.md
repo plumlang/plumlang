@@ -811,7 +811,7 @@ A lambda captures the local variables it uses from the functions around
 it. It shares them rather than copying them: it sees their current values,
 and when it changes a captured `plant`, the function (and every other
 lambda that captured it) sees the change, even after the function has
-returned.
+returned. A lambda run as a task by `spawn` copies them instead (12.3).
 
 Module variables (a `plant` at the top of a file) aren't captured: there is
 one of each, and every function and lambda in the module, a lambda written
@@ -1396,7 +1396,15 @@ written the same way whether or not it runs in a task: there is no
 
 Tasks do not share variables. A task gets its own copy of the values it is
 given, and tree objects cannot be passed to a task (a compile error,
-E0426). Tasks communicate through channels:
+E0426). A lambda that is spawned gets its own copy of the local variables
+it captures, with the values they have at the `spawn`: unlike a lambda
+that is only called (6.4), it doesn't see later changes to them, and
+assigning to one inside it, or to an item of one (`xs[0] = 1`), is a
+compile error (E0704), since the change would never be seen outside the
+task. Module variables aren't captured (6.4): the tasks of a program use
+the same ones, taking turns (12.4); code running in a worker can't use
+the main file's (12.5.2). Objects a lambda reaches are shared as they always are
+(8.3). Tasks communicate through channels:
 
 ```plum
 plant ch = Channel[int]()
@@ -1408,6 +1416,21 @@ spawn (() => {
 
 for n in ch { drop(n) }          # 0 1 2
 ```
+
+```plum
+branch longest(words: list[str]) -> int {
+    plant best = 0
+    spawn (() => {
+        best = 99                    # error E0704: the task has its own copy of best
+    })()
+    plant job = spawn (() => words.map((w) => len(w)).max() ?? 0)()
+    best = job.wait()                # fine: the result comes back through wait()
+    return best
+}
+```
+
+This is the rule workers follow too (12.5.1), so a program that keeps to
+it means the same when its tasks move to workers.
 
 So there are no data races by construction. All the tasks of a program run
 on one operating system thread, taking turns; workers (section 12.5,
@@ -1506,8 +1529,8 @@ written in the call (E0702), so the checker can see everything the worker
 starts with. Whatever the lambda captures is copied into the worker as it
 starts, as if sent through a channel (12.6): each captured value must be
 able to cross (E0701), and the lambda can't assign to a captured variable
-(E0704), since the worker has its own copy and the change would never
-reach the code that started it. Return the result instead, or send it.
+(E0704, as for a spawned lambda, 12.3), since the worker has its own copy
+and the change would never reach the code that started it. Return the result instead, or send it.
 
 ```plum
 plant rows = load_rows()

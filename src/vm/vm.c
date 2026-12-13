@@ -1436,12 +1436,36 @@ static void make_ready(VM *vm, PlumTask *t) {
 }
 
 /* SPAWN: a task for the function and `argc` arguments on top of the stack. */
+/*
+ * A copy of a closure with cells of its own, holding the values the
+ * captured variables have now: a task doesn't share variables with the
+ * code that spawned it (spec 12.3). Values are copied on write, so this
+ * copies no list or map; objects are shared, as they always are.
+ */
+static PlumValue closure_copy(PlumValue callee) {
+    if (!plum_is_obj(callee, PLUM_OBJ_CLOSURE)) {
+        return callee;
+    }
+    PlumClosure *old = (PlumClosure *)(void *)plum_as_obj(callee);
+    if (old->count == 0) {
+        return callee;
+    }
+    PlumClosure *c = plum_closure_new(old->fn);
+    for (int i = 0; i < old->count; i++) {
+        c->cells[i] =
+            old->cells[i] != NULL ? plum_cell_new(plum_retain(old->cells[i]->value)) : NULL;
+    }
+    plum_release(callee);
+    return plum_obj(&c->obj);
+}
+
 static PlumTask *spawn(VM *vm, int argc) {
     PlumTask *t = task_new(vm);
     size_t n = (size_t)argc + 1;
     t->capacity = n < 16 ? 16 : n;
     t->stack = plum_alloc_zeroed(t->capacity, sizeof(PlumValue));
     memcpy(t->stack, &vm->stack[vm->top - n], n * sizeof(PlumValue)); /* the refs move */
+    t->stack[0] = closure_copy(t->stack[0]);
     vm->top -= n;
     t->top = n;
     t->start_argc = argc;
