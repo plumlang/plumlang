@@ -1,0 +1,9 @@
+int float bool str byte none
+list[int] list[list[float]] map[str, int] set[int]
+Json Json Json
+int? str? (int, str) -> bool (int) -> int
+Dog Dog Shape Shape
+Channel[str] Task[bool]
+ValueError
+computed
+list[str]

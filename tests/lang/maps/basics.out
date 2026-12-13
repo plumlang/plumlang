@@ -6,5 +6,5 @@ cy is 40
 ada
 bob
 cy
-{:} 0 map {"ada": 37, "bob": 25, "cy": 40}
+{:} 0 map[str, int] {"ada": 37, "bob": 25, "cy": 40}
 {3: "c", 1: "a", 2: "b"} a good good

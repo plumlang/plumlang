@@ -2455,6 +2455,14 @@ static bool self_call(Compiler *c, const PlumExpr *e) {
            c->fs->decl != NULL && callee_decl(sym) == c->fs->decl;
 }
 
+/* Is type_of(x) x's static type? Not for an object of a tree, trait or
+ * kind, whose own tree or kind (a subtree, an error's tree) is known only
+ * when it runs. */
+static bool type_of_is_static(const PlumTy *t) {
+    return t != NULL && !plum_ty_is_loose(t) && t->kind != PLUM_TY_TREE &&
+           t->kind != PLUM_TY_TRAIT && t->kind != PLUM_TY_KIND;
+}
+
 /* A call; with `tail`, the value of a return statement that may reuse the
  * running frame when it is a call of the function itself (TAIL_SELF). */
 static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail);
@@ -2507,6 +2515,17 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
                 compile_expr(c, r->as.range.step);
             }
             op2(c, PLUM_OP_CALL_BUILTIN, (uint16_t)id, r->as.range.step != NULL ? 4 : 3, line);
+            return;
+        }
+        if (id == PLUM_BUILTIN_TYPE_OF && e->as.call.arg_count == 1 &&
+            type_of_is_static(e->as.call.args[0].value->ty)) {
+            /* type_of(x): x's type as the checker knows it (spec 7) */
+            const PlumExpr *arg = e->as.call.args[0].value;
+            char name[256];
+            plum_ty_text(arg->ty, name, sizeof name);
+            compile_expr(c, arg);
+            op(c, PLUM_OP_POP, line);
+            emit_const(c, plum_obj(&plum_string_new(name, strlen(name))->obj), e->span);
             return;
         }
         uint16_t slot;

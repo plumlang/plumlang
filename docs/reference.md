@@ -494,7 +494,9 @@ channels) pauses only its own task.
 | `toml` | read and write TOML 1.0 (`Json` values) |
 
 Built-in functions, no `seed` needed: `drop`, `ask`, `len`, `int`, `float`,
-`str`, `byte`, `type_of`, `assert`, `exit`.
+`str`, `byte`, `type_of`, `assert`, `exit`. `type_of(x)` is the static type
+(`byte`, `list[int]`, `Json`, `(int) -> int`, `str?`), or for an object its
+own tree or kind (`Dog`, `ValueError`).
 
 ```plum
 seed net.http
