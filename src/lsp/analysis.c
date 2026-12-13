@@ -13,6 +13,7 @@
 #include "util/array.h"
 #include "vm/methods.h"
 
+#include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -3257,6 +3258,9 @@ static void sem_visit(Walk *w, const Occ *o) {
         break;
     }
     case OCC_MEMBER:
+        if (isdigit((unsigned char)o->expr->as.field.name[0])) {
+            return; /* t.0: the number token, as the lexer gives it */
+        }
         type = member_token(o->expr, &mods);
         break;
     case OCC_FIELD_DECL:
