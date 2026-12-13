@@ -9,8 +9,9 @@
 # Every archive is checked by installing it with install.sh / install.ps1 on
 # a clean runner, and every .deb and .rpm with apt or dnf in a Debian, Ubuntu
 # or Fedora container, before anything is published. The release carries
-# SHA256SUMS and a GitHub build attestation for each file
-# (gh attestation verify <file> --repo plumlang/plumlang).
+# SHA256SUMS, a GitHub build attestation for each file
+# (gh attestation verify <file> --repo plumlang/plumlang), a keyless
+# Sigstore signature of SHA256SUMS and an SPDX SBOM. Tags must be signed.
 #
 # Signing, package managers and npm switch on when their secrets exist (see
 # docs/releasing.md); without them those steps say so and are skipped.
@@ -49,15 +50,50 @@ jobs:
         with:
           persist-credentials: false
       - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$PUBLISH" = true ]; then
             version=$(sh tools/release/version.sh "$GITHUB_REF_NAME")
             sh tools/release/notes.sh "$version" > /dev/null
+            # Releases come from signed tags (git tag -s) that GitHub verifies.
+            set -- $(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.type + " " + .object.sha')
+            if [ "$1" != tag ] || [ "$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$2" --jq .verification.verified)" != true ]; then
+              echo "::error::$GITHUB_REF_NAME is not a signed tag that GitHub verifies (docs/releasing.md)"
+              exit 1
+            fi
           else
             version=$(sh tools/release/version.sh)
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Plumlang $version (publish: $PUBLISH)" >> "$GITHUB_STEP_SUMMARY"
+
+  # The SPDX software bill of materials for plum (tools/release/sbom.sh),
+  # checked with the SPDX project's validator.
+  sbom:
+    name: sbom
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Write and validate the SBOM
+        run: |
+          mkdir sbom
+          sh tools/release/sbom.sh "sbom/plum-$VERSION.spdx.json"
+          python3 -m venv "$RUNNER_TEMP/spdx"
+          "$RUNNER_TEMP/spdx/bin/pip" install --quiet spdx-tools==0.8.5
+          "$RUNNER_TEMP/spdx/bin/pyspdxtools" -i "sbom/plum-$VERSION.spdx.json"
+          cat "sbom/plum-$VERSION.spdx.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sbom
+          path: sbom/*
+          if-no-files-found: error
 
   linux:
     name: ${{ matrix.target }}
@@ -379,7 +415,7 @@ jobs:
 
   publish:
     name: publish
-    needs: [version, install, wasm, linux-packages-test]
+    needs: [version, install, wasm, linux-packages-test, sbom]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -393,6 +429,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sbom
+          path: dist
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: plum-*
@@ -409,6 +449,18 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
+      # A keyless Sigstore signature of SHA256SUMS, which covers every file:
+      # the certificate names this workflow and the tag (docs/releasing.md
+      # shows how to verify it).
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Sign SHA256SUMS
+        run: |
+          cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+          cosign verify-blob dist/SHA256SUMS --bundle dist/SHA256SUMS.sigstore.json \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
       # The AUR is updated by hand (packaging/README.md): the summary shows
       # the checksums and the files to push. Scoop, aqua and nixpkgs update
       # themselves from the release.
@@ -457,6 +509,9 @@ jobs:
 
           Every file is listed in \`SHA256SUMS\` and has a build attestation:
           \`gh attestation verify <file> --repo plumlang/plumlang\`.
+          \`SHA256SUMS\` is signed with Sigstore (\`SHA256SUMS.sigstore.json\`), and
+          \`plum-$VERSION.spdx.json\` is the SPDX bill of materials. How to verify a
+          download: https://github.com/plumlang/plumlang/blob/main/docs/SECURITY.md#verifying-a-release
           EOF
           gh release create "v$VERSION" dist/* --title "Plumlang $VERSION" \
             --notes-file notes.md --verify-tag

@@ -21,9 +21,9 @@ the GitHub release. Nothing is uploaded by hand.
    git push origin vX.Y.Z
    ```
 
-The workflow stops before publishing if the tag and the source disagree, if
-`CHANGELOG.md` has no section for the version, or if any build, test or
-install check fails.
+The workflow stops before publishing if the tag isn't signed, if the tag
+and the source disagree, if `CHANGELOG.md` has no section for the version,
+or if any build, test or install check fails.
 
 Pull requests that change the release files run the same workflow without
 publishing, and so does **Actions › Release › Run workflow**.
@@ -47,7 +47,9 @@ machine can run the training (`make release-pgo`; the gain is in
 | `plum_X.Y.Z-1_amd64.deb`, `_arm64.deb`, `_riscv64.deb` | nfpm, from the Linux archives | Debian and Ubuntu packages (below). |
 | `plum-X.Y.Z-1.x86_64.rpm`, `.aarch64.rpm`, `.riscv64.rpm` | nfpm, from the Linux archives | Fedora and RHEL packages (below). |
 | `install.sh`, `install.ps1` | | The installers. |
+| `plum-X.Y.Z.spdx.json` | `tools/release/sbom.sh` | SPDX 2.3 bill of materials for `plum` (below). |
 | `SHA256SUMS` | | Checksums of every file above. |
+| `SHA256SUMS.sigstore.json` | Sigstore (cosign) | Keyless signature of `SHA256SUMS` (below). |
 
 Each archive holds one folder with `plum` (or `plum.exe`; for wasm,
 `plum.js`, `plum.wasm` and `playground.md`), `LICENSE`, `LICENSES/`,
@@ -73,6 +75,27 @@ which proves it was built by this workflow from the tagged commit:
 gh attestation verify plum-X.Y.Z-linux-x86_64.tar.gz --repo plumlang/plumlang
 ```
 
+`SHA256SUMS` is also signed with [Sigstore](https://www.sigstore.dev),
+keyless: the publish job signs it with `cosign sign-blob` using the
+workflow's GitHub OIDC identity, so there is no key to keep, and the
+signature (in `SHA256SUMS.sigstore.json`) names the workflow and the tag and
+is recorded in the public Rekor log. The job verifies it before
+publishing. [SECURITY.md](SECURITY.md#verifying-a-release) shows users how
+to check a download with `cosign` or `gh`.
+
+`plum-X.Y.Z.spdx.json` is the software bill of materials: Plumlang and the
+third-party code built into `plum`, with versions, licences, the upstream
+download and checksum, and CPE/purl identifiers for vulnerability
+scanners. `tools/release/sbom.sh` writes it from the source (the Mbed TLS
+and TF-PSA-Crypto versions come from `vendor/mbedtls/README.md`), and the
+`sbom` job validates it with the SPDX project's `pyspdxtools`. When a
+vendored component is added or updated, update `sbom.sh` along with
+`LICENSES/notices/notice-board`.
+
+Tags must be signed: the `version` job stops the release unless the tag is
+an annotated tag that GitHub shows as **Verified** (`git tag -s`, with the
+signing key added to the maintainer's GitHub account).
+
 ## Installing
 
 ```sh
@@ -84,7 +107,8 @@ irm https://plum.elixpo.com/install.ps1 | iex
 ```
 
 The installers pick the build for the machine, check it against
-`SHA256SUMS`, and install into `~/.plum/bin` (Windows:
+`SHA256SUMS` ([verifying a download by hand](SECURITY.md#verifying-a-release)),
+and install into `~/.plum/bin` (Windows:
 `%LOCALAPPDATA%\Plumlang\bin`) without administrator rights.
 `PLUM_VERSION` picks a version and `PLUM_INSTALL` the folder. Before
 publishing, the workflow runs both installers against the new builds on
