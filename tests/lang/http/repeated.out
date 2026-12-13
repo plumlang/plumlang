@@ -1,0 +1,12 @@
+tags=["a", "b c", ""] last= none=[]
+["session=abc; HttpOnly", "theme=dark"] theme=dark ["1"] []
+["c=3"]
+tags=["z"] last=z none=[]
+tags=["y", "z"] last=z none=[]
+set-cookie: session=abc; HttpOnly
+set-cookie: theme=dark
+x-one: 1
+tags=["1", "2"] last=2 none=[] ["session=abc; HttpOnly", "theme=dark"] theme=dark theme=dark
+["c=3"]
+["one", "two"] two []
+{"a": "2", "b": ""}
