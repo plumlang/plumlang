@@ -1,0 +1,6 @@
+# An `is` test that always gives the same answer is E0434 (spec 4.9, #276).
+plant n: int? = 3
+plant k = 3
+drop(n is str)
+drop(k is none)
+drop(k is int)

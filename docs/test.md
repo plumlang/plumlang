@@ -92,7 +92,7 @@ $ plum test
 garden_test.plum
   ok   test_blooming_in_a_season
   FAIL test_tallest
-       garden_test.plum:31: AssertError: assertion failed: a bed with plants has a tallest one
+       garden_test.plum:31: AssertError: a bed with plants has a tallest one
          in test_tallest, line 31
        output:
          beds: 1
@@ -124,7 +124,7 @@ errors still go to standard error):
 {
   "tests": [
     {"file": "math_test.plum", "name": "test_add", "line": 4, "passed": true},
-    {"file": "math_test.plum", "name": "test_divide", "line": 8, "passed": false, "error": {"type": "AssertError", "message": "assertion failed: 7 // 2 is 3", "file": "math_test.plum", "line": 9, "trace": "  in test_divide, line 9\n"}, "output": ""}
+    {"file": "math_test.plum", "name": "test_divide", "line": 8, "passed": false, "error": {"type": "AssertError", "message": "7 // 2 is 3", "file": "math_test.plum", "line": 9, "trace": "  in test_divide, line 9\n"}, "output": ""}
   ],
   "broken": [],
   "passed": 1,

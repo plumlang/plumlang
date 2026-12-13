@@ -1,0 +1,25 @@
+# `is` on an optional (spec 4.9, #276): `is none`, or `is T` for its own T.
+plant missing: int? = none
+plant found: int? = 4
+drop(missing is none, missing is int, found is none, found is int)
+drop(not (found is none))
+
+kind Light { Red, Green }
+plant light: Light? = Light.Green
+drop(light is Light, light is none)
+
+trait Shape {
+    branch area() -> float
+}
+tree Square : Shape {
+    side: float
+    branch area() -> float => self.side * self.side
+}
+tree Box {
+    size: int
+}
+plant shape: Shape? = Square(2.0)
+plant nothing: Shape? = none
+drop(shape is Square, shape is Shape, nothing is Square, nothing is none)
+plant box: Box? = Box(1)
+drop(box is Box, box is none)

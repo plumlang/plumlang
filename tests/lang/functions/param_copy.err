@@ -1,0 +1,13 @@
+tests/lang/functions/param_copy.plum:6:5: warning[W0403]: this changes the function's own copy of the parameter 'xs', never the caller's list, and the copy isn't used after; return the changed list instead
+ 6 |     xs.push(1)
+   |     ^~~~~~~~~~
+tests/lang/functions/param_copy.plum:9:5: warning[W0403]: this changes the function's own copy of the parameter 'm', never the caller's map, and the copy isn't used after; return the changed map instead
+ 9 |     m["k"] = 1
+   |     ^~~~~~
+tests/lang/functions/param_copy.plum:12:5: warning[W0403]: this changes the function's own copy of the parameter 'grid', never the caller's list, and the copy isn't used after; return the changed list instead
+12 |     grid[0].push(1)
+   |     ^~~~~~~~~~~~~~~
+tests/lang/functions/param_copy.plum:15:5: warning[W0403]: this changes the function's own copy of the parameter 'xs', never the caller's list, and the copy isn't used after; return the changed list instead
+15 |     xs.sort()
+   |     ^~~~~~~~~
+4 warnings

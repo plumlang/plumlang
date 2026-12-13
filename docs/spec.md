@@ -370,6 +370,10 @@ if plant n = nickname {                   # unwrap
 }
 
 drop(nickname?.upper())                   # none-safe call: a str?
+
+if nickname != none {                     # narrowing
+    drop(nickname.upper())                # nickname is a str here
+}
 ```
 
 `x?.m(args)` calls any method of `x`'s type, a `str`, list, map, set,
@@ -380,6 +384,39 @@ not `T??`), so calls chain: `config.get("server")?.get("port") ?? "80"`.
 A method that changes its list, map or set in place (`push`, `clear`, ...)
 can't be called through `?.`, since it would change a copy (E0408): unwrap
 the value with `if plant`, change it, and store it back.
+
+**Narrowing.** A condition that shows a name isn't none gives it the
+type without `?` where the condition holds: `a != none` (or `none != a`),
+`a is T` for its own `T`, `not (a is none)`, either side of an `and`
+when the whole is good, and `a == none` or `a is none` in the `else`
+branch. It works in `if` statements and expressions, on the right of `and`
+(`a != none and a > 0`) and of `or` (`a == none or a > 0`), and after an
+`if` that leaves the block when the name is none:
+
+```plum
+branch label(count: int?) -> str {
+    if count == none {
+        return "none yet"
+    }
+    return "{count + 1} items"            # count is an int from here on
+}
+```
+
+The `if` leaves when its block ends with `return`, `throw`, `break`,
+`continue` or `exit(...)`. A name is narrowed only when nothing else can
+make it none while the narrowed code runs: a parameter, a `root`, a loop
+name, or a `plant` that the narrowed code doesn't assign and no other
+function or lambda assigns (a module variable a function assigns, for
+one, isn't narrowed: a call could change it). Inside a lambda or nested
+function written in the narrowed code, a `plant` has its declared type
+again, since the lambda may run after the variable has changed. Fields
+(`self.next != none`) aren't narrowed; take them into a name with
+`if plant`.
+
+*Why narrowing.* `if plant n = x` needs a second name for the same value;
+`if x != none` is what people coming from Kotlin, TypeScript and Swift's
+`guard` write first, and it was an error. The rules above keep it sound:
+a narrowed name can't be none when it is read.
 
 ### 3.4 Collections
 
@@ -670,7 +707,16 @@ Bitwise operators bind tighter than comparisons, as in Rust, Go and Swift:
 
 `x in collection` tests membership in a list, set, map (keys) or string
 (substring). `value is Type` tests the runtime type of a trait or optional
-value.
+value:
+
+| `x` is | `x is none` | `x is T` |
+|---|---|---|
+| an optional `T?` | `good` when `x` is none | `good` when `x` holds a value |
+| a trait or tree (or one of them optional) | E0434 (or as above) | `good` when the object's tree is `T`, extends `T` or has the trait `T` (`bad` for none) |
+
+Any other test gives the same answer every time, so it is a compile error
+(E0434): `opt is str` for an `int?`, `n is none` or `n is int` for an
+`int`. A test that shows `x` isn't none narrows it (3.3).
 
 ### 4.10 Interpolation
 
@@ -963,6 +1009,23 @@ Parameters are constants inside the function. Because strings, lists and
 maps are values (section 11), a function cannot change the caller's list;
 it returns a new one, or takes a tree, whose objects are shared.
 
+Changing a list, map or set parameter in place (`xs.push(1)`,
+`xs[0] = 1`, `m["k"] = v`, `xs.sort()`) changes only the function's own
+copy. That is useful when the function goes on to use the copy, by
+returning it, say; when it never reads the parameter otherwise, the
+change is lost, and that is a warning (W0403):
+
+```plum
+branch add_one(xs: list[int]) {
+    xs.push(1)                       # W0403: the caller's list is unchanged
+}
+
+branch add_one(xs: list[int]) -> list[int] {
+    xs.push(1)
+    return xs                        # the changed copy goes back to the caller
+}
+```
+
 ### 6.4 Function values and closures
 
 Functions are values. A lambda is written `(params) => expression` or
@@ -1093,7 +1156,7 @@ These are always available without `seed`:
 | `len(x) -> int` | length of a string (in characters), list, map or set |
 | `int`, `float`, `str`, `byte` | conversions (section 3.2) |
 | `type_of(x) -> str` | the name of `x`'s type, for messages and debugging (below) |
-| `assert(cond: bool, message: str = "")` | throw an `AssertError` if `cond` is `bad` |
+| `assert(cond: bool, message: str = "")` | throw an `AssertError` if `cond` is `bad`; its message is `message`, or `assertion failed` without one |
 | `exit(code: int = 0) -> never` | end the program; usable as a value of any type (10.2) |
 | `freeze(x)` | a frozen copy of `x`, which every worker can read at once (planned for 3.0, section 12.7) |
 
