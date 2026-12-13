@@ -1,0 +1,96 @@
+# A CR, LF or NUL in a header, or a name that isn't a token, is never sent:
+# not by the server (the response is a 500) and not by the client (a
+# ValueError before it connects). User text in a header can't add headers
+# or split the message (CWE-113).
+seed net
+seed net.http
+
+plant app = http.server()
+app.log_errors = bad
+app.get("/go", (req) => http.redirect(req.query.get("to") ?? "/"))
+app.get("/name", (req) => http.text("hi").with_header("x-name", req.query.get("v") ?? ""))
+app.get("/raw", (req) => http.Response(200, "raw", {"x-raw": req.query.get("v") ?? ""}))
+app.get("/badname", (req) => http.Response(200, "raw", {req.query.get("n") ?? "": "1"}))
+app.get("/added", (req) => http.text("added").add_header("set-cookie", req.query.get("v") ?? ""))
+
+# Through handle(): what would be sent, without a network
+drop(app.handle(http.Request("GET", "/go?to=/home")).header("location"))
+for path in [
+    "/go?to=/x%0D%0Aset-cookie:%20admin=1",
+    "/go?to=/x%0Aset-cookie:%20admin=1",
+    "/go?to=/x%00y",
+    "/name?v=a%0D%0A%0D%0A<script>",
+    "/raw?v=a%0Db",
+    "/badname?n=x-a%0D%0Ab",
+    "/badname?n=has%20space",
+    "/badname?n=",
+    "/added?v=a=1%0D%0Aset-cookie:%20b=2",
+] {
+    plant res = app.handle(http.Request("GET", path))
+    plant why = res.body
+    if plant e = res.error {
+        why = "{type_of(e)}: {e.message}"
+    }
+    drop(res.status, res.header("set-cookie") ?? "-", why)
+}
+
+# Over the network: the raw bytes have one status line and no injected header
+plant port = app.start(0, host: "127.0.0.1")
+
+branch raw_get(port: int, target: str) -> str {
+    plant c = net.connect("127.0.0.1", port)
+    c.write("GET {target} HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n")
+    plant all = ""
+    plant piece = c.read()
+    while piece != none {
+        all += piece ?? ""
+        piece = c.read()
+    }
+    c.close()
+    return all
+}
+
+plant got = raw_get(port, "/go?to=/x%0D%0Aset-cookie:%20admin=1")
+drop(got.lines()[0], got.count("HTTP/1.1"), got.contains("admin"), got.contains("set-cookie"))
+got = raw_get(port, "/go?to=/fine")
+drop(got.lines()[0], got.contains("location: /fine\r\n"))
+
+# The setters throw at once
+for pair in [["x-a", "1\r\nx-b: 2"], ["x-a", "1\n"], ["x-a", "\0"], ["x a", "1"], ["x:a", "1"], ["", "1"], ["é", "1"]] {
+    try {
+        http.text("").with_header(pair[0], pair[1])
+        drop("sent?")
+    } catch e: ValueError {
+        drop(e.message)
+    }
+    try {
+        http.text("").add_header(pair[0], pair[1])
+        drop("sent?")
+    } catch e: ValueError {
+        drop("add_header too")
+    }
+}
+# ... and tabs, quotes and anything else printable stay allowed
+drop(http.text("").with_header("X-Tab", "a\tb \"c\" é").header("x-tab"))
+
+# The client checks its request before connecting: nothing is sent
+plant tries: list[() -> http.Response] = [
+    () => http.get("http://127.0.0.1:{port}/go", headers: {"x-a": "1\r\nx-b: 2"}),
+    () => http.get("http://127.0.0.1:{port}/go", headers: {"x a": "1"}),
+    () => http.get("http://127.0.0.1:{port}/go", headers: {"cookie": "a=\0"}),
+    () => http.post("http://127.0.0.1:{port}/go", "body", content_type: "text/plain\r\nx-b: 2"),
+    () => http.get("http://127.0.0.1:{port}/go\r\nx-b: 2"),
+    () => http.get("http://127.0.0.1:{port}/a b"),
+    () => http.request("GET /x HTTP/1.1\r\n", "http://127.0.0.1:{port}/go"),
+    () => http.request("", "http://127.0.0.1:{port}/go"),
+    () => http.get("http://127.0.0.1\r\n:{port}/go"),
+]
+for t in tries {
+    try {
+        drop("sent", t().status)
+    } catch e: ValueError {
+        drop("ValueError: {e.message.replace(str(port), "PORT")}")
+    }
+}
+drop(http.get("http://127.0.0.1:{port}/go?to=/ok", headers: {"X-Fine": "a b\tc"}).status)
+app.stop()

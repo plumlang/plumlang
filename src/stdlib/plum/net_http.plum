@@ -21,13 +21,21 @@ root IDLE_SECONDS = 30.0  # a kept-alive connection waits this long for its next
 tree Request {
     method: str
     path: str
-    query: map[str, str] = {:}
+    query: map[str, str] = {:}    # a key given more than once: its last value
     params: map[str, str] = {:}   # from the route: /users/:id gives params["id"]
-    headers: map[str, str] = {:}  # names in small letters
+    headers: map[str, str] = {:}  # names in small letters; a repeated header: its last value
     body: str = ""
-    remote: str = ""  # the client, as "host:port"
+    remote: str = ""                             # the client, as "host:port"
+    repeated_query: map[str, list[str]] = {:}    # the earlier values of repeated keys
+    repeated_headers: map[str, list[str]] = {:}  # the earlier values of repeated headers
 
     branch header(name: str) -> str? => self.headers.get(name.lower())
+    # Every value of a header, in order; [] if there is none.
+    branch headers_all(name: str) -> list[str] {
+        return all_values(self.headers, self.repeated_headers, name.lower())
+    }
+    # Every value of a query key (?tag=a&tag=b), in order; [] if there is none.
+    branch query_all(key: str) -> list[str] => all_values(self.query, self.repeated_query, key)
     branch json() -> Json => jsonlib.parse(self.body)
     branch to_str() -> str => "{self.method} {self.path}"
 }
@@ -35,13 +43,35 @@ tree Request {
 tree Response {
     status: int = 200
     body: str = ""
-    headers: map[str, str] = {:}
-    error: Error? = none  # a 500's error that a handler didn't catch; never sent
+    headers: map[str, str] = {:}                 # a repeated header: its last value
+    error: Error? = none                         # a 500's error that a handler didn't catch; never sent
+    repeated_headers: map[str, list[str]] = {:}  # the earlier values of repeated headers
 
     branch header(name: str) -> str? => self.headers.get(name.lower())
+    # Every value of a header, in order (several set-cookie lines); [] if there is none.
+    branch headers_all(name: str) -> list[str] {
+        return all_values(self.headers, self.repeated_headers, name.lower())
+    }
     branch json() -> Json => jsonlib.parse(self.body)
+    # Set a header, replacing every value it had.
     branch with_header(name: str, value: str) -> Response {
-        self.headers[name.lower()] = value
+        check_header(name, value)
+        plant key = name.lower()
+        self.headers[key] = value
+        self.repeated_headers.remove(key)
+        return self
+    }
+    # Add a value to a header, keeping the ones it has: each is sent as a
+    # line of its own, as set-cookie needs.
+    branch add_header(name: str, value: str) -> Response {
+        check_header(name, value)
+        plant key = name.lower()
+        if plant old = self.headers.get(key) {
+            plant earlier = self.repeated_headers.get(key) ?? []
+            earlier.push(old)
+            self.repeated_headers[key] = earlier
+        }
+        self.headers[key] = value
         return self
     }
     branch ok() -> bool => self.status >= 200 and self.status < 300
@@ -88,29 +118,111 @@ branch status(code: int, message: str = "") -> Response {
 }
 
 # ------------------------------------------------------------------
+# Names given more than once
+# ------------------------------------------------------------------
+
+# Every value of a name: the earlier ones, then the last.
+branch all_values(last: map[str, str], earlier: map[str, list[str]], name: str) -> list[str] {
+    if plant value = last.get(name) {
+        plant out = earlier.get(name) ?? []
+        out.push(value)
+        return out
+    }
+    return []
+}
+
+# Names and their values as they arrive: the last value of each name, and
+# the earlier values of a name given more than once.
+tree Fields {
+    last: map[str, str] = {:}
+    earlier: map[str, list[str]] = {:}
+
+    branch add(name: str, value: str) {
+        if plant old = self.last.get(name) {
+            plant list = self.earlier.get(name) ?? []
+            list.push(old)
+            self.earlier[name] = list
+        }
+        self.last[name] = value
+    }
+}
+
+# ------------------------------------------------------------------
+# Checking what is sent
+# ------------------------------------------------------------------
+
+root TOKEN_EXTRA = "!#$%&'*+-.^_`|~"
+
+# Is `text` an HTTP token (RFC 9110 5.6.2), as header names and methods are?
+branch is_token(text: str) -> bool {
+    if text == "" {
+        return bad
+    }
+    for ch in text.chars() {
+        if ch.byte_len() != 1 or not (ch.is_alnum() or TOKEN_EXTRA.contains(ch)) {
+            return bad
+        }
+    }
+    return good
+}
+
+# Is there a CR, LF or NUL in `text`? Any of them would end a line of the
+# message early, and let the text after it add headers or a body.
+branch breaks_line(text: str) -> bool {
+    return text.contains("\r") or text.contains("\n") or text.contains("\0")
+}
+
+# A ValueError unless `name` is a token and `value` has no CR, LF or NUL.
+# Nothing is stripped: a header that would split the message isn't sent.
+branch check_header(name: str, value: str) {
+    if not is_token(name) {
+        throw ValueError(
+            "the header name {jsonlib.stringify(name)} isn't valid: use letters, digits and !#$%&'*+-.^_`|~",
+        )
+    }
+    if breaks_line(value) {
+        throw ValueError("the value of header '{name}' has a CR, LF or NUL character, which can't be sent")
+    }
+}
+
+branch check_headers(headers: map[str, str], repeated: map[str, list[str]]) {
+    for name, value in headers {
+        check_header(name, value)
+        for earlier in repeated.get(name) ?? [] {
+            check_header(name, earlier)
+        }
+    }
+}
+
+# ------------------------------------------------------------------
 # Reading and writing the protocol
 # ------------------------------------------------------------------
 
-# "a=1&b=two" as a map, with %XX and + decoded.
-branch parse_query(text: str) -> map[str, str] {
-    plant out: map[str, str] = {:}
+# "a=1&b=two&a=3" with %XX and + decoded: the last value of each key, and
+# the earlier ones of a key given more than once.
+branch parse_query_fields(text: str) -> Fields {
+    plant out = Fields()
     for pair in text.split("&") {
         if pair == "" {
             continue
         }
         plant at = pair.find("=")
         if plant i = at {
-            out[pair[0..i].url_decode()] = pair[i + 1..len(pair)].url_decode()
+            out.add(pair[0..i].url_decode(), pair[i + 1..len(pair)].url_decode())
         } else {
-            out[pair.url_decode()] = ""
+            out.add(pair.url_decode(), "")
         }
     }
     return out
 }
 
+# "a=1&b=two" as a map, with %XX and + decoded; a key given more than once
+# has its last value.
+branch parse_query(text: str) -> map[str, str] => parse_query_fields(text).last
+
 # Header lines up to the empty one; none if the connection ends first.
-branch read_headers(conn: Connection, timeout: float) -> map[str, str]? {
-    plant headers: map[str, str] = {:}
+branch read_headers(conn: Connection, timeout: float) -> Fields? {
+    plant headers = Fields()
     plant count = 0
     while good {
         plant line = conn.read_line(timeout: timeout)
@@ -123,7 +235,7 @@ branch read_headers(conn: Connection, timeout: float) -> map[str, str]? {
                 throw ValueError("more than {MAX_HEADERS} headers")
             }
             if plant colon = l.find(":") {
-                headers[l[0..colon].trim().lower()] = l[colon + 1..len(l)].trim()
+                headers.add(l[0..colon].trim().lower(), l[colon + 1..len(l)].trim())
             }
         } else {
             return none
@@ -206,10 +318,22 @@ branch read_body(conn: Connection, headers: map[str, str], timeout: float, to_en
     return parts.join()
 }
 
-branch write_message(conn: Connection, first_line: str, headers: map[str, str], body: str) {
+# Each header a line, a repeated one a line per value; a ValueError (and
+# nothing sent) if a name or value could split the message.
+branch write_message(
+    conn: Connection,
+    first_line: str,
+    headers: map[str, str],
+    body: str,
+    repeated: map[str, list[str]] = {:},
+) {
+    check_headers(headers, repeated)
     plant lines = [first_line]
     for name, value in headers {
         if name != "content-length" {
+            for earlier in repeated.get(name) ?? [] {
+                lines.push("{name}: {earlier}")
+            }
             lines.push("{name}: {value}")
         }
     }
@@ -304,13 +428,21 @@ tree Server {
 
     # The response to a request: middleware, then the routes. A path with
     # "?a=1" has its query split off, as one from the network does.
+    # A response with a header that can't be sent (a CR, LF or NUL in a
+    # value, or a name that isn't a token) becomes a 500.
     branch handle(req: Request) -> Response {
         if plant q = req.path.find("?") {
-            plant query = parse_query(req.path[q + 1..len(req.path)])
+            plant query = parse_query_fields(req.path[q + 1..len(req.path)])
             for k, v in req.query {
-                query[k] = v
+                query.last[k] = v
+                if plant earlier = req.repeated_query.get(k) {
+                    query.earlier[k] = earlier
+                } else {
+                    query.earlier.remove(k)
+                }
             }
-            req.query = query
+            req.query = query.last
+            req.repeated_query = query.earlier
             req.path = req.path[0..q]
         }
         plant next: (Request) -> Response = (r) => self.dispatch_or_500(r)
@@ -319,11 +451,18 @@ tree Server {
             plant inner = next
             next = (r) => m(r, inner)
         }
+        plant res = Response()
         try {
-            return next(req)
+            res = next(req)
         } catch e {
             return self.failed(req, e)  # from a middleware
         }
+        try {
+            check_headers(res.headers, res.repeated_headers)
+        } catch e: ValueError {
+            return self.failed(req, e)
+        }
+        return res
     }
 
     # The routes' response; a handler's error is a 500 that the middleware
@@ -395,15 +534,26 @@ tree Server {
                     write_message(conn, "HTTP/1.1 400 Bad Request", {"connection": "close"}, "")
                     break
                 }
-                plant headers = read_headers(conn, IDLE_SECONDS) ?? {:}
+                plant fields = read_headers(conn, IDLE_SECONDS) ?? Fields()
+                plant headers = fields.last
                 plant target = words[1]
                 plant path = target
-                plant query: map[str, str] = {:}
+                plant query = Fields()
                 if plant q = target.find("?") {
                     path = target[0..q]
-                    query = parse_query(target[q + 1..len(target)])
+                    query = parse_query_fields(target[q + 1..len(target)])
                 }
-                plant req = Request(words[0].upper(), path, query, {:}, headers, "", conn.remote())
+                plant req = Request(
+                    words[0].upper(),
+                    path,
+                    query.last,
+                    {:},
+                    headers,
+                    "",
+                    conn.remote(),
+                    query.earlier,
+                    fields.earlier,
+                )
                 req.body = read_body(conn, headers, IDLE_SECONDS, bad)
                 plant res = self.handle(req)
                 plant keep = words[2] == "HTTP/1.1" and (headers.get("connection") ?? "").lower() != "close"
@@ -417,6 +567,7 @@ tree Server {
                     "HTTP/1.1 {res.status} {reason(res.status)}",
                     out,
                     if req.method == "HEAD" { "" } else { res.body },
+                    res.repeated_headers,
                 )
                 if not keep {
                     break
@@ -510,6 +661,9 @@ branch parse_url(url: str) -> Url {
     } else if rest.contains("://") {
         throw ValueError("only http:// and https:// URLs, not '{url}'")
     }
+    if breaks_line(url) {
+        throw ValueError("a URL with a CR, LF or NUL character: {jsonlib.stringify(url)}")
+    }
     plant path = "/"
     if plant slash = rest.find("/") {
         path = rest[slash..len(rest)]
@@ -543,10 +697,11 @@ branch request(
     ca_file: str = "",
 ) -> Response {
     plant u = parse_url(url)
-    plant conn = if u.secure {
-        net.tls_connect(u.host, u.port, timeout, verify, ca_file)
-    } else {
-        net.connect(u.host, u.port, timeout: timeout)
+    if not is_token(method) {
+        throw ValueError("the method {jsonlib.stringify(method)} isn't valid: use letters, digits and !#$%&'*+-.^_`|~")
+    }
+    if u.path.contains(" ") or u.path.contains("\t") {
+        throw ValueError("a space in the path of '{url}': encode it as %20 (url.encode)")
     }
     plant usual = if u.secure { 443 } else { 80 }
     plant out: map[str, str] = {
@@ -557,6 +712,12 @@ branch request(
     }
     for name, value in headers {
         out[name.lower()] = value
+    }
+    check_headers(out, {:})  # before connecting: nothing is sent if a header is bad
+    plant conn = if u.secure {
+        net.tls_connect(u.host, u.port, timeout, verify, ca_file)
+    } else {
+        net.connect(u.host, u.port, timeout: timeout)
     }
     write_message(conn, "{method.upper()} {u.path} HTTP/1.1", out, body)
     plant status_line = conn.read_line(timeout: timeout) ?? ""
@@ -570,14 +731,14 @@ branch request(
         conn.close()
         throw NetError("{url}: not an HTTP response (the status '{words[1]}')")
     }
-    plant got = read_headers(conn, timeout) ?? {:}
+    plant got = read_headers(conn, timeout) ?? Fields()
     plant text = if method.upper() == "HEAD" or code == 204 or code == 304 {
         ""
     } else {
-        read_body(conn, got, timeout, good)
+        read_body(conn, got.last, timeout, good)
     }
     conn.close()
-    return Response(code, text, got)
+    return Response(code, text, got.last, none, got.earlier)
 }
 
 branch get(

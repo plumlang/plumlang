@@ -1,0 +1,37 @@
+/home
+500 - ValueError: the value of header 'location' has a CR, LF or NUL character, which can't be sent
+500 - ValueError: the value of header 'location' has a CR, LF or NUL character, which can't be sent
+500 - ValueError: the value of header 'location' has a CR, LF or NUL character, which can't be sent
+500 - ValueError: the value of header 'x-name' has a CR, LF or NUL character, which can't be sent
+500 - ValueError: the value of header 'x-raw' has a CR, LF or NUL character, which can't be sent
+500 - ValueError: the header name "x-a\r\nb" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+500 - ValueError: the header name "has space" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+500 - ValueError: the header name "" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+500 - ValueError: the value of header 'set-cookie' has a CR, LF or NUL character, which can't be sent
+HTTP/1.1 500 Internal Server Error 1 bad bad
+HTTP/1.1 302 Found good
+the value of header 'x-a' has a CR, LF or NUL character, which can't be sent
+add_header too
+the value of header 'x-a' has a CR, LF or NUL character, which can't be sent
+add_header too
+the value of header 'x-a' has a CR, LF or NUL character, which can't be sent
+add_header too
+the header name "x a" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+add_header too
+the header name "x:a" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+add_header too
+the header name "" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+add_header too
+the header name "é" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+add_header too
+a	b "c" é
+ValueError: the value of header 'x-a' has a CR, LF or NUL character, which can't be sent
+ValueError: the header name "x a" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+ValueError: the value of header 'cookie' has a CR, LF or NUL character, which can't be sent
+ValueError: the value of header 'content-type' has a CR, LF or NUL character, which can't be sent
+ValueError: a URL with a CR, LF or NUL character: "http://127.0.0.1:PORT/go\r\nx-b: 2"
+ValueError: a space in the path of 'http://127.0.0.1:PORT/a b': encode it as %20 (url.encode)
+ValueError: the method "GET /x HTTP/1.1\r\n" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+ValueError: the method "" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+ValueError: a URL with a CR, LF or NUL character: "http://127.0.0.1\r\n:PORT/go"
+302

@@ -1,0 +1,65 @@
+# Headers and query keys given more than once: add_header sends a line per
+# value (several set-cookie lines), headers_all and query_all read every
+# value on the server and the client, and the single-value maps keep the
+# last value, as before.
+seed net
+seed net.http
+
+plant app = http.server()
+app.get("/login", (req) => {
+    plant res = http.text("tags={req.query_all("tag")} last={req.query.get("tag")} none={req.query_all("x")}")
+    res.add_header("Set-Cookie", "session=abc; HttpOnly")
+    res.add_header("set-cookie", "theme=dark")
+    res.add_header("x-one", "1")
+    return res
+})
+app.get("/echo", (req) => http.text("{req.headers_all("x-tag")} {req.header("x-tag")} {req.headers_all("nope")}"))
+app.get("/replace", (req) => {
+    plant res = http.text("")
+    res.add_header("set-cookie", "a=1").add_header("set-cookie", "b=2")
+    return res.with_header("set-cookie", "c=3")
+})
+
+# Without a network
+plant res = app.handle(http.Request("GET", "/login?tag=a&tag=b%20c&tag=&other=1"))
+drop(res.body)
+drop(res.headers_all("set-cookie"), res.header("set-cookie"), res.headers_all("X-One"), res.headers_all("none"))
+drop(app.handle(http.Request("GET", "/replace")).headers_all("set-cookie"))
+# a query given to handle() wins over the path's, all its values
+drop(app.handle(http.Request("GET", "/login?tag=a&tag=b", {"tag": "z"})).body)
+drop(app.handle(http.Request("GET", "/login?tag=a", {"tag": "z"}, repeated_query: {"tag": ["y"]})).body)
+
+# Over the network
+plant port = app.start(0, host: "127.0.0.1")
+plant base = "http://127.0.0.1:{port}"
+plant c = net.connect("127.0.0.1", port)
+c.write("GET /login?tag=x&tag=y HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n")
+plant raw = ""
+plant piece = c.read()
+while piece != none {
+    raw += piece ?? ""
+    piece = c.read()
+}
+c.close()
+for line in raw.lines() {
+    if line.starts_with("set-cookie") or line.starts_with("x-one") {
+        drop(line)
+    }
+}
+plant got = http.get(base + "/login?tag=1&tag=2")
+drop(got.body, got.headers_all("set-cookie"), got.header("set-cookie"), got.headers["set-cookie"])
+drop(http.get(base + "/replace").headers_all("Set-Cookie"))
+
+# repeated request headers reach the handler
+c = net.connect("127.0.0.1", port)
+c.write("GET /echo HTTP/1.1\r\nhost: x\r\nx-tag: one\r\nX-Tag: two\r\nconnection: close\r\n\r\n")
+raw = ""
+piece = c.read()
+while piece != none {
+    raw += piece ?? ""
+    piece = c.read()
+}
+c.close()
+drop(raw.lines()[len(raw.lines()) - 1])
+drop(http.parse_query("a=1&a=2&b"))
+app.stop()
