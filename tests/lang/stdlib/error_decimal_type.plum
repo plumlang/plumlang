@@ -1,0 +1,7 @@
+seed decimal { Decimal, Rounding }
+plant d = Decimal("1.5")
+drop(d * 2)
+drop(d + 0.5)
+plant f: float = d
+drop(d.quantize(2, "half_up"))
+drop(d // d)

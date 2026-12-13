@@ -1,0 +1,89 @@
+# decimal: exact + - *, division to places and to 28 digits, every
+# rounding mode on ties and negatives, "{x:.2}", units, and every error.
+# The expected numbers were checked against Python's decimal module.
+seed decimal
+seed decimal { Decimal, Rounding }
+
+# The ledger's 25-line "12.30" to cents parser, in one line:
+branch to_cents(text: str) -> int? => try Decimal(text.trim()).to_units(2)
+
+drop(to_cents("12.30"), to_cents(" 7 "), to_cents("0.5"), to_cents("1.234"), to_cents("abc"))
+drop(decimal.from_units(1230, 2), decimal.from_units(-5, 2), decimal.from_units(7, 0))
+
+# exact arithmetic, keeping places
+plant a = Decimal("12.30")
+plant b = Decimal("0.7")
+drop(a + b, a - b, b - a, a * b, -a, a * Decimal("0"), Decimal("0.1") + Decimal("0.2"))
+drop(Decimal("0.1") + Decimal("0.2") == Decimal("0.3"), 0.1 + 0.2 == 0.3)
+plant total = Decimal("0")
+for price in ["19.99", "5.01", "0.10", "100"] {
+    total += Decimal(price)
+}
+drop(total, total.places())
+
+# comparison is by value, whatever the places
+drop(Decimal("1.0") == Decimal("1.00"), Decimal("1.0") != Decimal("1.01"), Decimal("-2") < Decimal("1.5"))
+drop([Decimal("3.5"), Decimal("-1"), Decimal("2.25"), Decimal("0")].sorted())
+drop(Decimal("1.0") <= Decimal("1"), Decimal("1.10") > Decimal("1.1"), Decimal("-0.5").compare(Decimal("-0.50")))
+
+# reading: signs, points, underscores, exponents
+drop(Decimal("+3"), Decimal("-0.00"), Decimal(".5"), Decimal("5."), Decimal("1_000.000_1"))
+drop(Decimal("1e3"), Decimal("1.5E-3"), Decimal("-12.5e1"), Decimal("0e5"), Decimal("007.50"))
+drop(decimal.parse("2.50"), decimal.of(-42), decimal.of(9223372036854775807))
+
+# / keeps 28 significant digits, half-even; exact quotients keep few places
+drop(Decimal("1") / Decimal("3"), Decimal("2") / Decimal("3"), Decimal("-2") / Decimal("3"))
+drop(Decimal("10") / Decimal("4"), Decimal("12.30") / Decimal("2"), Decimal("1.00") / Decimal("1.0"))
+drop(Decimal("100") / Decimal("10"), Decimal("0.00") / Decimal("7"), Decimal("12.30") / Decimal("0.7"))
+drop(Decimal("123456789012345678901234567890") / Decimal("7"))
+drop(decimal.DIVISION_DIGITS)
+
+# div rounds to places, by any mode
+drop(Decimal("100").div(Decimal("3"), 2), Decimal("-100").div(Decimal("3"), 2), Decimal("2").div(Decimal("3"), 0))
+drop(Decimal("1").div(Decimal("8"), 2), Decimal("3").div(Decimal("8"), 2), Decimal("1").div(Decimal("8"), 2, Rounding.HalfUp))
+drop(Decimal("-1").div(Decimal("3"), 1, Rounding.Up), Decimal("-1").div(Decimal("300"), 2, Rounding.Up), Decimal("1").div(Decimal("3"), 5, Rounding.Down))
+
+# quantize: every mode on ties, past ties and negatives
+for text in ["2.665", "2.675", "-2.665", "2.6651", "2.661", "-2.669", "0.005", "9.995"] {
+    plant x = Decimal(text)
+    drop(text, x.quantize(2), x.quantize(2, Rounding.HalfUp), x.quantize(2, Rounding.Down), x.quantize(2, Rounding.Up))
+}
+drop(Decimal("12.3").quantize(3), Decimal("12.345").quantize(0), Decimal("0.4").quantize(0, Rounding.Up))
+
+# "{x:.2}" rounds half-even, then the width applies
+plant price = Decimal("1234.5678")
+drop("{price}|{price:.2}|{price:.0}|{price:.6}|{price:>12.1}|{price:*<12.2}|")
+drop("{Decimal("0.125"):.2}", "{Decimal("0.135"):.2}", "{Decimal("-0.005"):.2}", "{a:.{1 + 2}}")
+
+# to and from other numbers
+drop(Decimal("12.99").to_int(), Decimal("-12.99").to_int(), Decimal("0.5").to_int(), Decimal("12.30").to_float())
+drop(Decimal("-3.25").abs(), Decimal("-3.25").sign(), Decimal("0.00").sign(), Decimal("3").sign())
+drop(Decimal("12.300").to_units(2), Decimal("-0.07").to_units(2), Decimal("5").to_units(3), Decimal("1.5").places())
+
+# every error
+branch show(f: () -> none) {
+    try {
+        f()
+    } catch e {
+        drop("{type_of(e)}: {e.message}")
+    }
+}
+show(() => { drop(Decimal("")) })
+show(() => { drop(Decimal("abc")) })
+show(() => { drop(Decimal("1.2.3")) })
+show(() => { drop(Decimal("1e")) })
+show(() => { drop(Decimal("1_")) })
+show(() => { drop(Decimal(" 1")) })
+show(() => { drop(Decimal("12,30")) })
+show(() => { drop(Decimal("inf")) })
+show(() => { drop(Decimal("1e20000")) })
+show(() => { drop(Decimal("1e-20000")) })
+show(() => { drop(Decimal("1") / Decimal("0")) })
+show(() => { drop(Decimal("1").div(Decimal("0.00"), 2)) })
+show(() => { drop(Decimal("1").div(Decimal("3"), -1)) })
+show(() => { drop(Decimal("1").quantize(10001)) })
+show(() => { drop(Decimal("12.345").to_units(2)) })
+show(() => { drop(Decimal("92233720368547758.08").to_units(2)) })
+show(() => { drop(Decimal("1e19").to_int()) })
+show(() => { drop(decimal.from_units(1, -2)) })
+show(() => { drop("{a:.101}") })

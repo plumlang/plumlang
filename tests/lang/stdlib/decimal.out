@@ -1,0 +1,52 @@
+1230 700 50 none none
+12.30 -0.05 7
+13.00 11.60 -11.60 8.610 -12.30 0.00 0.3
+good bad
+125.10 2
+good good good
+[-1, 0, 2.25, 3.5]
+good bad 0
+3 0.00 0.5 5 1000.0001
+1000 0.0015 -125 0 7.50
+2.50 -42 9223372036854775807
+0.3333333333333333333333333333 0.6666666666666666666666666667 -0.6666666666666666666666666667
+2.5 6.15 1.0
+10 0.00 17.57142857142857142857142857
+17636684144620811271604938270
+28
+33.33 -33.33 1
+0.12 0.38 0.13
+-0.4 -0.01 0.33333
+2.665 2.66 2.67 2.66 2.67
+2.675 2.68 2.68 2.67 2.68
+-2.665 -2.66 -2.67 -2.66 -2.67
+2.6651 2.67 2.67 2.66 2.67
+2.661 2.66 2.66 2.66 2.67
+-2.669 -2.67 -2.67 -2.66 -2.67
+0.005 0.00 0.01 0.00 0.01
+9.995 10.00 10.00 9.99 10.00
+12.300 12 1
+1234.5678|1234.57|1235|1234.567800|      1234.6|1234.57*****|
+0.12 0.14 0.00 12.300
+12 -12 0 12.3
+3.25 -1 0 1
+1230 -7 5000 1
+ParseError: Decimal: "" is not a number
+ParseError: Decimal: "abc" is not a number
+ParseError: Decimal: "1.2.3" is not a number
+ParseError: Decimal: "1e" is not a number
+ParseError: Decimal: "1_" is not a number
+ParseError: Decimal: " 1" is not a number
+ParseError: Decimal: "12,30" is not a number
+ParseError: Decimal: "inf" is not a number
+ValueError: the Decimal would have more than 10000 digits, the most it can hold
+ValueError: the Decimal would have more than 10000 digits, the most it can hold
+ZeroDivisionError: Decimal: division by zero
+ZeroDivisionError: Decimal: division by zero
+ValueError: Decimal.div: places must be from 0 to 10000, not -1
+ValueError: Decimal.quantize: places must be from 0 to 10000, not 10001
+ValueError: Decimal.to_units: 12.345 has more than 2 places; quantize it first
+ValueError: Decimal.to_units: 92233720368547758.08 in units of 10^-2 is outside the range of an int
+ValueError: Decimal.to_int: the number is outside the range of an int
+ValueError: decimal.from_units: places must be from 0 to 10000, not -2
+ValueError: the precision in ".101" is too large (at most 100)

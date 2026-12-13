@@ -1,0 +1,3 @@
+seed decimal { Decimal }
+plant price = Decimal("12,30")
+drop(price)
