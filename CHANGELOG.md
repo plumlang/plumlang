@@ -16,6 +16,8 @@ Format for a new entry:
 
 ## Unreleased
 
+- **Stdlib**: a `crypto` module (#232), on the vendored Mbed TLS: `digest` (SHA-256/384/512/224, SHA3-256/384/512/224, and SHA-1 marked legacy) and `hmac` as hex like `hash.sha256`, constant-time `equal`, `pbkdf2` and `hkdf`, `random_bytes` and `token` (URL-safe) from the system's secure random source, and `new_key`, `seal` and `open` for authenticated encryption with AES-GCM or ChaCha20-Poly1305, a fresh random nonce made for each message. Works in the WebAssembly build. Mbed TLS's SHA-3 and PBKDF2 are now built in (`src/stdlib/tls/crypto_user_config.h`). `docs/stdlib/crypto.md`; golden tests with the FIPS, RFC and NIST test vectors.
+
 ## v2.4.0 — 2026-12-13
 
 Plumlang 2.4.0 is the language-polish release. Most of it came from writing

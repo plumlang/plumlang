@@ -2160,6 +2160,7 @@ Modules are imported with `seed`. The 1.0 library is planned as:
 | `semver` | semantic versions and version ranges |
 | `url` | parse, build and resolve URLs; percent-encoding and query strings |
 | `toml` | read and write TOML 1.0, mapped to maps and lists |
+| `crypto` | hashes, HMAC, key derivation, secure random bytes, authenticated encryption |
 | `test` | assertions and a test runner (`plum test`) |
 
 Each module is documented in `docs/stdlib/` as it lands, and `plum stdlib`

@@ -20,7 +20,9 @@ if hash.sha256(text) != expected {
 `sha256` hashes the string's bytes (its UTF-8), zero bytes included, and
 gives the digest as 64 lowercase hex digits. It comes from the vendored
 Mbed TLS. Compare digests with `==`; the comparison is not constant-time,
-so don't use it to check secrets such as passwords.
+so don't use it to check secrets such as passwords: use
+[`crypto.equal`](crypto.md). [`crypto`](crypto.md) has the other hashes
+(SHA-512, SHA-3, ...), HMAC and key derivation.
 
 ## Errors
 
