@@ -501,7 +501,7 @@ each pair of items is numbers or strings, so a list of such tuples can be
 `sort()`ed and has a `min()` and `max()`. Objects inside a tuple compare
 by identity, as inside a map or a kind's value. A tuple of `int`, `str`,
 `bool`, `byte`, kind values and tuples of them can be a map key or in a
-set. A tuple prints as written, `(1, "one")`; `type_of` gives `tuple`;
+set. A tuple prints as written, `(1, "one")`; `type_of` gives its type, `(int, str)`;
 `json.stringify` writes it as an array, and nothing reads JSON back into
 a tuple.
 

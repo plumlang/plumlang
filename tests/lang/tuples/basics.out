@@ -3,7 +3,7 @@
 one
 (1, "one")
 pair is (1, "one"), padded [  (1, "one")]
-tuple
+(int, str)
 (3, 2)
 2
 3
