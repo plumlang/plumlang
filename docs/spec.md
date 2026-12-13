@@ -2430,6 +2430,7 @@ Modules are imported with `seed`. The 1.0 library is planned as:
 | `html` | escape text for HTML, unescape character references |
 | `datetime` | dates, times, time zones and durations; ISO 8601 |
 | `process` | run programs: capture their output, feed their input, time limits, streaming |
+| `mime` | media types and extensions, multipart/form-data |
 | `test` | assertions and a test runner (`plum test`) |
 
 `int` stays 64 bits (3.1). A `BigInt` is a tree of the `bigint` module,
