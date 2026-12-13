@@ -1,0 +1,4 @@
+tests/lang/parser/error_recovery_brace.plum:5:9: error[E0201]: expected '{', found end of line
+5 | if x > 1
+  |         ^
+1 error

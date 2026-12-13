@@ -7,8 +7,10 @@
 #      (tools/keywords.sh), and `plum` lexes every listed word as a keyword;
 #   2. tests/highlight/sample.plum uses every keyword as a keyword, and every
 #      kind of literal token: INT, FLOAT, STRING, STRING_HEAD/MID/TAIL,
-#      FORMAT, a """ string, a nested #[ ]# block comment, a ## doc
-#      comment and #[ inside a string;
+#      FORMAT, FORMAT_HEAD (a width from an expression), a """ string,
+#      raw strings r"..." (one ending in a backslash) and r"""...""", a
+#      match on one line, a nested #[ ]# block comment, a ## doc comment and
+#      #[ inside a string;
 #   3. the sample checks without errors and is formatted.
 #
 # Editor grammars (tree-sitter-plum, the VS Code grammar, zed-plum,
@@ -55,7 +57,7 @@ awk 'NR == FNR { line[FNR] = $0; next }
 while read -r word; do
     grep -qx "$word" "$tmp/used" || fail "the keyword '$word' is not used in sample.plum"
 done <"$dir/keywords.txt"
-for kind in INT FLOAT STRING STRING_HEAD STRING_MID STRING_TAIL FORMAT; do
+for kind in INT FLOAT STRING STRING_HEAD STRING_MID STRING_TAIL FORMAT FORMAT_HEAD; do
     grep -q "^[0-9]*:[0-9]* $kind\( \|$\)" "$tmp/tokens" || fail "sample.plum has no $kind token"
 done
 grep -q ' EOF' "$tmp/tokens" || fail "plum tokens failed on sample.plum"
@@ -63,6 +65,9 @@ grep -q '"""' "$dir/sample.plum" || fail "sample.plum has no \"\"\" string"
 grep -q '#\[.*#\[.*\]#' "$dir/sample.plum" || fail "sample.plum has no nested #[ ]# block comment"
 grep -q '^ *## ' "$dir/sample.plum" || fail "sample.plum has no ## doc comment"
 grep -q '"[^"]*#\[[^"]*"' "$dir/sample.plum" || fail "sample.plum has no #[ inside a string"
+grep -q '[^a-z_]r"[^"]*\\"' "$dir/sample.plum" || fail "sample.plum has no r\"...\" ending in a backslash"
+grep -q 'r"""' "$dir/sample.plum" || fail "sample.plum has no r\"\"\" string"
+grep -q 'match .* {.*=>.*,.*=>.*}' "$dir/sample.plum" || fail "sample.plum has no match on one line"
 
 # 3. It is a valid, formatted program.
 "$PLUM" check "$dir/sample.plum" >"$tmp/check" 2>&1 || { fail "plum check fails on sample.plum:"; sed 's/^/    /' "$tmp/check"; }

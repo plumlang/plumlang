@@ -3228,6 +3228,51 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             *v = plum_obj(&s->obj);
             break;
         }
+        case PLUM_OP_TO_STRING_SIZED: {
+            /* "{x:<{w}.{p}}": the format's "{}" are the ints on top, the
+             * width before the precision */
+            uint16_t f = READ_U16();
+            uint16_t n = READ_U16();
+            const PlumString *tmpl = plum_as_string(chunk->constants.items[f]);
+            char format[256];
+            size_t len = 0;
+            uint16_t k = 0;
+            for (size_t i = 0; i < tmpl->len && len + 24 < sizeof format; i++) {
+                if (tmpl->chars[i] != '{' || i + 1 >= tmpl->len || tmpl->chars[i + 1] != '}' ||
+                    k >= n) {
+                    format[len++] = tmpl->chars[i];
+                    continue;
+                }
+                bool precision = i > 0 && tmpl->chars[i - 1] == '.';
+                int64_t size = plum_as_int(*peek(vm, (size_t)(n - 1 - k)));
+                long most = precision ? 100 : 4096;
+                if (size < 0 || size > most) {
+                    FAIL(PLUM_ERROR_VALUE, "the %s in a format must be from 0 to %ld, not %lld",
+                         precision ? "precision" : "width", most, (long long)size);
+                }
+                len += (size_t)snprintf(format + len, sizeof format - len, "%lld", (long long)size);
+                i++;
+                k++;
+            }
+            format[len] = '\0';
+            for (uint16_t j = 0; j < n; j++) {
+                plum_release(pop(vm));
+            }
+            PlumValue *v = peek(vm, 0);
+            char error[256];
+            SAVE_IP(); /* to_str() may run */
+            PlumString *s = plum_value_text_with(*v, format, &vm->text_hook, error, sizeof error);
+            if (s == NULL && error[0] == '\0') {
+                goto thrown; /* to_str() threw */
+            }
+            if (s == NULL) {
+                FAIL(PLUM_ERROR_VALUE, "%s", error);
+            }
+            v = peek(vm, 0); /* the stack may have moved */
+            plum_release(*v);
+            *v = plum_obj(&s->obj);
+            break;
+        }
         case PLUM_OP_BUILD_STRING: {
             uint16_t n = READ_U16();
             size_t total = 0;

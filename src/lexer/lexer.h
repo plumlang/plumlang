@@ -10,6 +10,9 @@
  *
  * Interpolated strings are split: "a{x}b{y:.2}c" becomes
  * STRING_HEAD(a) IDENT(x) STRING_MID(b) IDENT(y) FORMAT(.2) STRING_TAIL(c).
+ * A '{' in a format nests an expression for the width or precision:
+ * "{x:<{w}}" is STRING_HEAD() IDENT(x) FORMAT_HEAD(<) IDENT(w) FORMAT()
+ * STRING_TAIL(). A raw string, r"..." or r"""...""", is one STRING token.
  *
  * Errors are added to the diagnostics list and lexing carries on, so one
  * run reports every problem; the token list stays usable.

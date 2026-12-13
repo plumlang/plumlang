@@ -1,0 +1,24 @@
+# command: fmt --stdout
+# A match written on one line stays on one line when it fits in 100
+# characters and has no block arms; otherwise it gets an arm per line.
+plant x = 3
+plant a = match x { 1 => "one", 2 => "two" }  # trailing comma dropped
+plant b = match x {
+    1 => "a very long string that goes on"
+    2 => "another long string here"
+    else => "z"
+}
+plant c = match x {
+    1 => "one"
+    2 => "two"
+    else => "many"
+}
+match x {
+    1 => drop(1)
+    else => {
+        drop(2)
+    }
+}
+plant d = r"raw \d {x}"
+plant e = "{x:<{x + 1}.{x}}"
+drop(a, b, c, d, e)

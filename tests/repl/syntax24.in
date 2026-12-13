@@ -1,0 +1,15 @@
+# 2.4 syntax at the prompt: raw strings, one-line match, a width from a variable.
+r"C:\plum\{x}"
+plant doc = r"""
+    raw "lines"
+    \n
+    """
+doc
+plant n = 2
+match n { 1 => "one", 2 => "two", else => "many" }
+plant w = 6
+"[{n:>{w}}]"
+match n {
+    1 => "one",
+    else => "other",
+}

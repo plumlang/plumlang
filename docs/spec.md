@@ -214,7 +214,7 @@ An integer literal that does not fit in 64 bits is a compile error.
 
 **Booleans** are `good` and `bad` (or `true` and `false`).
 
-**Strings** are written in double quotes. There is one string syntax.
+**Strings** are written in double quotes.
 
 ```plum
 "Hello"
@@ -250,6 +250,41 @@ plant poem = """
     """
 # poem == "Roses are red,\nPlums are purple.\n"
 ```
+
+**Raw strings** are a string with an `r` right before its opening quote:
+`r"..."` or `r"""..."""`. Their text is exactly what is written: there are
+no escapes and no interpolation, so a backslash, `{` and `}` are ordinary
+characters. They are for text full of those, such as regular expressions,
+JSON and Windows paths:
+
+```plum
+plant digits = r"\d+(\.\d+)?"           # the 11 characters \d+(\.\d+)?
+plant doc = r"""{"name": "plum"}"""      # JSON as it is
+plant folder = r"C:\Users\plum\"         # ends at the next "
+plant usage = r"""
+    plum run FILE   \  runs FILE
+    {braces} stay
+    """
+```
+
+`r"..."` ends at the next `"` and can't span lines, so it can't contain a
+`"`; `r"""..."""` ends at the first `"""`, may contain `"` and `""`, and
+lays out its lines like a `"""` string (first newline dropped, the closing
+`"""`'s indentation removed). A raw string is an ordinary `str`; the `r`
+only makes a prefix when it starts a word (`bar"x"` is the name `bar` and
+then a string, an error). To put a `"` or `"""` in a raw string, join it
+with an ordinary one: `r"a\b" + "\""`.
+
+*Why this form.* The `regex` module (#124) is the main user, and a pattern
+should read the same in Plumlang as in its documentation. The prefix is the
+one Python programmers already know, and every editor grammar can
+recognise it from its first two characters. Considered and not chosen:
+Rust's `r#"..."#`, whose `#` starts a comment in Plumlang, so editors and
+highlighters would have to special-case it; backquoted strings as in Go,
+a new quote character with no other use; and Python's rule that `\"` stays
+two characters but doesn't end the string, which means a raw string can't
+end with a backslash (`r"C:\dir\"`). Patterns that need `"` are rare and
+can use `r"""..."""`.
 
 **Lists** `[1, 2, 3]`, **maps** `{"a": 1, "b": 2}`, and the empty map
 `{:}` are described in section 3.4.
@@ -513,6 +548,27 @@ drop("{name:<10}|")       # left-aligned
 drop("{n:x}  {n:b}")      # hex, binary
 ```
 
+The format is `[[fill] align] [width] ["." precision] [type]`: align is
+`<`, `>` (numbers' default) or `^`; the fill is any one character; the
+type is `d`, `f`, `e`, `x`, `X`, `o` or `b`. A precision fixes a float's
+decimals or cuts text to that many characters.
+
+The width and the precision can come from an expression, an `int`, written
+in braces where the number would go:
+
+```plum
+plant width = 12
+drop("{name:<{width}}|")          # left-aligned in `width` columns
+drop("{price:>{width}.{digits}f}")
+drop("{label:*^{width + 2}}")
+```
+
+A width must be from 0 to 4096 and a precision from 0 to 100; a value
+outside that is a `ValueError` when the string is made, as is a format
+that doesn't fit the value (`{name:x}`). Only the width and the precision
+may come from an expression (E0220), and the braces in a format always
+start one, so neither `{` nor `}` can be the fill character.
+
 ### 4.11 Ranges
 
 `a..b` is the integers from `a` up to but not including `b`; `a..=b`
@@ -577,6 +633,18 @@ match shape {
 Patterns are literals, `kind` cases with their values (section 8.6), ranges
 (`0..10`), and `_`, which matches anything. `match` is also an expression
 when every arm is a single expression.
+
+Arms may also be separated by commas, so a short `match` fits on one line;
+a trailing comma is allowed, and a comma between arms on separate lines
+is allowed too:
+
+```plum
+plant name = match token { Name(n) => n, else => "" }
+plant size = match count { 0 => "none", 1, 2 => "few", else => "many" }
+```
+
+The comma after an arm's body ends the arm; commas between patterns, as in
+`1, 2 =>`, still list several patterns for one arm.
 
 ### 5.4 while
 
@@ -1028,6 +1096,11 @@ starting with `_` are private to their tree (and the trees that extend it).
 
 **Compile errors** (wrong types, unknown names, syntax) stop the program
 before it starts, with the file, line, column, what is wrong and a hint.
+Every mistake is reported in one run, and one mistake is one error: after
+a syntax error the parser picks up again at the next statement, `match`
+arm or closing `}`, and a bracket that is never closed (or a block whose
+`{` is missing) is reported once, not again for each line read wrongly
+because of it.
 
 **Runtime errors** happen while the program runs: a file that cannot be
 opened, a list index out of range, integer overflow. A runtime error that
@@ -1914,8 +1987,13 @@ The layout:
   several lines gets one item per line, with a trailing comma (kind cases
   go without); one on a single line stays on one line. An `if` expression
   over several lines puts each branch on lines of its own;
-- literals keep their spelling (`0xFF`, `1_000`, escapes, `"""` strings,
-  `true`), and parentheses the source wrote are kept;
+- a `match` the source writes on one line stays on one line, as
+  `match x { a => 1, b => 2 }` (no trailing comma), if no arm's body is a
+  block, no comment is inside it, and its line, up to the closing `}`, is
+  at most 100 characters; otherwise it gets one arm per line, without
+  commas;
+- literals keep their spelling (`0xFF`, `1_000`, escapes, `"""` and raw
+  strings, `true`), and parentheses the source wrote are kept;
 - a comment on a line of its own stays on a line of its own, before what
   follows it; one after code stays after that code, and trailing comments
   on neighbouring lines are lined up. A block comment keeps its text as

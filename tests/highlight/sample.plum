@@ -36,6 +36,16 @@ plant poem = """
     {name} is {len(name)} letters, {ratio:.1}
     # still the string
     """
+plant width = 8
+plant sized = "{name:<{width}}|{ratio:>{width}.{count + 2}f}|{LIMIT:{width * 2}}"
+
+# Raw strings: no escapes, no interpolation; a backslash ends nothing
+plant pattern = r"^\d+(\.\d*)?{2,3} # not a comment"
+plant folder = r"C:\plum\"
+plant doc = r"""{"name": "plum", "path": "C:\plum\"}"""
+plant raw_block = r"""
+    \n stays, {braces} stay, "quotes" too
+    """
 
 # Operators
 plant math_ops = 1 + 2 - 3 * 4 / 5 // 6 % 7 ** 2
@@ -106,6 +116,7 @@ plant label = match count {
     0 => "zero"
     _ => "many"
 }
+plant short = match count { 0 => "none", 1, 2 => "few", else => "many" }
 
 # Errors
 try {
@@ -126,4 +137,5 @@ plant job = spawn ((n: int) => n * 2)(21)
 drop(job.wait(), j.parse("1"))
 
 drop(scores, numbers, floats, flags, escapes, greeting, formats, nested, hash, block, poem)
-drop(math_ops, bits, tests, safe, label, parent_name)
+drop(sized, pattern, folder, doc, raw_block)
+drop(math_ops, bits, tests, safe, label, short, parent_name)

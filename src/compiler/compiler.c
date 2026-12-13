@@ -919,6 +919,22 @@ static void compile_interp_parts(Compiler *c, const PlumExpr *e, char *kinds) {
             kinds[i] = ty_is(t, PLUM_TY_INT) ? 'i' : ty_is(t, PLUM_TY_BOOL) ? 'b' : 's';
             continue;
         }
+        if (part->width != NULL || part->precision != NULL) {
+            /* "{x:<{w}.{p}}": the width and precision, then the format */
+            uint16_t n = 0;
+            if (part->width != NULL) {
+                compile_expr(c, part->width);
+                n++;
+            }
+            if (part->precision != NULL) {
+                compile_expr(c, part->precision);
+                n++;
+            }
+            uint16_t k = constant(
+                c, plum_obj(&plum_string_new(part->format, strlen(part->format))->obj), e->span);
+            op2(c, PLUM_OP_TO_STRING_SIZED, k, n, part->expr->span.line);
+            continue;
+        }
         uint16_t fmt = NO_FORMAT;
         if (part->format != NULL) {
             fmt = constant(c, plum_obj(&plum_string_new(part->format, strlen(part->format))->obj),
@@ -1028,9 +1044,13 @@ static bool changes_nothing(const PlumExpr *e) {
         return true;
     case PLUM_EXPR_INTERP:
         for (size_t i = 0; i < e->as.interp.count; i++) {
-            const PlumExpr *x = e->as.interp.parts[i].expr;
+            const PlumInterpPart *part = &e->as.interp.parts[i];
+            const PlumExpr *x = part->expr;
             if (x != NULL && (!plain_data(x->ty) || !changes_nothing(x))) {
                 return false;
+            }
+            if (part->width != NULL || part->precision != NULL) {
+                return false; /* a width from a value may be out of range */
             }
         }
         return true;

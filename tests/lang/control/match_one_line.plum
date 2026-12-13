@@ -1,0 +1,21 @@
+# Match arms on one line, separated by commas; a trailing comma is allowed (#192).
+kind Tok {
+    Name(n: str)
+    Num(v: int)
+}
+plant toks = [Tok.Name("x"), Tok.Num(4)]
+for t in toks {
+    drop(match t { Name(n) => n, else => "" })
+}
+for i in 0..4 {
+    drop(match i { 0 => "zero", 1, 2 => "few", else => "many", })
+}
+match 3 { 3 => drop("three"), else => {} }
+plant v = match 2 {
+    1 => "a",
+    2 => "b",
+    else => "c",
+}
+drop(v)
+plant nested = match 1 { 1 => match 2 { 2 => "inner", else => "?" }, else => "outer" }
+drop(nested)

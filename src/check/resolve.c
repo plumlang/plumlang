@@ -508,6 +508,12 @@ static void resolve_expr(Resolver *r, PlumExpr *e) {
     case PLUM_EXPR_INTERP:
         for (size_t i = 0; i < e->as.interp.count; i++) {
             resolve_expr(r, e->as.interp.parts[i].expr);
+            if (e->as.interp.parts[i].width != NULL) {
+                resolve_expr(r, e->as.interp.parts[i].width);
+            }
+            if (e->as.interp.parts[i].precision != NULL) {
+                resolve_expr(r, e->as.interp.parts[i].precision);
+            }
         }
         break;
     case PLUM_EXPR_LIST:

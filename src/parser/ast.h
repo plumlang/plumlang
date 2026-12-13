@@ -89,7 +89,10 @@ typedef struct PlumInterpPart {
     const char *text; /* the literal text, if expr is NULL */
     size_t len;
     PlumExpr *expr;
-    const char *format; /* "{x:.2}" -> ".2"; NULL when none */
+    const char *format;  /* "{x:.2}" -> ".2"; NULL when none. A nested width or
+                          * precision is "{}" in it: "{x:<{w}}" -> "<{}" */
+    PlumExpr *width;     /* the nested width, "{x:<{w}}", or NULL */
+    PlumExpr *precision; /* the nested precision, "{x:.{p}}", or NULL */
 } PlumInterpPart;
 
 typedef struct PlumArg {

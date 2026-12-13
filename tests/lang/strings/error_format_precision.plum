@@ -1,0 +1,3 @@
+# A precision past 100 is a ValueError when it runs.
+plant digits = 1000
+drop("{3.5:.{digits}}")

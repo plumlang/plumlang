@@ -10,7 +10,7 @@
 
 /* An open bracket, or an open string interpolation, waiting to be closed. */
 typedef struct Open {
-    char kind;     /* '(' '[' '{', or 'I' for an interpolation */
+    char kind;     /* '(' '[' '{', 'I' for an interpolation, 'F' for a '{' in its format */
     bool triple;   /* 'I': the string is a """ string */
     size_t indent; /* 'I' in a """ string: indentation to remove */
     PlumSpan span; /* the opening bracket, or the string's opening quote */
@@ -295,7 +295,7 @@ static void newline(Lexer *lx) {
         close_forgotten_brackets(lx);
     }
     char top = open_top(lx);
-    bool inside = top == '(' || top == '[' || top == 'I';
+    bool inside = top == '(' || top == '[' || top == 'I' || top == 'F';
     if (!inside && !continues_line(last_kind(lx))) {
         emit(lx, PLUM_TOK_NEWLINE, at);
     }
@@ -642,10 +642,10 @@ static void read_escape(Lexer *lx, PlumSpan backslash) {
  * nothing else precedes it on its line. Returns 0 if there is no closing
  * """ or text precedes it.
  */
-static size_t triple_indent(const Lexer *lx, size_t from) {
+static size_t triple_indent(const Lexer *lx, size_t from, bool raw) {
     for (size_t i = from; i + 2 < lx->length; i++) {
         char c = lx->text[i];
-        if (c == '\\') {
+        if (c == '\\' && !raw) {
             i++;
             continue;
         }
@@ -791,24 +791,108 @@ static void lex_string(Lexer *lx) {
     }
     PlumSpan start = quote;
     quote = span_from(lx, quote);
-    size_t indent = triple ? triple_indent(lx, lx->pos) : 0;
+    size_t indent = triple ? triple_indent(lx, lx->pos, false) : 0;
     lex_string_part(lx, true, triple, indent, quote, start);
+}
+
+/*
+ * A raw string, r"..." or r"""...""": its text exactly as written, with
+ * no escapes and no interpolation; a backslash and a brace are just
+ * characters. r"..." ends at the next '"' and can't span lines; r"""..."""
+ * ends at the next """ and lays out its lines like a """ string. One STRING
+ * token, spanning from the 'r'.
+ */
+static void lex_raw_string(Lexer *lx) {
+    PlumSpan start = here(lx);
+    advance(lx); /* r */
+    bool triple = peek_at(lx, 1) == '"' && peek_at(lx, 2) == '"';
+    for (int i = 0; i < (triple ? 3 : 1); i++) {
+        advance(lx);
+    }
+    PlumSpan quote = span_from(lx, start);
+    size_t indent = triple ? triple_indent(lx, lx->pos, true) : 0;
+    lx->buf.len = 0;
+    bool line_start = false;
+    if (triple) {
+        /* The first newline after the opening r""" is dropped. */
+        if (peek(lx) == '\r' && peek_at(lx, 1) == '\n') {
+            advance(lx);
+        }
+        if (peek(lx) == '\n') {
+            advance(lx);
+            line_start = true;
+        }
+    }
+    for (;;) {
+        if (line_start) {
+            skip_indent(lx, indent);
+            line_start = false;
+        }
+        char c = peek(lx);
+        if (at_end(lx) || (c == '\n' && !triple)) {
+            plum_diag_error(lx->diags, quote, "E0120", "string is not closed; add a '\"'%s",
+                            triple ? "\"\" at its end" : " before the end of the line");
+            break;
+        }
+        if (c == '"' && (!triple || (peek_at(lx, 1) == '"' && peek_at(lx, 2) == '"'))) {
+            for (int i = 0; i < (triple ? 3 : 1); i++) {
+                advance(lx);
+            }
+            break;
+        }
+        if (c == '\r' && peek_at(lx, 1) == '\n') {
+            advance(lx); /* CRLF in a """ string is a newline */
+            continue;
+        }
+        size_t from = lx->pos;
+        if (!advance(lx)) {
+            continue; /* invalid UTF-8, already reported */
+        }
+        buf_append(lx, lx->text + from, lx->pos - from);
+        if (c == '\n') {
+            line_start = true;
+        }
+    }
+    PlumToken *tok = emit(lx, PLUM_TOK_STRING, span_from(lx, start));
+    tok->as.str.chars =
+        plum_arena_strndup(lx->arena, lx->buf.items ? lx->buf.items : "", lx->buf.len);
+    tok->as.str.len = lx->buf.len;
+}
+
+/*
+ * Format text, from `start` (the ':' or the '}' of a nested expression) to
+ * the '}' that ends the interpolation. A '{' in it opens a nested
+ * expression, for a width or a precision: "{x:<{w}.{p}}" is
+ * FORMAT_HEAD(<) w FORMAT_HEAD(.) p FORMAT(). `first`: right after the ':'.
+ */
+static void lex_format_part(Lexer *lx, PlumSpan start, bool first) {
+    size_t from = lx->pos;
+    while (!at_end(lx) && peek(lx) != '}' && peek(lx) != '"' && peek(lx) != '\n' &&
+           peek(lx) != '{') {
+        advance(lx);
+    }
+    size_t len = lx->pos - from;
+    PlumTokenKind kind = PLUM_TOK_FORMAT;
+    if (peek(lx) == '{') {
+        kind = PLUM_TOK_FORMAT_HEAD;
+        advance(lx);
+    } else if (first && len == 0) {
+        plum_diag_error(lx->diags, here(lx), "E0127", "empty format after ':'");
+    }
+    PlumSpan span = span_from(lx, start);
+    PlumToken *tok = emit(lx, kind, span);
+    tok->as.str.chars = plum_arena_strndup(lx->arena, lx->text + from, len);
+    tok->as.str.len = len;
+    if (kind == PLUM_TOK_FORMAT_HEAD) {
+        Open open = {'F', false, 0, span};
+        plum_array_push(&lx->open, open);
+    }
 }
 
 /* A `:` at the top of an interpolation starts a format: "{x:.2}". */
 static void lex_format(Lexer *lx) {
     advance(lx); /* ':' */
-    PlumSpan start = here(lx);
-    while (!at_end(lx) && peek(lx) != '}' && peek(lx) != '"' && peek(lx) != '\n') {
-        advance(lx);
-    }
-    PlumSpan span = span_from(lx, start);
-    if (span.length == 0) {
-        plum_diag_error(lx->diags, span, "E0127", "empty format after ':'");
-    }
-    PlumToken *tok = emit(lx, PLUM_TOK_FORMAT, span);
-    tok->as.str.chars = plum_arena_strndup(lx->arena, lx->text + span.offset, span.length);
-    tok->as.str.len = span.length;
+    lex_format_part(lx, here(lx), true);
 }
 
 /* ------------------------------------------------------------------ */
@@ -839,7 +923,8 @@ static void close_bracket(Lexer *lx, char close, PlumTokenKind tok) {
     } else {
         /* Close what this bracket matches further out, if anything. */
         size_t i = lx->open.len;
-        while (i > 0 && lx->open.items[i - 1].kind != want && lx->open.items[i - 1].kind != 'I') {
+        while (i > 0 && lx->open.items[i - 1].kind != want && lx->open.items[i - 1].kind != 'I' &&
+               lx->open.items[i - 1].kind != 'F') {
             i--;
         }
         if (i > 0 && lx->open.items[i - 1].kind == want) {
@@ -1114,6 +1199,8 @@ void plum_lex_comments(const PlumSource *source, PlumArena *arena, PlumInterner 
             lex_line_comment(&lx);
         } else if (is_digit(c)) {
             lex_number(&lx);
+        } else if (c == 'r' && peek_at(&lx, 1) == '"') {
+            lex_raw_string(&lx);
         } else if (is_alpha(c)) {
             lex_name(&lx);
         } else if (c == '"') {
@@ -1123,6 +1210,11 @@ void plum_lex_comments(const PlumSource *source, PlumArena *arena, PlumInterner 
             PlumSpan brace = here(&lx);
             advance(&lx);
             lex_string_part(&lx, false, interp.triple, interp.indent, interp.span, brace);
+        } else if (c == '}' && top == 'F') {
+            lx.open.len--;
+            PlumSpan brace = here(&lx);
+            advance(&lx);
+            lex_format_part(&lx, brace, false);
         } else if (c == ':' && top == 'I') {
             lex_format(&lx);
         } else if (c == '(') {
@@ -1147,6 +1239,8 @@ void plum_lex_comments(const PlumSource *source, PlumArena *arena, PlumInterner 
         Open *o = &lx.open.items[i - 1];
         if (o->kind == 'I') {
             plum_diag_error(diags, o->span, "E0120", "string is not closed; add a '\"'");
+        } else if (o->kind == 'F') {
+            plum_diag_error(diags, o->span, "E0130", "'{' is never closed");
         } else {
             plum_diag_error(diags, o->span, "E0130", "'%c' is never closed", o->kind);
         }

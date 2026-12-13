@@ -548,6 +548,12 @@ static void walk_expr(Walk *w, const PlumExpr *e) {
     case PLUM_EXPR_INTERP:
         for (size_t i = 0; i < e->as.interp.count; i++) {
             walk_expr(w, e->as.interp.parts[i].expr);
+            if (e->as.interp.parts[i].width != NULL) {
+                walk_expr(w, e->as.interp.parts[i].width);
+            }
+            if (e->as.interp.parts[i].precision != NULL) {
+                walk_expr(w, e->as.interp.parts[i].precision);
+            }
         }
         break;
     case PLUM_EXPR_LIST:

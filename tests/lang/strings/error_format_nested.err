@@ -1,0 +1,10 @@
+tests/lang/strings/error_format_nested.plum:4:11: error[E0220]: a '{...}' in a format can only give the width or the precision, as in "{x:>{width}.{digits}}"
+4 | drop("{1:{fill}<5}")
+  |           ^~~~
+tests/lang/strings/error_format_nested.plum:5:14: error[E0220]: a '{...}' in a format can only give the width or the precision, as in "{x:>{width}.{digits}}"
+5 | drop("{1:5.2{w}}")
+  |              ^
+tests/lang/strings/error_format_nested.plum:6:14: error[E0220]: a '{...}' in a format can only give the width or the precision, as in "{x:>{width}.{digits}}"
+6 | drop("{1:{w}{w}}")
+  |              ^
+3 errors

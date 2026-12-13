@@ -26,6 +26,10 @@ Format for a new entry:
 - **Stdlib**: `str.is_upper()`, `is_lower()` and `is_alnum()` (ASCII, like `is_alpha`), `"A".code()` for a character's code point, and `str.from_code(65)`, called on the type, for the character of one, without `seed utf8` (#201).
 - **Changed**: `join` making a text longer than a `str` can hold throws `ValueError`, as spec 11.4 says; it threw `IndexError` (#198).
 - **Changed**: `Json.at(-1)` gives null like any index out of range; it gave the last item before. Write `j.at(j.len() - 1)` (#199).
+- **Language**: raw strings `r"..."` and `r"""..."""`: no escapes and no interpolation, for regular expressions, JSON and Windows paths (spec 2.6, with the alternatives considered) (#197).
+- **Language**: `match` arms may be separated by commas, so a short match fits on one line: `match t { Name(n) => n, else => "" }`; a trailing comma is allowed. `plum fmt` keeps a one-line match on one line when it fits in 100 characters and has no block arms, and otherwise puts one arm per line (#192).
+- **Language**: a format's width and precision can come from an int expression: `"{name:<{width}}"`, `"{x:>{w}.{digits}f}"`. A width outside 0 to 4096 or a precision outside 0 to 100 is a `ValueError` when the string is made; a `{...}` anywhere else in a format is E0220. New instruction `TO_STRING_SIZED` (#193).
+- **Compiler**: one syntax mistake gives one error. After an error inside a `match` arm, parsing picks up at the next arm instead of reporting each later arm; a bracket that is never closed is reported once, without an "expected ..." error for the line after it; an `if` or loop whose `{` is missing is one error, without a second one for its unmatched `}` (#202).
 ## v2.3.0 — 2026-11-26
 
 Plumlang 2.3.0 is the fast-VM release. The type checker already knows every

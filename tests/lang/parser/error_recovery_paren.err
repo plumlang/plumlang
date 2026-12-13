@@ -1,0 +1,4 @@
+tests/lang/parser/error_recovery_paren.plum:5:5: error[E0130]: '(' is never closed
+5 | drop(x, 2
+  |     ^
+1 error

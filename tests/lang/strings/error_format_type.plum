@@ -1,0 +1,4 @@
+# The width from an expression must be an int.
+plant w = "5"
+drop("{1:{w}}")
+drop("{1.5:.{2.0}}")

@@ -2030,8 +2030,16 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
         break;
     case PLUM_EXPR_INTERP:
         for (size_t i = 0; i < e->as.interp.count; i++) {
-            if (e->as.interp.parts[i].expr != NULL) {
-                check_expr(c, e->as.interp.parts[i].expr, NULL);
+            const PlumInterpPart *part = &e->as.interp.parts[i];
+            if (part->expr != NULL) {
+                check_expr(c, part->expr, NULL);
+            }
+            /* a width or precision from an expression: "{x:<{w}.{p}}" */
+            if (part->width != NULL) {
+                expect_type(c, part->width, c->t.integer);
+            }
+            if (part->precision != NULL) {
+                expect_type(c, part->precision, c->t.integer);
             }
         }
         t = c->t.str;
@@ -2679,7 +2687,9 @@ static bool uses_self(const PlumExpr *e) {
         return true;
     case PLUM_EXPR_INTERP:
         for (size_t i = 0; i < e->as.interp.count; i++) {
-            if (uses_self(e->as.interp.parts[i].expr)) {
+            const PlumInterpPart *part = &e->as.interp.parts[i];
+            if (uses_self(part->expr) || (part->width != NULL && uses_self(part->width)) ||
+                (part->precision != NULL && uses_self(part->precision))) {
                 return true;
             }
         }

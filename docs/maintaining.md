@@ -33,8 +33,8 @@ is the [roadmap](https://github.com/plumlang/plumlang/issues/36).
 
 When a grammar changes (new keyword, new literal form), the same change goes
 to tree-sitter-plum, the VS Code grammar in branding, highlightjs-plum,
-pygments-plum and the Zed extension; `tests/highlight.sh` checks them against
-one shared sample.
+pygments-plum, the Zed extension, sublime-plum and plum-mode (Emacs);
+`tests/highlight.sh` checks them against one shared sample.
 
 ## Inside plumlang
 

@@ -58,7 +58,7 @@ Hello, Earth! 510064472 km²
 | `int` (64-bit) | `42`, `1_000_000`, `0xFF`, `0o755`, `0b1010` |
 | `float` (64-bit) | `3.14`, `1e9`, `2.5e-3` (not `.5` or `5.`) |
 | `bool` | `good`, `bad` |
-| `str` (UTF-8, immutable) | `"text"`, `"tab\t, unicode \u{1F351}"`, `"""multi-line"""` |
+| `str` (UTF-8, immutable) | `"text"`, `"tab\t, unicode \u{1F351}"`, `"""multi-line"""`, raw `r"\d+"` |
 | `byte` | `byte(255)` |
 | `none` | `none` |
 | `list[T]` | `[1, 2, 3]` |
@@ -97,6 +97,9 @@ plant poem = """
     Plums are purple.
     """
 drop(poem.lines())
+plant width = 8                       # a width or precision from an int
+drop("[{name:<{width}}] [{price:>{width}.{width // 4}f}]")
+drop(r"C:\plum\{name}", len(r"\d+"))  # raw: no escapes, no interpolation
 ```
 
 ```output
@@ -105,6 +108,8 @@ ADA ada 3 A da
 ["a", "b", "c"] hi Plum
 good good 2
 ["Roses are red,", "Plums are purple."]
+[Ada     ] [    3.14]
+C:\plum\{name} 3
 ```
 
 String methods: `upper lower trim trim_start trim_end split lines chars
@@ -216,6 +221,7 @@ plant grade = match score {
     else => "fail"
 }
 drop(label, n, grade)
+drop(match n { 0 => "zero", else => "not zero" })  # arms on one line: commas
 ```
 
 ```output
@@ -224,6 +230,7 @@ B
 2
 stopping
 points -2 pass
+not zero
 ```
 
 ## Functions

@@ -1,0 +1,7 @@
+tests/lang/strings/error_format_type.plum:3:11: error[E0402]: expected int, found str
+3 | drop("{1:{w}}")
+  |           ^
+tests/lang/strings/error_format_type.plum:4:14: error[E0402]: expected int, found float; convert with int(...) (it rounds toward zero)
+4 | drop("{1.5:.{2.0}}")
+  |              ^~~
+2 errors

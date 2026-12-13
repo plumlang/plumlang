@@ -1,0 +1,9 @@
+# command: tokens
+r"plain \n {x} \u{41}"
+r"""quotes " and "" inside"""
+r"""
+    two
+    lines
+    """
+bar"x"
+r""
