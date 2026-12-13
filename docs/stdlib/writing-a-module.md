@@ -50,9 +50,9 @@ const PlumNativeModule plum_module_colour = {
   it, so `colour.rgb(1, "x", 3)` is a compile error and your C code can
   trust its arguments: an `int` parameter always holds an int, a `str`
   parameter a string (`plum_as_string(args[i])`). Types: `int float str
-  bool byte none Json`, `list[T]`, `map[K, V]`, `set[T]`, `T?`, and `num`
-  for int-or-float (a `num` result is an int when every `num` argument
-  is). `list[num]` takes a `list[int]` or a `list[float]` (see
+  bool byte none Json`, `list[T]`, `map[K, V]`, `set[T]`, a tuple `(A, B)`
+  (made with `plum_tuple_new`), `T?`, and `num` for int-or-float (a `num`
+  result is an int when every `num` argument is). `list[num]` takes a `list[int]` or a `list[float]` (see
   `stats.c`); a `num` result is then an int for a `list[int]`.
   `T` in a parameter `list[T]` stands for the item type of the list
   given, so `(items: list[T]) -> T` gives a `str` for a `list[str]` (see
