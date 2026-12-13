@@ -489,10 +489,11 @@ static char *package_dir(const char *path, bool *manifest) {
     return own;
 }
 
-/* The files to look through for `t`, asked about in `d`: `d` first. */
-static void package_files(Server *s, const Doc *d, const PlumLspTarget *t, Paths *out) {
-    add_path(out, d->path);
-    add_path(out, t->path);
+/* The files to look through for what `also` declares, asked about in
+ * the file `path`: `path` first. */
+static void package_paths(Server *s, const char *path, const char *also, Paths *out) {
+    add_path(out, path);
+    add_path(out, also);
     for (size_t i = 0; i < s->docs.len; i++) {
         add_path(out, s->docs.items[i]->path);
     }
@@ -503,11 +504,16 @@ static void package_files(Server *s, const Doc *d, const PlumLspTarget *t, Paths
         }
     }
     bool manifest = false;
-    char *dir = package_dir(d->path, &manifest);
+    char *dir = package_dir(path, &manifest);
     if (dir != NULL) {
         add_dir(out, dir, manifest, 0);
     }
     plum_free(dir);
+}
+
+/* The files to look through for `t`, asked about in `d`: `d` first. */
+static void package_files(Server *s, const Doc *d, const PlumLspTarget *t, Paths *out) {
+    package_paths(s, d->path, t->path, out);
 }
 
 /* ------------------------------------------------------------------ */
@@ -628,6 +634,10 @@ static void initialize_result(PlumJsonWriter *w) {
     plum_jw_key(w, "hoverProvider");
     plum_jw_bool(w, true);
     plum_jw_key(w, "definitionProvider");
+    plum_jw_bool(w, true);
+    plum_jw_key(w, "typeDefinitionProvider");
+    plum_jw_bool(w, true);
+    plum_jw_key(w, "callHierarchyProvider");
     plum_jw_bool(w, true);
     plum_jw_key(w, "completionProvider");
     plum_jw_object(w);
@@ -919,6 +929,133 @@ static void rename_request(Server *s, const PlumJson *id, const PlumJson *params
     plum_lsp_target_free(&t);
 }
 
+/* ------------------------------------------------------------------ */
+/* Type definition and call hierarchy                                  */
+/* ------------------------------------------------------------------ */
+
+/* The analysis of the file at `path`: the open document's, or one checked
+ * from the disk into *own, for the caller to free. NULL if it can't be
+ * read. */
+static const PlumLspAnalysis *file_analysis(Server *s, const char *path, PlumLspAnalysis **own) {
+    *own = NULL;
+    Doc *open = doc_by_path(s, path);
+    if (open != NULL) {
+        return open->analysis;
+    }
+    size_t len = 0;
+    int err = 0;
+    char *text = plum_read_file(path, &len, &err);
+    if (text == NULL) {
+        return NULL;
+    }
+    *own = plum_lsp_analyze(path, text, len, read_module, s);
+    free(text); /* plum_read_file's text is malloc'd */
+    return *own;
+}
+
+/* callHierarchy/incomingCalls: the calls of the item's function or method
+ * in every file of the package. A file item has none. */
+static void incoming_calls(Server *s, PlumJsonWriter *w, const char *path, const PlumLspAnalysis *a,
+                           size_t offset, bool file) {
+    PlumLspNamer namer = {uri_of, s};
+    PlumLspTarget t;
+    memset(&t, 0, sizeof t);
+    plum_jw_array(w);
+    if (!file && plum_lsp_target(a, offset, &t)) {
+        Paths paths = {0};
+        package_paths(s, path, t.path, &paths);
+        for (size_t i = 0; i < paths.len; i++) {
+            PlumLspAnalysis *own = NULL;
+            const PlumLspAnalysis *in = file_analysis(s, paths.items[i], &own);
+            if (in != NULL) {
+                plum_lsp_incoming_calls(w, in, &t, &namer);
+            }
+            plum_lsp_analysis_free(own);
+        }
+        free_paths(&paths);
+    }
+    plum_jw_array_end(w);
+    plum_lsp_target_free(&t);
+}
+
+/*
+ * textDocument/typeDefinition, textDocument/prepareCallHierarchy and
+ * callHierarchy/incomingCalls and outgoingCalls; false for any other
+ * method. The calls name the item they are about, which carries its URI
+ * and where its name is: the item's file is checked (from the disk, when
+ * it isn't open) and the name looked up again.
+ */
+static bool navigation_request(Server *s, const char *method, const PlumJson *id,
+                               const PlumJson *params) {
+    bool type_definition = strcmp(method, "textDocument/typeDefinition") == 0;
+    bool prepare = strcmp(method, "textDocument/prepareCallHierarchy") == 0;
+    bool incoming = strcmp(method, "callHierarchy/incomingCalls") == 0;
+    bool outgoing = strcmp(method, "callHierarchy/outgoingCalls") == 0;
+    if (!type_definition && !prepare && !incoming && !outgoing) {
+        return false;
+    }
+    PlumLspNamer namer = {uri_of, s};
+    PlumJsonWriter w;
+    if (type_definition || prepare) {
+        const char *uri = doc_uri(params);
+        const PlumJson *pos = plum_json_get(params, "position");
+        if (uri == NULL) {
+            send_error(s, id, ERR_INVALID_PARAMS, "missing textDocument.uri");
+            return true;
+        }
+        if (pos == NULL || pos->kind != PLUM_JSON_OBJECT) {
+            send_error(s, id, ERR_INVALID_PARAMS, "missing position");
+            return true;
+        }
+        Doc *d = doc_by_uri(s, uri);
+        response_start(&w, id);
+        plum_jw_key(&w, "result");
+        if (d == NULL || d->analysis == NULL) {
+            plum_jw_null(&w); /* not a file the editor opened */
+        } else if (type_definition) {
+            plum_lsp_type_definition(&w, d->analysis, offset_of(d, pos), &namer);
+        } else {
+            plum_lsp_prepare_call_hierarchy(&w, d->analysis, offset_of(d, pos), &namer);
+        }
+    } else {
+        const PlumJson *item = plum_json_get(params, "item");
+        size_t uri_len = 0;
+        const char *uri = plum_json_str(item, "uri", &uri_len);
+        const PlumJson *start = plum_json_get(plum_json_get(item, "selectionRange"), "start");
+        if (uri == NULL || start == NULL || start->kind != PLUM_JSON_OBJECT) {
+            send_error(s, id, ERR_INVALID_PARAMS, "missing item.uri or item.selectionRange");
+            return true;
+        }
+        bool file = plum_json_int(item, "kind", 0) == 1; /* SymbolKind File */
+        Doc *d = doc_by_uri(s, uri);
+        char *path = d != NULL ? plum_strdup(d->path) : plum_lsp_uri_to_path(uri, uri_len);
+        PlumLspAnalysis *own = NULL;
+        const PlumLspAnalysis *a = d != NULL ? d->analysis : file_analysis(s, path, &own);
+        response_start(&w, id);
+        plum_jw_key(&w, "result");
+        if (a == NULL) {
+            plum_jw_null(&w); /* the file can't be read */
+        } else {
+            PlumLspLines lines;
+            plum_lsp_lines_init(&lines, a->main->text, a->main->len);
+            size_t offset = plum_lsp_offset(&lines, plum_json_int(start, "line", 0),
+                                            plum_json_int(start, "character", 0));
+            plum_lsp_lines_free(&lines);
+            if (incoming) {
+                incoming_calls(s, &w, path, a, offset, file);
+            } else {
+                plum_lsp_outgoing_calls(&w, a, offset, file, &namer);
+            }
+        }
+        plum_lsp_analysis_free(own);
+        plum_free(path);
+    }
+    plum_jw_object_end(&w);
+    send_message(s, &w);
+    plum_jw_free(&w);
+    return true;
+}
+
 static void request(Server *s, const char *method, const PlumJson *id, const PlumJson *params) {
     if (s->shutdown) {
         send_error(s, id, ERR_INVALID_REQUEST, "the server is shutting down");
@@ -948,6 +1085,9 @@ static void request(Server *s, const char *method, const PlumJson *id, const Plu
         plum_jw_object_end(&w);
         send_message(s, &w);
         plum_jw_free(&w);
+        return;
+    }
+    if (navigation_request(s, method, id, params)) {
         return;
     }
     bool hover = strcmp(method, "textDocument/hover") == 0;
