@@ -568,6 +568,19 @@ static PlumTy *sig_type(Checker *c, SigParser *s) {
     if (sig_word(s, "list[num]")) {
         /* a list[int], list[float] or list[byte]: see check_args */
         t = c->num_list;
+    } else if (sig_word(s, "(")) {
+        /* a tuple, (int, int) */
+        PlumTy *items[8];
+        size_t count = 0;
+        do {
+            PlumTy *item = sig_type(c, s);
+            if (count < 8) {
+                items[count++] = item;
+            }
+            sig_space(s);
+        } while (sig_word(s, ","));
+        sig_word(s, ")");
+        t = plum_ty_tuple(&c->t, items, count);
     } else if (sig_word(s, "list[") || sig_word(s, "set[")) {
         bool list = s->p[-2] == 't';
         PlumTy *elem = sig_type(c, s);

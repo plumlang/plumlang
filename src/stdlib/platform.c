@@ -2,6 +2,13 @@
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L
 #endif
+/* TIOCGWINSZ, the terminal's size, is BSD; -std=c11 hides it unless asked for. */
+#if !defined(_WIN32) && !defined(_DEFAULT_SOURCE)
+#define _DEFAULT_SOURCE
+#endif
+#if !defined(_WIN32) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE
+#endif
 
 #include "stdlib/platform.h"
 
@@ -165,10 +172,59 @@ void plum_os_each_env(void (*add)(void *ctx, const char *entry), void *ctx) {
     }
 }
 
+static HANDLE std_handle(int fd) {
+    return GetStdHandle(fd == 0   ? STD_INPUT_HANDLE
+                        : fd == 1 ? STD_OUTPUT_HANDLE
+                                  : STD_ERROR_HANDLE);
+}
+
+bool plum_os_is_terminal(int fd) {
+    DWORD mode;
+    return GetConsoleMode(std_handle(fd), &mode) != 0;
+}
+
+bool plum_os_terminal_size(int *columns, int *rows) {
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    for (int fd = 1; fd <= 2; fd++) {
+        if (GetConsoleScreenBufferInfo(std_handle(fd), &info)) {
+            *columns = info.srWindow.Right - info.srWindow.Left + 1;
+            *rows = info.srWindow.Bottom - info.srWindow.Top + 1;
+            return *columns > 0 && *rows > 0;
+        }
+    }
+    return false;
+}
+
+#ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
+#define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
+#endif
+
+bool plum_os_enable_ansi(int fd) {
+    HANDLE h = std_handle(fd);
+    DWORD mode;
+    if (!GetConsoleMode(h, &mode)) {
+        return false;
+    }
+    return (mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 ||
+           SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
+}
+
+bool plum_os_set_echo(bool on) {
+    HANDLE h = std_handle(0);
+    DWORD mode;
+    if (!GetConsoleMode(h, &mode)) {
+        return false;
+    }
+    mode = on ? mode | ENABLE_ECHO_INPUT : mode & ~(DWORD)ENABLE_ECHO_INPUT;
+    return SetConsoleMode(h, mode) != 0;
+}
+
 #else
 #include <dirent.h>
 #include <poll.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -352,6 +408,60 @@ const char *plum_os_name(void) {
 #else
     return "unix";
 #endif
+}
+
+#if defined(__EMSCRIPTEN__)
+/* The browser: output goes to JavaScript, never to a terminal. */
+bool plum_os_is_terminal(int fd) {
+    (void)fd;
+    return false;
+}
+
+bool plum_os_terminal_size(int *columns, int *rows) {
+    (void)columns;
+    (void)rows;
+    return false;
+}
+
+bool plum_os_set_echo(bool on) {
+    (void)on;
+    return false;
+}
+#else
+bool plum_os_is_terminal(int fd) {
+    return isatty(fd) != 0;
+}
+
+bool plum_os_terminal_size(int *columns, int *rows) {
+#if defined(TIOCGWINSZ)
+    for (int fd = 1; fd <= 2; fd++) {
+        struct winsize ws;
+        if (ioctl(fd, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0 && ws.ws_row > 0) {
+            *columns = ws.ws_col;
+            *rows = ws.ws_row;
+            return true;
+        }
+    }
+#else
+    (void)columns;
+    (void)rows;
+#endif
+    return false;
+}
+
+bool plum_os_set_echo(bool on) {
+    struct termios t;
+    if (tcgetattr(0, &t) != 0) {
+        return false;
+    }
+    t.c_lflag = on ? t.c_lflag | (tcflag_t)ECHO : t.c_lflag & ~(tcflag_t)ECHO;
+    return tcsetattr(0, TCSAFLUSH, &t) == 0;
+}
+#endif
+
+bool plum_os_enable_ansi(int fd) {
+    (void)fd;
+    return true;
 }
 #endif
 
