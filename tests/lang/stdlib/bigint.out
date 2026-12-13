@@ -1,0 +1,57 @@
+123456789012345678902222222211 123456789012345678900246913569 -123456789012345678900246913569 121932631124828532112482853211126352690 -123456789012345678901234567890 123456789012345678901234567890
+good good good bad good
+113394131858832552133
+[-3, 0, 10, 99999999999999999999] 99999999999999999999 -3
+18446744073709551616 18446744073709551615 340282366920938463426481119284349108225
+10000000000000000 ffffffffffffffff -10000000000000000000000000000000000000000000000000000000000000000
+9223372036854775808 -9223372036854775809
+7 2: 3 1 (3 1) 3 1
+-7 2: -4 1 (-4 1) -4 1
+7 -2: -4 -1 (-4 -1) -4 -1
+-7 -2: 3 -1 (3 -1) 3 -1
+6 3: 2 0 (2 0) 2 0
+-6 3: -2 0 (-2 0) -2 0
+0 5: 0 0 (0 0) 0 0
+-8100000072900000663472 -12271140901227114079
+93326215443944152681699238856266700490715968264381621468592963895217599993229915608941463976156518286253697920827223758251185210916864000000000000000000000000
+3170 4212 7381
+772274917 good 0 good
+2222 775477962763177541610126920949
+-9223372036854775808 18446744073709551616 1 5
+445 52
+0 1
+1
+21 5 0
+158456325028528675187087900672
+12 -1 0 1
+0 8 9
+9223372036854775807 -9223372036854775808
+-41
+255 255 -10 1295
+1000000 0 0 123
+11111111 377 -ff zz
+3026236221 123456789 0
+10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 1267650600228229401496703205376
+123456789012345678901234567890|  123456789012345678901234567890|987654321   |
+ParseError: bigint.parse: "" is not an integer in base 10
+ParseError: bigint.parse: "-" is not an integer in base 10
+ParseError: bigint.parse: "12a" is not an integer in base 10
+ParseError: bigint.parse: " 12" is not an integer in base 10
+ParseError: bigint.parse: "1__0" is not an integer in base 10
+ParseError: bigint.parse: "_1" is not an integer in base 10
+ParseError: bigint.parse: "1_" is not an integer in base 10
+ParseError: bigint.parse: "2" is not an integer in base 2
+ValueError: bigint.parse: the base must be from 2 to 36, not 1
+ValueError: bigint.parse: the base must be from 2 to 36, not 37
+ValueError: BigInt.to_base: the base must be from 2 to 36, not 0
+ZeroDivisionError: BigInt: division by zero
+ZeroDivisionError: BigInt: division by zero
+ZeroDivisionError: BigInt: division by zero
+ValueError: BigInt.pow: the exponent must be 0 or more, not -1
+ValueError: the BigInt would have more than 33554432 bits, the most it can hold
+ValueError: BigInt.mod_pow: the exponent must be 0 or more
+ValueError: BigInt.mod_pow: the modulus must be 1 or more
+ValueError: BigInt.mod_pow: the modulus must be 1 or more
+ValueError: BigInt.to_int: the number is outside the range of an int (-2^63 to 2^63 - 1)
+ValueError: BigInt.to_int: the number is outside the range of an int (-2^63 to 2^63 - 1)
+ValueError: not a BigInt: make one with bigint.of or bigint.parse

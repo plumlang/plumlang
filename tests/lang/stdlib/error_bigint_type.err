@@ -1,0 +1,13 @@
+tests/lang/stdlib/error_bigint_type.plum:3:6: error[E0403]: '+' on BigInt calls plus(other: BigInt), which can't take int
+3 | drop(n + 1)
+  |      ^~~~~
+tests/lang/stdlib/error_bigint_type.plum:4:16: error[E0402]: expected int, found BigInt
+4 | plant i: int = n
+  |                ^
+tests/lang/stdlib/error_bigint_type.plum:5:6: error[E0403]: '/' can't be used on BigInt; give BigInt a method divided_by(other: BigInt) -> BigInt
+5 | drop(n / n)
+  |      ^~~~~
+tests/lang/stdlib/error_bigint_type.plum:6:6: error[E0403]: '//' can't be used on BigInt and BigInt
+6 | drop(n // n)
+  |      ^~~~~~
+4 errors

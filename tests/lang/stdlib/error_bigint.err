@@ -1,0 +1,3 @@
+<stdlib bigint>:72: ParseError: bigint.parse: "12x" is not an integer in base 10
+  in parse, line 72 of <stdlib bigint>
+  in <main>, line 2

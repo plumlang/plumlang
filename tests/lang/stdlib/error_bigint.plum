@@ -1,0 +1,3 @@
+seed bigint
+plant n = bigint.parse("12x")
+drop(n)

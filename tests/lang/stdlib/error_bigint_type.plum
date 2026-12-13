@@ -1,0 +1,6 @@
+seed bigint
+plant n = bigint.of(1)
+drop(n + 1)
+plant i: int = n
+drop(n / n)
+drop(n // n)
