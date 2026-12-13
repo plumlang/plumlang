@@ -39,6 +39,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`ini`](ini.md) | read and write INI configuration files |
 | [`compress`](compress.md) | gzip, zlib and DEFLATE compression, in memory and file to file, with a limit against decompression bombs |
 | [`archive`](archive.md) | tar, tar.gz and zip archives in memory and as files, unpacked only after every entry is checked as safe |
+| [`bigint`](bigint.md) | integers of any size: arithmetic, `pow`, `mod_pow`, `gcd`, text in bases 2 to 36; written in Plumlang |
 
 `plum stdlib` lists every module's functions with their signatures, and
 `plum stdlib math` one module's (`plum stdlib list` the methods of lists). The reference table on each page is

@@ -2412,7 +2412,14 @@ Modules are imported with `seed`. The 1.0 library is planned as:
 | `toml` | read and write TOML 1.0, mapped to maps and lists |
 | `crypto` | hashes, HMAC, key derivation, secure random bytes, authenticated encryption |
 | `diff` | line diffs (Myers), unified diffs, a similarity ratio |
+| `bigint` | `BigInt`, integers of any size |
 | `test` | assertions and a test runner (`plum test`) |
+
+`int` stays 64 bits (3.1). A `BigInt` is a tree of the `bigint` module,
+so `+ - *`, unary `-`, `==` and `<` work on it through its methods
+(8.5); it never mixes with `int` by itself: `bigint.of(n)` and
+`b.to_int()` convert, and `to_int()` throws a `ValueError` for a number
+outside `int`'s range. `big + 1` is a compile error.
 
 Each module is documented in `docs/stdlib/` as it lands, and `plum stdlib`
 lists the functions of every module with their signatures. The methods of
