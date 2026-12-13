@@ -17,6 +17,8 @@ plum lsp --stdio    # the same (some editors add the flag)
 | Diagnostics | Every error and warning `plum check` reports, with the same code (`E0402`, `W0502`, ...), message and place (the code links to its explanation on the website, the text `plum explain CODE` prints), on opening a file and on every change. A file you import that isn't open gets its own diagnostics too. |
 | Hover | The type of the name or expression under the cursor; the signature of functions, methods and standard-library functions, with their one-line documentation; a tree's, trait's or kind's header; a field's declaration. A declaration's doc comment (its `##` lines, spec 2.2) follows, as Markdown; on a `seed` of a file, the module's own doc comment. |
 | Go to definition | Local variables, parameters, loop names, functions, trees, traits, kinds and their cases, fields and methods (through the receiver's type, parents included), and names imported from other files: `seed ./shapes { Circle }`, `shapes.area`, and the `./shapes` of the `seed` itself. |
+| Go to type definition | The tree, trait or kind of the type of what is under the cursor: from a variable, parameter, field, `self` or any expression to its tree; through `T?`, `list[T]`, `map[K, V]` and tuples (a tuple gives each of its types); from a function to its result's type, from a case to its kind, and from a type's own name to itself. Built-in types and errors have none. |
+| Call hierarchy | For a function or method: the functions and methods that call it (incoming calls), found in every file of the package as references are, and the ones it calls (outgoing calls). A function inside a function is one of its own; a call at a file's top level comes from the file. Constructors, kind cases, built-ins and the standard library aren't in it. |
 | Completion | The names in scope at the cursor (locals, parameters, top-level names, imports, built-ins and keywords). After a `.`: a tree's fields and methods, the methods of `list`, `map`, `set`, `str`, `Json`, tasks, channels and sockets, a kind's cases, and the functions and constants of a standard module or the names a file module exports. |
 | Document symbols | The outline: functions, trees and traits with their fields and methods, kinds with their cases, top-level variables, constants and imports. |
 | Formatting | The whole file in `plum fmt`'s layout (spec 14.1). A file with syntax errors is left alone. |
@@ -129,6 +131,8 @@ definition, completion, symbols and formatting (which all of them show):
 |---|---|---|---|---|---|
 | Find references | Shift+F12 | `grr` | `gr` | Alt+Shift+F12 | `M-?` |
 | Rename | F2 | `grn` | `Space r` | F2 | `M-x eglot-rename` |
+| Go to type definition | Go to Type Definition (context menu) | `vim.lsp.buf.type_definition()` | `gy` | *editor: go to type definition* | `M-x eglot-find-typeDefinition` |
+| Call hierarchy | Shift+Alt+H | `vim.lsp.buf.incoming_calls()`, `vim.lsp.buf.outgoing_calls()` | not supported | not supported | `M-x eglot-show-call-hierarchy` (Eglot 1.18 and later) |
 | Signature help | as you type | `Ctrl-S` in insert mode | as you type | as you type | in the echo area (ElDoc) |
 | Semantic tokens | with most themes (`editor.semanticHighlighting.enabled`) | on by default | not used (colours with tree-sitter) | only in versions that support them (otherwise tree-sitter) | `lsp-mode` with `lsp-semantic-tokens-enable`; eglot only in versions that support them |
 | Code actions (quick fixes) | the light bulb, Ctrl+. | `gra` | `Space a` | Ctrl+. (Cmd+. on macOS) | `M-x eglot-code-actions` |
@@ -265,6 +269,17 @@ package is then checked (open files are already) and walked the same
 way, and each name leading to that same place is a reference. A name
 spelled differently can't be one, so most names are skipped without
 looking them up.
+
+The call hierarchy works with the same places. An item is a function or
+method, named by its file and where its name is there, so the editor can
+hand it back later. Incoming calls check every file of the package, as
+references do, and take each call whose callee leads to the item's
+place, grouped by the function or method the call is written in (the
+innermost one, for a function inside a function), or by the file when
+it is at the top level. Outgoing calls are the calls in the item's own
+body, not those of the functions declared inside it. Go to type
+definition takes the type the checker gave the name or expression under
+the cursor and goes to each tree, trait or kind in it.
 
 Signature help lexes the text again (tokens skip strings and comments)
 to find the innermost `(` still open before the cursor, the name before
