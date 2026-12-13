@@ -1,0 +1,65 @@
+# throw as a value (spec 9.2): its type is never, which fits wherever a
+# value of any type is expected.
+tree CalcError : Error {}
+
+tree Tokens {
+    items: list[str]
+    at: int = 0
+
+    branch peek() -> str? => if self.at < len(self.items) { self.items[self.at] } else { none }
+
+    branch next() -> str {
+        plant t = self.peek() ?? throw CalcError("unexpected end")
+        self.at += 1
+        return t
+    }
+}
+
+# a match arm
+branch apply(op: str, a: float, b: float) -> float => match op {
+    "+" => a + b
+    "*" => a * b
+    else => throw CalcError("unknown operator {op}")
+}
+
+# an if branch
+branch half(n: int) -> int => if n % 2 == 0 { n // 2 } else { throw ValueError("{n} is odd") }
+
+# a lambda's body
+plant must_be_positive: (int) -> int = (n) => if n > 0 { n } else { throw ValueError("{n} <= 0") }
+
+# an argument
+branch show(text: str) {
+    drop(text)
+}
+
+branch shown(name: str?) {
+    show(name ?? throw ValueError("no name"))
+}
+
+plant tokens = Tokens(["2", "+", "3"])
+plant a = float(tokens.next())
+plant op = tokens.next()
+plant b = float(tokens.next())
+drop(apply(op, a, b))
+drop(half(8), must_be_positive(5))
+shown("Ada")
+
+branch attempt(what: str, work: () -> none) {
+    try {
+        work()
+    } catch e {
+        drop("{what}: {type_of(e)}: {e.message}")
+    }
+}
+
+attempt("next", () => drop(tokens.next()))
+attempt("apply", () => drop(apply("/", 1.0, 2.0)))
+attempt("half", () => drop(half(7)))
+attempt("lambda", () => drop(must_be_positive(-1)))
+attempt("argument", () => shown(none))
+
+# a value whose type is never is accepted as any type
+plant m: map[str, int] = {"a": 1}
+plant total = m.get("a") ?? throw KeyError("a")
+drop(total + 1)

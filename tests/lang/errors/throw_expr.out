@@ -1,0 +1,9 @@
+5.0
+4 5
+Ada
+next: CalcError: unexpected end
+apply: CalcError: unknown operator /
+half: ValueError: 7 is odd
+lambda: ValueError: -1 <= 0
+argument: ValueError: no name
+2

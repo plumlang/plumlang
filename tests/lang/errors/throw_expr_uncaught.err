@@ -1,0 +1,3 @@
+tests/lang/errors/throw_expr_uncaught.plum:8: KeyError: no cake
+  in lookup, line 8
+  in <main>, line 14

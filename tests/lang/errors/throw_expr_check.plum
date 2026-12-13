@@ -1,0 +1,8 @@
+# command: check
+# A throw used as a value still needs an error.
+branch need(x: int?) -> int {
+    plant v = x ?? throw 404
+    return v
+}
+
+drop(need(1))

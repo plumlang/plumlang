@@ -251,7 +251,11 @@ static void print_expr(FILE *out, const PlumExpr *e, int indent) {
         break;
     case PLUM_EXPR_TRY:
     case PLUM_EXPR_SPAWN:
-        fprintf(out, "(%s ", e->kind == PLUM_EXPR_TRY ? "try" : "spawn");
+    case PLUM_EXPR_THROW:
+        fprintf(out, "(%s ",
+                e->kind == PLUM_EXPR_TRY     ? "try"
+                : e->kind == PLUM_EXPR_SPAWN ? "spawn"
+                                             : "throw");
         print_expr(out, e->as.inner, indent);
         fputc(')', out);
         break;

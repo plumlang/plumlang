@@ -157,6 +157,7 @@ static size_t inner_last(const Fmt *f, const PlumExpr *e) {
         return outer_last(f, e->as.unary.operand);
     case PLUM_EXPR_TRY:
     case PLUM_EXPR_SPAWN:
+    case PLUM_EXPR_THROW:
         return outer_last(f, e->as.inner);
     default:
         return token_before(f, span_end(e->span));
@@ -916,6 +917,10 @@ static void expr_bare(Fmt *f, const PlumExpr *e) {
         break;
     case PLUM_EXPR_SPAWN:
         put(f, "spawn ");
+        expr(f, e->as.inner);
+        break;
+    case PLUM_EXPR_THROW:
+        put(f, "throw ");
         expr(f, e->as.inner);
         break;
     case PLUM_EXPR_MATCH: {

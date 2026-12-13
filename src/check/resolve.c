@@ -584,6 +584,7 @@ static void resolve_expr(Resolver *r, PlumExpr *e) {
         break;
     case PLUM_EXPR_TRY:
     case PLUM_EXPR_SPAWN:
+    case PLUM_EXPR_THROW:
         resolve_expr(r, e->as.inner);
         break;
     case PLUM_EXPR_MATCH:

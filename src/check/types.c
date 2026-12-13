@@ -14,6 +14,7 @@ void plum_types_init(PlumTypes *types, PlumArena *arena) {
     types->arena = arena;
     types->error = plum_ty_new(types, PLUM_TY_ERROR);
     types->unknown = plum_ty_new(types, PLUM_TY_UNKNOWN);
+    types->never = plum_ty_new(types, PLUM_TY_NEVER);
     types->none = plum_ty_new(types, PLUM_TY_NONE);
     types->boolean = plum_ty_new(types, PLUM_TY_BOOL);
     types->integer = plum_ty_new(types, PLUM_TY_INT);
@@ -47,7 +48,8 @@ PlumTy *plum_ty_named(PlumTypes *types, PlumTyKind kind, PlumSymbol *decl) {
 }
 
 bool plum_ty_is_loose(const PlumTy *t) {
-    return t == NULL || t->kind == PLUM_TY_ERROR || t->kind == PLUM_TY_UNKNOWN;
+    return t == NULL || t->kind == PLUM_TY_ERROR || t->kind == PLUM_TY_UNKNOWN ||
+           t->kind == PLUM_TY_NEVER;
 }
 
 bool plum_ty_is_numeric(const PlumTy *t) {
@@ -141,6 +143,7 @@ static bool json_able(const PlumTy *t) {
     switch (t->kind) {
     case PLUM_TY_ERROR:
     case PLUM_TY_UNKNOWN:
+    case PLUM_TY_NEVER:
     case PLUM_TY_NONE:
     case PLUM_TY_BOOL:
     case PLUM_TY_INT:
@@ -213,6 +216,9 @@ static void text(const PlumTy *t, char *buf, size_t size, size_t *len) {
         return;
     case PLUM_TY_UNKNOWN:
         put(buf, size, len, "<unknown>");
+        return;
+    case PLUM_TY_NEVER:
+        put(buf, size, len, "never");
         return;
     case PLUM_TY_NONE:
         put(buf, size, len, "none");

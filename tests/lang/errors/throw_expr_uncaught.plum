@@ -1,0 +1,15 @@
+# A throw used as a value reports its own line, and the calls that led there.
+branch apply(op: str, a: float, b: float) -> float => match op {
+    "+" => a + b
+    else => throw ValueError("unknown operator {op}")
+}
+
+branch lookup(m: map[str, float], key: str) -> float {
+    plant v = m.get(key) ?? throw KeyError("no {key}")
+    return v
+}
+
+plant prices = {"tea": 2.5}
+drop(apply("+", lookup(prices, "tea"), 1.0))
+drop(apply("+", lookup(prices, "cake"), 1.0))
+drop("never")

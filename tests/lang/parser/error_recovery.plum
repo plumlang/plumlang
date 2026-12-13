@@ -3,7 +3,7 @@
 # up after it (#202). Each line or match below has one mistake.
 branch calc(op: str, a: int?) -> int {
     return match op {
-        "+" => a ?? throw ValueError("no value")
+        "+" => a ?? return 1
         "-" => 1
         "*" => 2
         else => 3

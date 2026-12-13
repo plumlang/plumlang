@@ -1,0 +1,4 @@
+tests/lang/errors/throw_expr_unreachable.plum:7:5: warning[W0501]: this code never runs: the line before always leaves this block
+7 |     drop("after")
+  |     ^~~~~~~~~~~~~
+1 warning

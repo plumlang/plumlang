@@ -1,0 +1,6 @@
+# exit: 3
+# exit() is a value of type never, like throw: it fits where a value is expected.
+branch port(given: int?) -> int => given ?? exit(3)
+drop(port(8080))
+drop(port(none))
+drop("never printed")

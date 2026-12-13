@@ -624,6 +624,8 @@ throw "failed"                      # error
 throw ValueError("failed")          # fix
 ```
 
+The same holds for `throw` used as a value: `x ?? throw 404` is an error.
+
 ### E0414
 
 A type with the wrong number of type arguments: `list` needs one
@@ -856,7 +858,9 @@ for n in 99..=0 step -1 { }       # or 99 down to 0
 
 ### W0501
 
-Code after a `return`, `throw`, `break` or `continue` that can never run.
+Code after a `return`, `throw`, `break` or `continue` that can never run,
+or after a statement whose value has the type never (spec 10.2), like
+`exit(1)` or `plant x = throw E()`.
 
 ### W0502
 

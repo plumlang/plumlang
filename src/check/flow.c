@@ -25,6 +25,11 @@ static bool is_exit_call(const PlumExpr *e) {
            strcmp(e->as.call.callee->symbol->name, "exit") == 0;
 }
 
+/* A value of type never (throw, exit()) doesn't arrive: what follows doesn't run. */
+static bool never(const PlumExpr *e) {
+    return e != NULL && e->ty != NULL && e->ty->kind == PLUM_TY_NEVER;
+}
+
 /* Is there a break for this loop in `s` (not in loops or functions inside)? */
 static bool has_break(const PlumStmt *s) {
     if (s == NULL) {
@@ -82,9 +87,13 @@ static bool ends(Flow *f, const PlumStmt *s, bool loops) {
     case PLUM_STMT_BREAK:
     case PLUM_STMT_CONTINUE:
         return loops;
+    case PLUM_STMT_DECL:
+        return never(s->as.decl.value);
+    case PLUM_STMT_ASSIGN:
+        return never(s->as.assign.value);
     case PLUM_STMT_EXPR: {
         const PlumExpr *e = s->as.expr;
-        if (is_exit_call(e)) {
+        if (is_exit_call(e) || never(e)) {
             return true;
         }
         if (e->kind == PLUM_EXPR_MATCH && e->as.match.arm_count > 0 &&
@@ -320,6 +329,7 @@ static void walk_expr(Flow *f, const PlumExpr *e) {
         break;
     case PLUM_EXPR_TRY:
     case PLUM_EXPR_SPAWN:
+    case PLUM_EXPR_THROW:
         walk_expr(f, e->as.inner);
         break;
     case PLUM_EXPR_MATCH:

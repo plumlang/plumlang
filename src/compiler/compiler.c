@@ -1997,10 +1997,10 @@ static void compile_match(Compiler *c, const PlumExpr *e) {
             patch_jump(c, to_body.items[k], arm->span);
         }
         plum_array_free(&to_body);
-        if (value) {
+        if (value && arm->body->kind == PLUM_STMT_EXPR) {
             compile_as(c, arm->body->as.expr, e->ty);
         } else {
-            compile_stmt(c, arm->body);
+            compile_stmt(c, arm->body); /* a block, or `=> throw E()`, which doesn't come back */
             op(c, PLUM_OP_NONE, line);
         }
         c->fs->next_slot = arm_slots;
@@ -2737,6 +2737,11 @@ static void compile_expr(Compiler *c, const PlumExpr *e) {
     }
     case PLUM_EXPR_SPAWN:
         compile_spawn(c, e);
+        return;
+    case PLUM_EXPR_THROW:
+        /* Never gives a value: what follows it doesn't run. */
+        compile_expr(c, e->as.inner);
+        op(c, PLUM_OP_THROW, line);
         return;
     case PLUM_EXPR_WILDCARD:
     case PLUM_EXPR_ERROR:
