@@ -1,0 +1,77 @@
+   dir garden/ 0 
+   file garden/plum.txt 12 
+   file garden/long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-name.txt 8 
+   symlink garden/link 0 plum.txt
+   hardlink garden/copy 0 garden/plum.txt
+   garden/plum.txt 12 1895462975
+   garden/long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-name.txt 8 3893624083
+   garden/copy 12 1895462975
+   file ./gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg 13 
+   file ./small.txt 5 
+   gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg 13 3204292112
+   small.txt 5 1967516179
+   file a.txt 300 
+   dir dir/ 0 
+   file dir/s.txt 6 
+   a.txt 300 709750489
+   dir/s.txt 6 1447295243
+   file t.txt 6 
+   symlink ln 0 t.txt
+   t.txt 6 1181691900
+6656 3299142609
+   file README.md 11 
+   dir src/ 0 
+   file src/main.plum 560 
+   file src/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/leaf.txt 21 
+   file bytes.bin 4 
+   file empty.txt 0 
+5 good good
+good
+0 1486 884384985 good
+1 947 1859277743 good
+6 947 1859277743 good
+9 947 1859277743 good
+   file README.md 11 
+   dir src/ 0 
+   file src/main.plum 560 
+   file src/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/leaf.txt 21 
+   file bytes.bin 4 
+   file empty.txt 0 
+1024 0 0
+{"a/b.txt": "dots"}
+archive.untar: '../evil.txt' is an unsafe name: it has a ".." part, which would leave the directory; nothing was unpacked
+archive.untar: '/etc/evil' is an unsafe name: it is an absolute path; nothing was unpacked
+archive.untar: the link 'out' points outside the directory (to '../..'); nothing was unpacked
+archive.untar: the link 'etc' is unsafe: its target is an absolute path; nothing was unpacked
+archive.untar: 'sub/owned' is inside 'sub', which is a link, not a directory; nothing was unpacked
+archive.untar: the link 'sub/z' points through another link ('y'); nothing was unpacked
+archive.untar: the hard link 'h' points to '../../etc/passwd', which isn't a file earlier in the archive; nothing was unpacked
+archive.untar: two entries are named 'readme' (or the same but for case); nothing was unpacked
+archive.untar: 'dev' is an entry of tar type '3' (a device, a FIFO or another kind), which isn't unpacked; nothing was unpacked
+archive.untar: 'a\..\x' is an unsafe name: a backslash, which Windows reads as a separator; nothing was unpacked
+archive.untar: 'C:x' is an unsafe name: a ':', which Windows reads as a drive or a stream; nothing was unpacked
+archive.untar: 'con.txt' is an unsafe name: it uses a device name like CON or NUL; nothing was unpacked
+archive.untar: 'name.' is an unsafe name: a part of it ends with '.' or a space, which Windows drops; nothing was unpacked
+archive.untar: 'a/b' is inside 'a', which is a file, not a directory; nothing was unpacked
+archive.unzip: '../../x.txt' is an unsafe name: it has a ".." part, which would leave the directory; nothing was unpacked
+archive.unzip: the link 'ln' points outside the directory (to '../../etc'); nothing was unpacked
+   symlink out 0 ../..
+archive.unzip: the CRC-32 of 'dir/s.txt' doesn't match: the archive is damaged
+archive.unzip: 'a.txt' uses compression method 12; only stored (0) and deflate (8) are supported
+archive.unzip: 'a.txt' is encrypted, which isn't supported
+archive.unzip: this isn't a zip archive: it has no end of central directory record
+archive.untar: the archive ends inside an entry: it is cut short
+archive.untar: a header's checksum doesn't match: this isn't a tar archive, or it is damaged
+archive.untar: the gzip data: the CRC-32 checksum doesn't match: the data is damaged
+archive.untar: this isn't a tar archive: it is shorter than one header
+archive.unzip: this isn't a zip archive: it doesn't start with a zip header
+archive.untar: this is a zip archive; use unzip
+good 1
+archive.untar: the files are over the limit of 99999 bytes (at 'zeros'); pass a larger limit if the archive is trusted
+archive.unzip: the files are over the limit of 1000 bytes (at 'zeros'); pass a larger limit if the archive is trusted
+archive.untar: the limit must be at least 1 byte, not 0
+archive.tar: '../up.txt' is an unsafe name: it has a ".." part, which would leave the directory
+archive.tar: 'a/' is a directory (it ends with '/'), so its content must be ""
+archive.zip: two entries are named 'a.txt' (or the same but for case)
+archive.zip: the level must be 0 (none) to 9 (smallest), not 10
+archive.tar: '' is an unsafe name: the name is empty

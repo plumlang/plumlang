@@ -1,0 +1,101 @@
+# archive: create and extract files, in every format; what extract
+# refuses leaves nothing behind.
+seed archive
+seed fs
+seed hex
+
+plant top = fs.temp_dir() + "/plum-archive-golden"
+branch remove_tree(path: str) {
+    if fs.is_dir(path) {
+        for name in fs.list(path) {
+            remove_tree(path + "/" + name)
+        }
+    }
+    if fs.exists(path) {
+        fs.remove(path)
+    }
+}
+remove_tree(top)
+fs.make_dir(top)
+plant src = top + "/src"
+fs.make_dir(src)
+fs.make_dir(src + "/notes")
+fs.make_dir(src + "/empty")
+fs.write(src + "/README.md", "# a garden\n")
+fs.write(src + "/notes/plum.txt", "plums ".repeat(1000))
+fs.write(src + "/notes/zero.bin", "")
+
+# everything read back the same, in every format
+branch same(a: str, b: str) -> bool {
+    if fs.is_dir(a) != fs.is_dir(b) {
+        return bad
+    }
+    if not fs.is_dir(a) {
+        return fs.read(a) == fs.read(b)
+    }
+    plant names = fs.list(a)
+    if names != fs.list(b) {
+        return bad
+    }
+    for name in names {
+        if not same(a + "/" + name, b + "/" + name) {
+            return bad
+        }
+    }
+    return good
+}
+for ext in [".tar", ".tar.gz", ".tgz", ".zip", ".ZIP"] {
+    plant file = top + "/made" + ext
+    archive.create(file, src)
+    plant into = top + "/back" + ext
+    drop(ext, archive.extract(file, into), same(src, into))
+    # again, over what is there
+    drop(len(archive.extract(file, into)), same(src, into))
+}
+drop(len(archive.entries(fs.read(top + "/made.zip"))))
+# into a directory that doesn't exist yet, several levels down
+drop(len(archive.extract(top + "/made.tar", top + "/a/b/c")), fs.exists(top + "/a/b/c/notes/plum.txt"))
+
+# refused: nothing is written, not even the directory
+plant evil = top + "/evil.tar.gz"
+fs.write(evil, hex.decode("1f8b08000000000002ffedcd310a83401404d07f144fb031b0e87952580452e92a1e3f1b2b49af20bed7cc30cda4f41896f72795b5c451daaacb79cbea3fabe7aefff6becb7d346d9c609eca6bac97714f6b00000000000000000070455fcb1a586700280000"))
+branch fails(what: () -> list[str]) {
+    try {
+        drop("no error:", what())
+    } catch e: ValueError {
+        drop(e.message.replace(top, "TOP"))
+    } catch e: IOError {
+        drop(e.message.replace(top, "TOP").split(": No ")[0])
+    }
+}
+fails(() => archive.extract(evil, top + "/evil-out"))
+drop(fs.exists(top + "/evil-out"))
+fails(() => archive.extract(top + "/made.tar", top + "/small", limit: 100))
+drop(fs.exists(top + "/small"))
+fs.write(top + "/damaged.zip", hex.decode("504b030414000000080000002100d9ee4d2a0c0000002c01000005000000612e7478744bcc29c84854481c25892001504b030414000000000000002100000000000000000000000000040000006469722f504b0304140000000000000021000bf943560600000006000000090000006469722f732e74787472746f726564504b0102140314000000080000002100d9ee4d2a0c0000002c010000050000000000000000000000800100000000612e747874504b010214031400000000000000210000000000000000000000000004000000000000000000000080012f0000006469722f504b01021403140000000000000021000bf9435606000000060000000900000000000000000000008001510000006469722f732e747874504b050600000000030003009c0000007e0000000000"))
+fails(() => archive.extract(top + "/damaged.zip", top + "/damaged"))
+drop(fs.exists(top + "/damaged"))
+# a directory in the way of a file
+fs.make_dir(top + "/clash")
+fs.make_dir(top + "/clash/README.md")
+fails(() => archive.extract(top + "/made.tar", top + "/clash"))
+drop(fs.exists(top + "/clash/notes"))
+fails(() => archive.extract(top + "/missing.tar", top + "/x"))
+fails(() => archive.extract("", top + "/x"))
+
+branch create_fails(what: () -> none) {
+    try {
+        what()
+        drop("no error")
+    } catch e: ValueError {
+        drop(e.message.replace(top, "TOP"))
+    } catch e: IOError {
+        drop(e.message.replace(top, "TOP"))
+    }
+}
+create_fails(() => archive.create(top + "/made.rar", src))
+create_fails(() => archive.create(top + "/x.zip", top + "/no-such-dir"))
+create_fails(() => archive.create(top + "/x.zip", src, level: -1))
+drop(fs.exists(top + "/x.zip"))
+
+remove_tree(top)

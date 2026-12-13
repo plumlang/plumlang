@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_archive.plum:4: ValueError: archive.tar: '../../etc/cron.d/job' is an unsafe name: it has a ".." part, which would leave the directory
+  in <main>, line 4
