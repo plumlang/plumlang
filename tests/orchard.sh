@@ -217,8 +217,24 @@ check "a bad range"                     1 "E0907" err -- add colors@^x
 # Search, and publishing's link.
 check "search by keyword"               0 "^hello-orchard 1.1.0  A friendly greeting" out -- search greeting
 check "search finds nothing"            0 "no packages match" out -- search zebra
-cd "$P/hello-orchard-1.0.0" || exit 1
-check "publish prints the link"         0 "issues/new?template=publish.yml&title=Publish%20hello-orchard%201.0.0&package=hello-orchard&repository=https%3A%2F%2Fgithub.com%2Fplumlang%2Fregistry&tag=v1.0.0" out -- publish
+# A repository that holds one package at its top: the tag is vVERSION.
+# Another that holds several: the link names the package's directory, and
+# the tag is NAME-vVERSION.
+cp -R "$P/hello-orchard-1.0.0" "$tmp/top"
+mkdir -p "$tmp/top/.git"
+mono="$tmp/mono"
+mkdir -p "$mono/.git" "$mono/packages"
+cp -R "$P/hello-orchard-1.0.0" "$mono/packages/hello-orchard"
+cd "$tmp/top" || exit 1
+check "publish prints the link"         0 "issues/new?template=publish.yml&title=Publish%20hello-orchard%201.0.0&package=hello-orchard&repository=https%3A%2F%2Fgithub.com%2Fplumlang%2Fregistry&tag=v1.0.0$" out -- publish
+expect "no directory at the top"        sh -c "! grep -q 'directory=' '$tmp/out.txt'"
+cd "$mono/packages/hello-orchard" || exit 1
+check "publish from a subdirectory"     0 "&tag=hello-orchard-v1.0.0&directory=packages%2Fhello-orchard$" out -- publish
+check "the tag to push"                 0 "git tag hello-orchard-v1.0.0 && git push origin hello-orchard-v1.0.0" out -- publish
+check "--tag still overrides"           0 "&tag=v9.0.0&directory=packages%2Fhello-orchard$" out -- publish --tag v9.0.0
+check "--directory overrides"           0 "&tag=hello-orchard-v1.0.0&directory=lib%2Fhello$" out -- publish --directory lib/hello/
+check "a bad --directory"               2 "isn't a path from the top" err -- publish --directory ../hello
+check "publish's options"               2 "takes only --tag TAG and --directory DIR" err -- publish --tags v1
 cd "$app" || exit 1
 
 # ---- plum package refuses what can't be published ----

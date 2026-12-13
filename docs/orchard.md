@@ -219,6 +219,7 @@ search.json                    every package, for search and the website
   "owners": ["ada"],
   "description": "Forecasts from open weather APIs",
   "repository": "https://github.com/ada/weather",
+  "directory": "weather",
   "keywords": ["weather", "http"],
   "versions": [
     {
@@ -227,20 +228,25 @@ search.json                    every package, for search and the website
       "dependencies": {"colors": "^1.0"},
       "plum": ">=0.1",
       "published": "2026-11-15T10:00:00Z",
-      "yanked": false
+      "yanked": false,
+      "tag": "weather-v1.2.0"
     }
   ]
 }
 ```
 
 `owners` are GitHub logins: the first publisher owns the name, and only
-owners publish new versions or yank. `plum` reads `name` and `versions`;
-the rest is for people and the website.
+owners publish new versions or yank. `directory` is there only for a
+package that isn't at the top of its repository: its path from the top,
+as the latest publish named it. Each version's `tag` is the tag it was
+built from (versions published before it was recorded have none). `plum`
+reads `name` and `versions`; the rest is for people and the website, which
+links to `https://github.com/OWNER/REPO/tree/TAG/DIRECTORY`.
 
 ### search.json
 
 ```json
-{"packages": [{"name": "weather", "version": "1.2.0", "description": "...", "keywords": ["weather"]}]}
+{"packages": [{"name": "weather", "version": "1.2.0", "description": "...", "keywords": ["weather"], "repository": "https://github.com/ada/weather", "directory": "weather"}]}
 ```
 
 `version` is the newest version that isn't yanked. `plum search` matches
@@ -281,15 +287,43 @@ writing anything; then the unpacked `plum.toml`.
    It writes `NAME-VERSION.plumpkg` and prints its sha256.
 3. Tag the release in your repository and push the tag.
 4. `plum publish` (or `plum publish --tag TAG`; the default is
-   `vVERSION`) runs the same checks and prints a link that opens a
+   `vVERSION`, or `NAME-vVERSION` for a package below the top of its
+   repository) runs the same checks and prints a link that opens a
    prefilled publish request on plumlang/registry: the package, the
-   repository and the tag. Submit it while signed in to GitHub.
+   repository, the tag, and the package's directory if it isn't at the
+   top. Submit it while signed in to GitHub.
 
 A workflow in plumlang/registry checks out the tag, runs the latest
-released `plum package` on it, checks that the name is free (or that you
+released `plum package` on it (in the package's directory), checks that the name is free (or that you
 own it) and that the version is new and higher than the last, then
 commits the bundle and the index, and replies on the issue. The bundle
 Orchard serves is the one it built, not one you uploaded.
+
+### Several packages in one repository
+
+A repository can hold many packages, one directory each, each with its
+own `plum.toml` whose `repository` is the repository's URL:
+
+```text
+packages/                 https://github.com/plumlang/packages
+  slugify/plum.toml       name = "slugify"
+  weather/plum.toml       name = "weather"
+```
+
+Each package is published on its own. Run `plum publish` in the
+package's directory: it finds the top of the repository (the nearest
+directory above with a `.git`), puts the package's directory
+(`slugify`) in the link, and suggests the tag `NAME-vVERSION`
+(`slugify-v1.0.0`), so every package has its own tags. `--tag TAG` still
+chooses another tag, and `--directory DIR` another directory (a path from
+the top, for when `plum publish` runs outside a git checkout).
+
+The registry checks the directory: a relative path of plain parts (no
+`..`, no leading `/`, no backslashes, no parts starting with `.`), with no
+symbolic link on the way or in the package, and a `plum.toml`. It runs
+`plum package` there, and records the directory in the index.
+[plumlang/packages](https://github.com/plumlang/packages) is such a
+repository, with a script that tags a package and opens its request.
 
 **Yanking.** An owner opens a "yank" issue on plumlang/registry. The
 version stays installable from lock files that already have it, but is

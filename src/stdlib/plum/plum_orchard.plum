@@ -677,12 +677,36 @@ branch cmd_package(args: list[str]) {
     drop("  sha256 {hash.sha256(b.text)}")
 }
 
+# Where the working directory is in its git repository: "" at the top (or
+# outside a repository), else like "packages/weather". The top is the
+# nearest directory above that has a .git (a directory, or a worktree's file).
+branch repository_prefix() -> str {
+    plant parts = os.cwd().replace("\\", "/").split("/").filter((p) => p != "")
+    plant absolute = os.cwd().starts_with("/")
+    plant n = len(parts)
+    while n > 0 {
+        plant top = (if absolute { "/" } else { "" }) + parts[0..n].join("/")
+        if fs.exists(top + "/.git") {
+            return parts[n..len(parts)].join("/")
+        }
+        n -= 1
+    }
+    return ""
+}
+
 branch cmd_publish(args: list[str]) {
     plant tag: str? = none
-    if len(args) == 2 and args[0] == "--tag" {
-        tag = args[1]
-    } else if len(args) > 0 {
-        throw fail("", "`plum publish` takes only --tag TAG", "plum publish --tag v1.2.0")
+    plant directory: str? = none
+    plant i = 0
+    while i < len(args) {
+        if i + 1 < len(args) and args[i] == "--tag" {
+            tag = args[i + 1]
+        } else if i + 1 < len(args) and args[i] == "--directory" {
+            directory = args[i + 1]
+        } else {
+            throw fail("", "`plum publish` takes only --tag TAG and --directory DIR", "plum publish --tag v1.2.0")
+        }
+        i += 2
     }
     plant manifest = pkg.manifest(".")
     plant repository = manifest.get("repository").str() ?? ""
@@ -694,9 +718,25 @@ branch cmd_publish(args: list[str]) {
         )
     }
     plant b = build_bundle(".")
-    plant release = tag ?? "v{b.version}"
+    # A package below the top of its repository: the request names its
+    # directory, and its tags are NAME-vVERSION, so the repository can hold
+    # many packages.
+    plant dir = directory ?? repository_prefix()
+    while dir.ends_with("/") {
+        dir = dir[0..len(dir) - 1]
+    }
+    if dir != "" and (dir.starts_with("/") or dir.contains("\\") or dir.split("/").any((p) => p == "" or p.starts_with("."))) {
+        throw fail("", "--directory '{dir}' isn't a path from the top of the repository", "like packages/weather: no '..', '.' or leading '/'")
+    }
+    plant release = tag ?? (if dir == "" { "v{b.version}" } else { "{b.name}-v{b.version}" })
     plant link = "{REGISTRY}/issues/new?template=publish.yml" + "&title=" + "Publish {b.name} {b.version}".url_encode() + "&package=" + b.name.url_encode() + "&repository=" + repository.url_encode() + "&tag=" + release.url_encode()
+    if dir != "" {
+        link = link + "&directory=" + dir.url_encode()
+    }
     drop("{b.name} {b.version} is ready: {len(b.files)} files, {b.text.byte_len()} bytes, sha256 {hash.sha256(b.text)}")
+    if dir != "" {
+        drop("It is in the directory {dir} of its repository.")
+    }
     drop("")
     drop("1. Push the tag {release} to {repository}:")
     drop("     git tag {release} && git push origin {release}")
