@@ -81,6 +81,7 @@ static void print_help(FILE *out) {
           "  plum test [paths...]        Run the tests: test_ functions in *_test.plum files\n"
           "    --filter TEXT             ...only those whose name contains TEXT\n"
           "    --json                    ...and report as JSON\n"
+          "    --coverage[=lcov FILE]    ...and show which lines of your code ran (LCOV to FILE)\n"
           "  plum repl                   Type and run code interactively (also plain `plum`)\n"
           "  plum explain <code>         Explain an error code in full, like E0402\n"
           "  plum lsp                    The language server, for editors (docs/lsp.md)\n"
