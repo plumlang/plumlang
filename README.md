@@ -132,13 +132,14 @@ requests a second on one thread, and 10,000 idle connections open in 0.16 s.
 
 ## Releases
 
-The current release, **2.3.0**, is on [Releases](https://github.com/plumlang/plumlang/releases):
+The current release, **2.4.0**, is on [Releases](https://github.com/plumlang/plumlang/releases):
 eight builds for Linux, macOS and Windows, with `SHA256SUMS` and build
 attestations, plus the WebAssembly build on npm and a container image on
-[Docker Hub](https://hub.docker.com/r/elixpo/plumlang). It is the fast-VM
-release: about 2.2 times as fast as 2.2.0 on the benchmarks, with `plum new`
-to start a project. The next milestone is
-[2.4: Language polish](https://github.com/plumlang/plumlang/milestone/11). Changes are
+[Docker Hub](https://hub.docker.com/r/elixpo/plumlang). It is the
+language-polish release: tuples, `throw` as an expression, ranges that count
+down or step, raw strings, one-line `match`, the list helpers people reach for
+first, clearer errors, and a fix for header injection in `net.http`. The next
+milestone is [2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9). Changes are
 recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap
@@ -151,7 +152,7 @@ next is staged in milestones, each a set of issues with a "done when":
 | [2.2: Ship and polish](https://github.com/plumlang/plumlang/milestone/7) | The 2.2.0 release, `plum test`, a deeper language server, benchmarks in CI |
 | [2.3: Fast VM](https://github.com/plumlang/plumlang/milestone/8) | Typed opcodes, fixed field offsets, cheaper calls: at least 5x Python |
 | [2.4: Language polish](https://github.com/plumlang/plumlang/milestone/11) | `throw` as an expression, tuples, ranges that count down, raw strings, list helpers, clearer errors |
-| [2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9) | `regex`, `datetime`, `process`, a C FFI, embedding, Orchard 1.0, `plum doc` |
+| [2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9) | `regex`, `datetime`, `process`, `crypto` and a dozen more modules, a C FFI, embedding, Orchard 1.0, `plum doc` |
 | [3.0: Native and ready](https://github.com/plumlang/plumlang/milestone/10) | A native compiler, multicore tasks, a debugger and profiler, a frozen spec |
 
 [#137](https://github.com/plumlang/plumlang/issues/137) is the checklist for
@@ -185,7 +186,7 @@ calling Plumlang ready for production; the whole roadmap is
 | **In JavaScript** | [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang) on npm: run, check and format Plumlang in Node or the browser (WebAssembly). |
 | **CI** | [setup-plum](https://github.com/plumlang/setup-plum): `uses: plumlang/setup-plum@v1` installs a verified `plum` in GitHub Actions. |
 | **Packages** | [Orchard](https://plum.elixpo.com/packages/), the package registry: `plum search`, `plum add NAME`. The project's own packages are in [plumlang/packages](https://github.com/plumlang/packages), starting with [`slugify`](https://github.com/plumlang/packages/tree/main/slugify). |
-| **pre-commit** | `plum-fmt` and `plum-check` hooks for [pre-commit](https://pre-commit.com), from the release after 2.3.0; see [docs/pre-commit.md](docs/pre-commit.md). |
+| **pre-commit** | `plum-fmt` and `plum-check` hooks for [pre-commit](https://pre-commit.com), from 2.4.0; see [docs/pre-commit.md](docs/pre-commit.md). |
 | **Packages** | [Orchard](https://plum.elixpo.com/packages/), the package index: `plum add`, `plum publish`. |
 | **Examples** | Plumlang on [Rosetta Code](https://rosettacode.org/wiki/Category:Plumlang), starting with [Hello world](https://rosettacode.org/wiki/Hello_world/Text#Plumlang) and [FizzBuzz](https://rosettacode.org/wiki/FizzBuzz#Plumlang); listed on [PLDB](https://pldb.io/concepts/plumlang.html). |
 | **Try it online** | The [playground](https://plum.elixpo.com/playground/) (with "Open in CodePen"), and soon [Attempt This Online](https://github.com/attempt-this-online/attempt-this-online/pull/176) (in review). |
