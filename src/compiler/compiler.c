@@ -758,6 +758,58 @@ static void patch_jumps(Compiler *c, Jumps *jumps, PlumSpan span) {
     plum_array_free(jumps);
 }
 
+/*
+ * a == b where a or b is an optional object of a tree with equals (T? and
+ * T, or T? and T?): none equals only none, and two objects compare with
+ * a.equals(b), as T == T does (#283). False if this isn't such a case.
+ */
+static bool optional_equals(Compiler *c, const PlumExpr *l, const PlumExpr *r, uint32_t line) {
+    bool l_opt = ty_is(l->ty, PLUM_TY_OPTIONAL), r_opt = ty_is(r->ty, PLUM_TY_OPTIONAL);
+    if (!l_opt && !r_opt) {
+        return false;
+    }
+    const PlumTy *lt = l_opt ? l->ty->as.elem : l->ty;
+    const PlumTy *rt = r_opt ? r->ty->as.elem : r->ty;
+    if (lt == NULL || rt == NULL || rt->kind == PLUM_TY_NONE ||
+        (lt->kind != PLUM_TY_TREE && lt->kind != PLUM_TY_TRAIT)) {
+        return false;
+    }
+    const PlumBranch *equals = method_decl(lt->as.decl, "equals", 0);
+    if (equals == NULL || equals->ty == NULL || equals->ty->as.func.param_count != 1 ||
+        !plum_ty_assignable(rt, equals->ty->as.func.params[0].ty)) {
+        return false;
+    }
+    int saved = c->fs->next_slot;
+    uint16_t a = new_local(c, NULL, l->span);
+    uint16_t b = new_local(c, NULL, r->span);
+    compile_expr(c, l);
+    op1(c, PLUM_OP_SET_LOCAL, a, line);
+    compile_expr(c, r);
+    op1(c, PLUM_OP_SET_LOCAL, b, line);
+    /* a is none: the result is whether b is too */
+    op1(c, PLUM_OP_GET_LOCAL, a, line);
+    op(c, PLUM_OP_IS_NONE, line);
+    size_t a_there = emit_jump(c, PLUM_OP_JUMP_IF_FALSE, line);
+    op1(c, PLUM_OP_GET_LOCAL, b, line);
+    op(c, PLUM_OP_IS_NONE, line);
+    size_t done1 = emit_jump(c, PLUM_OP_JUMP, line);
+    patch_jump(c, a_there, l->span);
+    /* b is none and a isn't: bad */
+    op1(c, PLUM_OP_GET_LOCAL, b, line);
+    op(c, PLUM_OP_IS_NONE, line);
+    size_t b_there = emit_jump(c, PLUM_OP_JUMP_IF_FALSE, line);
+    op(c, PLUM_OP_FALSE, line);
+    size_t done2 = emit_jump(c, PLUM_OP_JUMP, line);
+    patch_jump(c, b_there, r->span);
+    op1(c, PLUM_OP_GET_LOCAL, a, line);
+    op1(c, PLUM_OP_GET_LOCAL, b, line);
+    op2(c, PLUM_OP_INVOKE, method_id(c, "equals"), 1, line);
+    patch_jump(c, done1, l->span);
+    patch_jump(c, done2, r->span);
+    c->fs->next_slot = saved;
+    return true;
+}
+
 static void compile_binary(Compiler *c, const PlumExpr *e) {
     PlumTokenKind tok = e->as.binary.op;
     const PlumExpr *l = e->as.binary.left, *r = e->as.binary.right;
@@ -796,6 +848,12 @@ static void compile_binary(Compiler *c, const PlumExpr *e) {
             compile_expr(c, l);
             compile_expr(c, r);
             op2(c, PLUM_OP_INVOKE, method_id(c, "equals"), 1, line);
+            if (!eq) {
+                op(c, PLUM_OP_NOT, line);
+            }
+            return;
+        }
+        if (optional_equals(c, l, r, line)) {
             if (!eq) {
                 op(c, PLUM_OP_NOT, line);
             }

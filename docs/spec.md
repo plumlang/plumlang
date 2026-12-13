@@ -1009,7 +1009,9 @@ Some methods the language calls itself:
   prints as `<TreeName>`.
 - `equals(other: T) -> bool`, where `T` is the tree or one it extends, is
   what `a == b` and `a != b` mean when `a`'s type is a tree with
-  `equals` (trait `Equal`). Without it, `==` asks whether both are the
+  `equals` (trait `Equal`). Either side may be optional (`T?`, as
+  `find(1) == C(1)`): `none` equals only `none`, and two objects compare
+  with `equals`. Without it, `==` asks whether both are the
   same object. In a list whose item type has `equals` (also lists of
   such lists), `contains`, `index_of`, `x in list` and `==` between
   lists use it too, calling each item's `equals`. Elsewhere in
