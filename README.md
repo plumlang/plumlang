@@ -184,6 +184,7 @@ calling Plumlang ready for production; the whole roadmap is
 | **Highlighting on the web** | [highlightjs-plum](https://github.com/plumlang/highlightjs-plum) for highlight.js (npm `@plumlang/highlightjs-plum`, listed in highlight.js's [supported languages](https://github.com/highlightjs/highlight.js/blob/main/SUPPORTED_LANGUAGES.md)) and [pygments-plum](https://github.com/plumlang/pygments-plum) for Pygments, Sphinx and MkDocs (PyPI `pygments-plum`). |
 | **In JavaScript** | [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang) on npm: run, check and format Plumlang in Node or the browser (WebAssembly). |
 | **CI** | [setup-plum](https://github.com/plumlang/setup-plum): `uses: plumlang/setup-plum@v1` installs a verified `plum` in GitHub Actions. |
+| **Packages** | [Orchard](https://plum.elixpo.com/packages/), the package registry: `plum search`, `plum add NAME`. The project's own packages are in [plumlang/packages](https://github.com/plumlang/packages), starting with [`slugify`](https://github.com/plumlang/packages/tree/main/slugify). |
 | **pre-commit** | `plum-fmt` and `plum-check` hooks for [pre-commit](https://pre-commit.com), from the release after 2.3.0; see [docs/pre-commit.md](docs/pre-commit.md). |
 | **Packages** | [Orchard](https://plum.elixpo.com/packages/), the package index: `plum add`, `plum publish`. |
 | **Examples** | Plumlang on [Rosetta Code](https://rosettacode.org/wiki/Category:Plumlang), starting with [Hello world](https://rosettacode.org/wiki/Hello_world/Text#Plumlang) and [FizzBuzz](https://rosettacode.org/wiki/FizzBuzz#Plumlang); listed on [PLDB](https://pldb.io/concepts/plumlang.html). |
@@ -216,6 +217,7 @@ Published packages (the full list is at [plum.elixpo.com/docs/ecosystem](https:/
 | [plumlang](https://github.com/plumlang/plumlang) | The language: compiler, virtual machine, standard library, language server, specification and tests (this repository). |
 | [plum.elixpo](https://github.com/plumlang/plum.elixpo) | The website at plum.elixpo.com: documentation, packages and the playground. |
 | [registry](https://github.com/plumlang/registry) | Orchard, the package index. |
+| [packages](https://github.com/plumlang/packages) | Packages kept by the project, one directory each, published on Orchard. |
 | [branding](https://github.com/plumlang/branding) | Logos, icons, colours and the VS Code extension. |
 | [tree-sitter-plum](https://github.com/plumlang/tree-sitter-plum) | The Tree-sitter grammar. |
 | [zed-plum](https://github.com/plumlang/zed-plum) | The Zed extension. |
