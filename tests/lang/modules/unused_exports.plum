@@ -1,0 +1,7 @@
+# command: check
+# exit: 0
+# A module's public root constants and variables aren't "never used" (W0502):
+# other modules import them (#284). Its unused locals still are.
+seed ./lib/limits
+
+drop(limits.MAX_ITEMS, limits.default_name, limits.clamp(12))
