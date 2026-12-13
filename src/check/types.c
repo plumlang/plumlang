@@ -140,7 +140,7 @@ bool plum_tree_extends(const PlumSymbol *decl, const PlumSymbol *ancestor) {
     bool found = false;
     for (size_t i = 0; i < all.len && !found; i++) {
         found = same_decl(all.items[i], ancestor) || (builtin_error && all.items[i]->decl == NULL &&
-                                             all.items[i]->kind == PLUM_SYM_TREE);
+                                                      all.items[i]->kind == PLUM_SYM_TREE);
     }
     plum_array_free(&all);
     return found;
