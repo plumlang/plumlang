@@ -577,6 +577,7 @@ static void walk_expr(Walk *w, const PlumExpr *e) {
     case PLUM_EXPR_RANGE:
         walk_expr(w, e->as.range.low);
         walk_expr(w, e->as.range.high);
+        walk_expr(w, e->as.range.step);
         break;
     case PLUM_EXPR_IS:
     case PLUM_EXPR_AS:

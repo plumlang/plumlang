@@ -1,0 +1,2 @@
+tests/lang/control/for_step_zero.plum:11: ValueError: a range's step can't be 0: 0..10 step 0
+  in <main>, line 11

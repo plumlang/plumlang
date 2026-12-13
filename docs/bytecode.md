@@ -133,6 +133,12 @@ the body while the new `i` is still in the range, so each time round runs
 one loop instruction. It checks before adding, so a range ending at the
 largest int (`a..=b`) cannot overflow.
 
+A range with a step, `for i in a..b step s`, keeps the step in a third
+slot and uses `FOR_STEP` and `FOR_STEP_NEXT` instead, which go up or down
+by the step's sign; a step of 0 is a `ValueError` in `FOR_STEP`. A plain
+range keeps the two instructions above, so it costs nothing extra.
+`list(a..b step s)` passes the step to `CALL_BUILTIN` as a fourth value.
+
 ## Superinstructions
 
 Counting the instruction pairs the benchmarks and examples run (a build
@@ -302,113 +308,122 @@ from `src/compiler/opcodes.h` by `make bytecode-doc`; `make test` checks it.
 | 97 | `TO_STRING` | 1 | text of the top value, with format constant [a] (0xFFFF: none) |
 | 98 | `TO_STRING_SIZED` | 2 | text of the value under [b] ints, by format [a] with {} for them |
 | 99 | `BUILD_STRING` | 1 | join the top [a] strings |
-| 100 | `APPEND_LOCAL` | 2 | str local [a] += the top [b] strings, in place if it has one owner |
-| 101 | `APPEND_GLOBAL` | 2 | str global [a] += the top [b] strings, in place if it has one owner |
-| 102 | `BUILD_MAP` | 1 | a map of the top [a] key, value pairs |
-| 103 | `INDEX_STR` | 0 | the character at str[index], or an index error |
-| 104 | `INDEX_MAP` | 0 | map[key], or a missing-key error |
-| 105 | `BUILD_LIST` | 1 | a list of the top [a] values |
-| 106 | `INDEX_LIST` | 0 | list[index], or an index error |
-| 107 | `INDEX_LIST_L` | 1 | local [a][index] for a list in a local, which isn't pushed or counted |
-| 108 | `INDEX_LIST_LL` | 2 | local [a][local [b]] for a list and an int in locals, nothing counted |
-| 109 | `LEN_L` | 1 | len() of the str, list, map or set in local [a], which isn't pushed or counted |
-| 110 | `SLICE` | 1 | list or str [low..high] (..= if [a]) as a new one |
-| 111 | `CONTAINS` | 0 | item in collection |
-| 112 | `CONCAT_LIST` | 0 | a + b for lists |
-| 113 | `METHOD` | 2 | call method [a] with [b] arguments on the value under them |
-| 114 | `METHOD_LOCAL` | 3 | call method [b] with [c] arguments on local [a] in place |
-| 115 | `METHOD_GLOBAL` | 3 | call method [b] with [c] arguments on global [a] in place |
-| 116 | `METHOD_CAPTURE` | 3 | call method [b] with [c] arguments on captured variable [a] in place |
-| 117 | `SET_INDEX_LOCAL` | 1 | local [a][index] = value, in place |
-| 118 | `SET_INDEX_GLOBAL` | 1 | global [a][index] = value, in place |
-| 119 | `SET_INDEX_CAPTURE` | 1 | captured variable [a][index] = value, in place |
-| 120 | `SET_PATH_LOCAL` | 2 | local [a], [b] keys down: set the item, copying shared levels |
-| 121 | `SET_PATH_GLOBAL` | 2 | global [a], [b] keys down: set the item, copying shared levels |
-| 122 | `SET_PATH_CAPTURE` | 2 | captured variable [a], [b] keys down: set the item |
-| 123 | `SET_PATH_FIELD` | 2 | object.field [a], [b] keys down: set the item, copying shared levels |
-| 124 | `FOR_EACH2` | 3 | next position and item of local [a] into locals [b], [b+1], or jump [c] |
-| 125 | `NEW_OBJECT` | 2 | an object of tree constant [a] from its [b] fields on the stack |
-| 126 | `GET_FIELD` | 1 | field [a] of the object on top |
-| 127 | `SET_FIELD` | 1 | object.field [a] = value (shared: every holder sees it) |
-| 128 | `GET_FIELD_L` | 2 | field [b] of the object in local [a] |
-| 129 | `SET_FIELD_L` | 2 | pop into field [b] of the object in local [a] |
-| 130 | `FIELD_ADD_INT_K` | 3 | int field [b] of the object in local [a] += int constant [c] |
-| 131 | `FIELD_SUB_INT_K` | 3 | int field [b] of the object in local [a] -= int constant [c] |
-| 132 | `FIELD_ADD_INT_L` | 3 | int field [b] of the object in local [a] += int local [c] |
-| 133 | `FIELD_SUB_INT_L` | 3 | int field [b] of the object in local [a] -= int local [c] |
-| 134 | `FIELD_ADD_FLOAT_K` | 3 | float field [b] of the object in local [a] += float constant [c] |
-| 135 | `FIELD_SUB_FLOAT_K` | 3 | float field [b] of the object in local [a] -= float constant [c] |
-| 136 | `FIELD_ADD_FLOAT_L` | 3 | float field [b] of the object in local [a] += float local [c] |
-| 137 | `FIELD_SUB_FLOAT_L` | 3 | float field [b] of the object in local [a] -= float local [c] |
-| 138 | `IS_TREE` | 1 | is the top value an object of tree constant [a] or one extending it |
-| 139 | `WEAK` | 0 | the top value as a weak reference (an object's weak box; none stays none) |
-| 140 | `UNWEAK` | 0 | a weak reference's object, or none if it is gone |
-| 141 | `IS_TRAIT` | 1 | does the top value's tree have the trait named by constant [a] |
-| 142 | `INVOKE` | 2 | call method [a] of the object under [b] arguments, the object as self |
-| 143 | `INVOKE_FROM` | 3 | call tree constant [a]'s method [b] (super, init) with [c] arguments |
-| 144 | `CALL_METHOD` | 2 | call program method [a], found when compiling, the object under [b] args |
-| 145 | `EQ` | 0 | a == b, for any two values |
-| 146 | `NE` | 0 | a != b, for any two values |
-| 147 | `NOT` | 0 | not a |
-| 148 | `IS_NONE` | 0 | a == none |
-| 149 | `JUMP` | 1 | jump forward [a] bytes |
-| 150 | `JUMP_IF_FALSE` | 1 | pop; jump forward [a] bytes if bad |
-| 151 | `JUMP_IF_FALSE_KEEP` | 1 | jump forward [a] bytes if bad, keeping the value |
-| 152 | `JUMP_IF_TRUE_KEEP` | 1 | jump forward [a] bytes if good, keeping the value |
-| 153 | `JUMP_IF_NOT_NONE_KEEP` | 1 | jump forward [a] bytes unless none, keeping the value |
-| 154 | `JUMP_IF_NONE_KEEP` | 1 | jump forward [a] bytes if none, keeping the value |
-| 155 | `JUMP_IF_NOT_LT_INT` | 1 | pop two ints; jump forward [a] bytes unless a < b |
-| 156 | `JUMP_IF_NOT_LE_INT` | 1 | pop two ints; jump forward [a] bytes unless a <= b |
-| 157 | `JUMP_IF_NOT_GT_INT` | 1 | pop two ints; jump forward [a] bytes unless a > b |
-| 158 | `JUMP_IF_NOT_GE_INT` | 1 | pop two ints; jump forward [a] bytes unless a >= b |
-| 159 | `JUMP_IF_NOT_EQ_INT` | 1 | pop two ints; jump forward [a] bytes unless a == b |
-| 160 | `JUMP_IF_NOT_NE_INT` | 1 | pop two ints; jump forward [a] bytes unless a != b |
-| 161 | `JUMP_IF_NOT_LT_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a < b |
-| 162 | `JUMP_IF_NOT_LE_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a <= b |
-| 163 | `JUMP_IF_NOT_GT_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a > b |
-| 164 | `JUMP_IF_NOT_GE_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a >= b |
-| 165 | `JUMP_IF_NOT_EQ_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a == b |
-| 166 | `JUMP_IF_NOT_NE_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a != b |
-| 167 | `JUMP_IF_NOT_LT_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a < constant [a] |
-| 168 | `JUMP_IF_NOT_LE_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a <= constant [a] |
-| 169 | `JUMP_IF_NOT_GT_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a > constant [a] |
-| 170 | `JUMP_IF_NOT_GE_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a >= constant [a] |
-| 171 | `JUMP_IF_NOT_EQ_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a == constant [a] |
-| 172 | `JUMP_IF_NOT_NE_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a != constant [a] |
-| 173 | `JUMP_IF_NOT_LT_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a < constant [a] |
-| 174 | `JUMP_IF_NOT_LE_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a <= constant [a] |
-| 175 | `JUMP_IF_NOT_GT_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a > constant [a] |
-| 176 | `JUMP_IF_NOT_GE_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a >= constant [a] |
-| 177 | `JUMP_IF_NOT_EQ_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a == constant [a] |
-| 178 | `JUMP_IF_NOT_NE_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a != constant [a] |
-| 179 | `JUMP_IF_NOT_LT_INT_LK` | 3 | jump [c] unless int local [a] < [b] |
-| 180 | `JUMP_IF_NOT_LE_INT_LK` | 3 | jump [c] unless int local [a] <= [b] |
-| 181 | `JUMP_IF_NOT_GT_INT_LK` | 3 | jump [c] unless int local [a] > [b] |
-| 182 | `JUMP_IF_NOT_GE_INT_LK` | 3 | jump [c] unless int local [a] >= [b] |
-| 183 | `JUMP_IF_NOT_EQ_INT_LK` | 3 | jump [c] unless int local [a] == [b] |
-| 184 | `JUMP_IF_NOT_NE_INT_LK` | 3 | jump [c] unless int local [a] != [b] |
-| 185 | `JUMP_IF_NOT_MOD_EQ0_LK` | 3 | jump [c] unless int local [a] % [b] == 0, [b] above 0 |
-| 186 | `JUMP_IF_NOT_MOD_NE0_LK` | 3 | jump [c] unless int local [a] % [b] != 0, [b] above 0 |
-| 187 | `LOOP` | 1 | jump back [a] bytes |
-| 188 | `LOOP_IF_LT_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] < [b] |
-| 189 | `LOOP_IF_LE_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] <= [b] |
-| 190 | `LOOP_IF_GT_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] > [b] |
-| 191 | `LOOP_IF_GE_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] >= [b] |
-| 192 | `LOOP_IF_EQ_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] == [b] |
-| 193 | `LOOP_IF_NE_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] != [b] |
-| 194 | `FOR_RANGE` | 3 | jump forward [c] if local [a] is past local [a+1] (<, or <= if [b]) |
-| 195 | `TRY` | 1 | until END_TRY: on an error, unwind and jump forward [a] with the error pushed |
-| 196 | `END_TRY` | 1 | the last [a] tries are over |
-| 197 | `THROW` | 0 | throw the error on top |
-| 198 | `CALL` | 1 | call the function under [a] arguments |
-| 199 | `CALL_GLOBAL` | 2 | call the function in global [a] with the [b] arguments on top |
-| 200 | `CALL_SELF` | 1 | call the running function with the [a] arguments on top |
-| 201 | `TAIL_SELF` | 1 | return what the running function returns for the [a] arguments on top |
-| 202 | `CALL_BUILTIN` | 2 | call built-in [a] with [b] arguments |
-| 203 | `SPAWN` | 1 | a task running the function under [a] arguments; push the task |
-| 204 | `CALL_NATIVE` | 2 | call standard-library function [a] with [b] arguments |
-| 205 | `RETURN` | 0 | return the top value |
-| 206 | `RETURN_LOCAL` | 1 | return local slot [a] |
-| 207 | `RETURN_ADD_INT` | 0 | return a + b |
-| 208 | `RETURN_NONE` | 0 | return none |
+| 100 | `BUILD_TEXT` | 2 | join the top [a] values as text: constant [b] says each one's type (s str, i int, b bool) |
+| 101 | `APPEND_LOCAL` | 2 | str local [a] += the top [b] strings, in place if it has one owner |
+| 102 | `APPEND_GLOBAL` | 2 | str global [a] += the top [b] strings, in place if it has one owner |
+| 103 | `BUILD_MAP` | 1 | a map of the top [a] key, value pairs |
+| 104 | `INDEX_STR` | 0 | the character at str[index], or an index error |
+| 105 | `INDEX_MAP` | 0 | map[key], or a missing-key error |
+| 106 | `BUILD_LIST` | 1 | a list of the top [a] values |
+| 107 | `INDEX_LIST` | 0 | list[index], or an index error |
+| 108 | `INDEX_LIST_L` | 1 | local [a][index] for a list in a local, which isn't pushed or counted |
+| 109 | `INDEX_LIST_LL` | 2 | local [a][local [b]] for a list and an int in locals, nothing counted |
+| 110 | `LEN_L` | 1 | len() of the str, list, map or set in local [a], which isn't pushed or counted |
+| 111 | `SLICE` | 1 | list or str [low..high] (..= if [a]) as a new one |
+| 112 | `CONTAINS` | 0 | item in collection |
+| 113 | `CONCAT_LIST` | 0 | a + b for lists |
+| 114 | `METHOD` | 2 | call method [a] with [b] arguments on the value under them |
+| 115 | `METHOD_LOCAL` | 3 | call method [b] with [c] arguments on local [a] in place |
+| 116 | `METHOD_GLOBAL` | 3 | call method [b] with [c] arguments on global [a] in place |
+| 117 | `METHOD_CAPTURE` | 3 | call method [b] with [c] arguments on captured variable [a] in place |
+| 118 | `SET_INDEX_LOCAL` | 1 | local [a][index] = value, in place |
+| 119 | `SET_INDEX_GLOBAL` | 1 | global [a][index] = value, in place |
+| 120 | `SET_INDEX_CAPTURE` | 1 | captured variable [a][index] = value, in place |
+| 121 | `SET_PATH_LOCAL` | 2 | local [a], [b] keys down: set the item, copying shared levels |
+| 122 | `SET_PATH_GLOBAL` | 2 | global [a], [b] keys down: set the item, copying shared levels |
+| 123 | `SET_PATH_CAPTURE` | 2 | captured variable [a], [b] keys down: set the item |
+| 124 | `SET_PATH_FIELD` | 2 | object.field [a], [b] keys down: set the item, copying shared levels |
+| 125 | `METHOD_PATH_FIELD` | 3 | method [b] on the item [c / 256] keys into object.field [a], [c % 256] arguments |
+| 126 | `METHOD_PATH_LOCAL` | 3 | method [b] on the item [c / 256] keys into local [a], [c % 256] arguments |
+| 127 | `METHOD_PATH_GLOBAL` | 3 | method [b] on the item [c / 256] keys into global [a], [c % 256] arguments |
+| 128 | `METHOD_PATH_CAPTURE` | 3 | method [b] on the item [c / 256] keys into captured variable [a], [c % 256] arguments |
+| 129 | `FOR_EACH` | 3 | next item of local [a] (position in [a+1]) into local [b], or jump forward [c] |
+| 130 | `FOR_EACH2` | 3 | next position and item of local [a] into locals [b], [b+1], or jump [c] |
+| 131 | `NEW_OBJECT` | 2 | an object of tree constant [a] from its [b] fields on the stack |
+| 132 | `GET_FIELD` | 1 | field [a] of the object on top |
+| 133 | `SET_FIELD` | 1 | object.field [a] = value (shared: every holder sees it) |
+| 134 | `GET_FIELD_L` | 2 | field [b] of the object in local [a] |
+| 135 | `SET_FIELD_L` | 2 | pop into field [b] of the object in local [a] |
+| 136 | `FIELD_ADD_INT_K` | 3 | int field [b] of the object in local [a] += int constant [c] |
+| 137 | `FIELD_SUB_INT_K` | 3 | int field [b] of the object in local [a] -= int constant [c] |
+| 138 | `FIELD_ADD_INT_L` | 3 | int field [b] of the object in local [a] += int local [c] |
+| 139 | `FIELD_SUB_INT_L` | 3 | int field [b] of the object in local [a] -= int local [c] |
+| 140 | `FIELD_ADD_FLOAT_K` | 3 | float field [b] of the object in local [a] += float constant [c] |
+| 141 | `FIELD_SUB_FLOAT_K` | 3 | float field [b] of the object in local [a] -= float constant [c] |
+| 142 | `FIELD_ADD_FLOAT_L` | 3 | float field [b] of the object in local [a] += float local [c] |
+| 143 | `FIELD_SUB_FLOAT_L` | 3 | float field [b] of the object in local [a] -= float local [c] |
+| 144 | `IS_TREE` | 1 | is the top value an object of tree constant [a] or one extending it |
+| 145 | `WEAK` | 0 | the top value as a weak reference (an object's weak box; none stays none) |
+| 146 | `UNWEAK` | 0 | a weak reference's object, or none if it is gone |
+| 147 | `IS_TRAIT` | 1 | does the top value's tree have the trait named by constant [a] |
+| 148 | `INVOKE` | 2 | call method [a] of the object under [b] arguments, the object as self |
+| 149 | `INVOKE_FROM` | 3 | call tree constant [a]'s method [b] (super, init) with [c] arguments |
+| 150 | `CALL_METHOD` | 2 | call program method [a], found when compiling, the object under [b] args |
+| 151 | `EQ` | 0 | a == b, for any two values |
+| 152 | `NE` | 0 | a != b, for any two values |
+| 153 | `NOT` | 0 | not a |
+| 154 | `IS_NONE` | 0 | a == none |
+| 155 | `JUMP` | 1 | jump forward [a] bytes |
+| 156 | `JUMP_IF_FALSE` | 1 | pop; jump forward [a] bytes if bad |
+| 157 | `JUMP_IF_FALSE_KEEP` | 1 | jump forward [a] bytes if bad, keeping the value |
+| 158 | `JUMP_IF_TRUE_KEEP` | 1 | jump forward [a] bytes if good, keeping the value |
+| 159 | `JUMP_IF_NOT_NONE_KEEP` | 1 | jump forward [a] bytes unless none, keeping the value |
+| 160 | `JUMP_IF_NONE_KEEP` | 1 | jump forward [a] bytes if none, keeping the value |
+| 161 | `JUMP_IF_NOT_LT_INT` | 1 | pop two ints; jump forward [a] bytes unless a < b |
+| 162 | `JUMP_IF_NOT_LE_INT` | 1 | pop two ints; jump forward [a] bytes unless a <= b |
+| 163 | `JUMP_IF_NOT_GT_INT` | 1 | pop two ints; jump forward [a] bytes unless a > b |
+| 164 | `JUMP_IF_NOT_GE_INT` | 1 | pop two ints; jump forward [a] bytes unless a >= b |
+| 165 | `JUMP_IF_NOT_EQ_INT` | 1 | pop two ints; jump forward [a] bytes unless a == b |
+| 166 | `JUMP_IF_NOT_NE_INT` | 1 | pop two ints; jump forward [a] bytes unless a != b |
+| 167 | `JUMP_IF_NOT_LT_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a < b |
+| 168 | `JUMP_IF_NOT_LE_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a <= b |
+| 169 | `JUMP_IF_NOT_GT_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a > b |
+| 170 | `JUMP_IF_NOT_GE_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a >= b |
+| 171 | `JUMP_IF_NOT_EQ_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a == b |
+| 172 | `JUMP_IF_NOT_NE_FLOAT` | 1 | pop two floats; jump forward [a] bytes unless a != b |
+| 173 | `JUMP_IF_NOT_LT_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a < constant [a] |
+| 174 | `JUMP_IF_NOT_LE_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a <= constant [a] |
+| 175 | `JUMP_IF_NOT_GT_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a > constant [a] |
+| 176 | `JUMP_IF_NOT_GE_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a >= constant [a] |
+| 177 | `JUMP_IF_NOT_EQ_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a == constant [a] |
+| 178 | `JUMP_IF_NOT_NE_INT_K` | 2 | pop a (int); jump forward [b] bytes unless a != constant [a] |
+| 179 | `JUMP_IF_NOT_LT_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a < constant [a] |
+| 180 | `JUMP_IF_NOT_LE_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a <= constant [a] |
+| 181 | `JUMP_IF_NOT_GT_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a > constant [a] |
+| 182 | `JUMP_IF_NOT_GE_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a >= constant [a] |
+| 183 | `JUMP_IF_NOT_EQ_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a == constant [a] |
+| 184 | `JUMP_IF_NOT_NE_FLOAT_K` | 2 | pop a (float); jump forward [b] bytes unless a != constant [a] |
+| 185 | `JUMP_IF_NOT_LT_INT_LK` | 3 | jump [c] unless int local [a] < [b] |
+| 186 | `JUMP_IF_NOT_LE_INT_LK` | 3 | jump [c] unless int local [a] <= [b] |
+| 187 | `JUMP_IF_NOT_GT_INT_LK` | 3 | jump [c] unless int local [a] > [b] |
+| 188 | `JUMP_IF_NOT_GE_INT_LK` | 3 | jump [c] unless int local [a] >= [b] |
+| 189 | `JUMP_IF_NOT_EQ_INT_LK` | 3 | jump [c] unless int local [a] == [b] |
+| 190 | `JUMP_IF_NOT_NE_INT_LK` | 3 | jump [c] unless int local [a] != [b] |
+| 191 | `JUMP_IF_NOT_MOD_EQ0_LK` | 3 | jump [c] unless int local [a] % [b] == 0, [b] above 0 |
+| 192 | `JUMP_IF_NOT_MOD_NE0_LK` | 3 | jump [c] unless int local [a] % [b] != 0, [b] above 0 |
+| 193 | `LOOP` | 1 | jump back [a] bytes |
+| 194 | `LOOP_IF_LT_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] < [b] |
+| 195 | `LOOP_IF_LE_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] <= [b] |
+| 196 | `LOOP_IF_GT_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] > [b] |
+| 197 | `LOOP_IF_GE_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] >= [b] |
+| 198 | `LOOP_IF_EQ_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] == [b] |
+| 199 | `LOOP_IF_NE_INT_LK` | 3 | a step, as LOOP; jump back [c] if int local [a] != [b] |
+| 200 | `FOR_RANGE` | 3 | jump forward [c] if local [a] is past local [a+1] (<, or <= if [b]) |
+| 201 | `FOR_NEXT` | 3 | if local [a] + 1 is within local [a+1] (<, or <= if [b]): add 1, jump back [c] |
+| 202 | `FOR_STEP` | 3 | step local [a+2] (0: ValueError); jump forward [c] if local [a] is past local [a+1] |
+| 203 | `FOR_STEP_NEXT` | 3 | if local [a] + local [a+2] is within local [a+1]: add the step, jump back [c] |
+| 204 | `TRY` | 1 | until END_TRY: on an error, unwind and jump forward [a] with the error pushed |
+| 205 | `END_TRY` | 1 | the last [a] tries are over |
+| 206 | `THROW` | 0 | throw the error on top |
+| 207 | `CALL` | 1 | call the function under [a] arguments |
+| 208 | `CALL_GLOBAL` | 2 | call the function in global [a] with the [b] arguments on top |
+| 209 | `CALL_SELF` | 1 | call the running function with the [a] arguments on top |
+| 210 | `TAIL_SELF` | 1 | return what the running function returns for the [a] arguments on top |
+| 211 | `CALL_BUILTIN` | 2 | call built-in [a] with [b] arguments |
+| 212 | `SPAWN` | 1 | a task running the function under [a] arguments; push the task |
+| 213 | `CALL_NATIVE` | 2 | call standard-library function [a] with [b] arguments |
+| 214 | `RETURN` | 0 | return the top value |
+| 215 | `RETURN_LOCAL` | 1 | return local slot [a] |
+| 216 | `RETURN_ADD_INT` | 0 | return a + b |
+| 217 | `RETURN_NONE` | 0 | return none |
 <!-- opcodes:end -->

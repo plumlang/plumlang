@@ -773,10 +773,43 @@ static bool call_builtin(VM *vm, PlumBuiltin id, int argc) {
         result = read_line();
         break;
     case PLUM_BUILTIN_LIST: {
-        /* list(low..high), or ..= when args[2] is good */
+        /* list(low..high), or ..= when args[2] is good; args[3] is a step */
         int64_t low = plum_as_int(args[0]), high = plum_as_int(args[1]);
         bool inclusive = plum_as_bool(args[2]);
         uint64_t count = 0;
+        if (argc == 4) {
+            int64_t by = plum_as_int(args[3]);
+            if (by == 0) {
+                runtime_error(vm, PLUM_ERROR_VALUE,
+                              "a range's step can't be 0: %lld..%s%lld step 0", (long long)low,
+                              inclusive ? "=" : "", (long long)high);
+                return false;
+            }
+            /* how far it goes, and the size of each step, as unsigned numbers */
+            bool any = by > 0 ? (inclusive ? low <= high : low < high)
+                              : (inclusive ? low >= high : low > high);
+            uint64_t span =
+                by > 0 ? (uint64_t)high - (uint64_t)low : (uint64_t)low - (uint64_t)high;
+            uint64_t size = by > 0 ? (uint64_t)by : 0u - (uint64_t)by;
+            if (any) {
+                count = (inclusive ? span : span - 1) / size + 1;
+                if (count > PLUM_MAX_LIST) {
+                    runtime_error(vm, PLUM_ERROR_VALUE,
+                                  "list(%lld..%s%lld step %lld): the list would have more than %zu "
+                                  "items, the most a list can hold",
+                                  (long long)low, inclusive ? "=" : "", (long long)high,
+                                  (long long)by, PLUM_MAX_LIST);
+                    return false;
+                }
+            }
+            PlumList *out = plum_list_new((size_t)count);
+            for (uint64_t i = 0; i < count; i++) {
+                out->items[i] = plum_int((int64_t)((uint64_t)low + i * (uint64_t)by));
+            }
+            out->len = (size_t)count;
+            result = plum_obj(&out->obj);
+            break;
+        }
         if (high > low || (inclusive && high == low)) {
             count = (uint64_t)high - (uint64_t)low + (inclusive ? 1u : 0u); /* wraps for INT64 */
             if (count == 0 || count > PLUM_MAX_LIST) {
@@ -4224,6 +4257,45 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
                 } else {
                     plum_set_int(v, i + 1);
                 }
+                ip -= d;
+                if (!step(vm)) {
+                    SAVE_IP();
+                    goto thrown;
+                }
+            }
+            break;
+        }
+        case PLUM_OP_FOR_STEP: {
+            /* for i in a..b step s: i, the end and the step in three slots */
+            uint16_t slot = READ_U16();
+            uint16_t inclusive = READ_U16();
+            uint16_t d = READ_U16();
+            int64_t i = plum_as_int(SLOT(slot)), end = plum_as_int(SLOT(slot + 1));
+            int64_t by = plum_as_int(SLOT(slot + 2));
+            if (by == 0) {
+                FAIL(PLUM_ERROR_VALUE, "a range's step can't be 0: %lld..%s%lld step 0",
+                     (long long)i, inclusive ? "=" : "", (long long)end);
+            }
+            if (by > 0 ? (inclusive ? i > end : i >= end) : (inclusive ? i < end : i <= end)) {
+                TAKE_JUMP(d);
+            }
+            break;
+        }
+        case PLUM_OP_FOR_STEP_NEXT: {
+            /* Go round again if i + step is still in the range. With i on
+             * the near side of the end, the distance to it fits in a
+             * uint64_t; comparing the step with that first means adding
+             * can't overflow. */
+            uint16_t slot = READ_U16();
+            uint16_t inclusive = READ_U16();
+            uint16_t d = READ_U16();
+            PlumValue *v = &SLOT(slot);
+            int64_t i = plum_as_int(v[0]), end = plum_as_int(v[1]), by = plum_as_int(v[2]);
+            bool near = by > 0 ? i <= end : i >= end;
+            uint64_t left = by > 0 ? (uint64_t)end - (uint64_t)i : (uint64_t)i - (uint64_t)end;
+            uint64_t size = by > 0 ? (uint64_t)by : 0u - (uint64_t)by;
+            if (near && (inclusive ? left >= size : left > size)) {
+                plum_set_int(v, (int64_t)((uint64_t)i + (uint64_t)by));
                 ip -= d;
                 if (!step(vm)) {
                     SAVE_IP();

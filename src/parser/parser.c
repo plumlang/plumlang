@@ -935,6 +935,13 @@ static PlumExpr *parse_prec_in(PlumParser *p, int min_prec) {
             e->as.range.low = left;
             e->as.range.high = high;
             e->as.range.inclusive = op->kind == PLUM_TOK_DOT_DOT_EQ;
+            /* `step` is a keyword only here, right after a range, so it
+             * stays free as a name everywhere else. */
+            if (check(p, PLUM_TOK_IDENT) && strcmp(peek(p)->as.name, "step") == 0) {
+                advance(p);
+                e->as.range.step = parse_prec(p, prec + 1);
+                e->span = join(e->span, e->as.range.step->span);
+            }
             left = e;
             if (check(p, PLUM_TOK_DOT_DOT) || check(p, PLUM_TOK_DOT_DOT_EQ)) {
                 error_at(p, peek(p)->span, "E0203", "ranges can't be chained");

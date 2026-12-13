@@ -1,0 +1,16 @@
+tests/lang/control/range_step_check.plum:5:19: error[E0431]: a step can only be given to the range of a for loop or of list(...)
+ 5 | drop(xs[0..4 step 2])
+   |                   ^
+tests/lang/control/range_step_check.plum:6:21: error[E0431]: a step can only be given to the range of a for loop or of list(...)
+ 6 | drop(2 in 0..4 step 2)
+   |                     ^
+tests/lang/control/range_step_check.plum:7:21: error[E0431]: a range's step can't be 0; count up with a step above 0, down with one below 0
+ 7 | drop(list(0..4 step 0))
+   |                     ^
+tests/lang/control/range_step_check.plum:8:21: error[E0403]: a range's step is an int, found float
+ 8 | drop(list(0..4 step 1.5))
+   |                     ^~~
+tests/lang/control/range_step_check.plum:10:15: error[E0431]: a step can only be given to the range of a for loop or of list(...)
+10 |     0..4 step 2 => drop("even")
+   |               ^
+5 errors

@@ -16,7 +16,7 @@ A grammar whose CI compares with `plum tokens` builds `plum` from the same
 | File | What |
 |---|---|
 | `keywords.txt` | Every keyword, one per line: the lexer's table in `src/lexer/lexer.c`, printed by `tools/keywords.sh`. |
-| `sample.plum` | Every keyword, every literal form, interpolation with formats and nested braces, a width and precision from expressions (`{x:<{w}}`), raw strings (`r"..."`, `r"""..."""`), a `match` on one line, `"""` strings, `#` in strings and comments, nested `#[ ... ]#` block comments (one spanning lines), `##` doc comments, `#[` and `##` inside strings, every operator. `plum check` accepts it. |
+| `sample.plum` | Every keyword, every literal form, interpolation with formats and nested braces, a width and precision from expressions (`{x:<{w}}`), raw strings (`r"..."`, `r"""..."""`), a `match` on one line, `"""` strings, `#` in strings and comments, nested `#[ ... ]#` block comments (one spanning lines), `##` doc comments, `#[` and `##` inside strings, every operator, and `step` after a range (`9..=0 step -3`: a keyword only there, so it isn't in `keywords.txt`). `plum check` accepts it. |
 
 `tests/highlight.sh` (part of `make test`) fails when the list and the
 lexer disagree, or when the sample misses a keyword or a kind of literal.

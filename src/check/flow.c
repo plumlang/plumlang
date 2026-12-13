@@ -282,6 +282,7 @@ static void walk_expr(Flow *f, const PlumExpr *e) {
     case PLUM_EXPR_RANGE:
         walk_expr(f, e->as.range.low);
         walk_expr(f, e->as.range.high);
+        walk_expr(f, e->as.range.step);
         break;
     case PLUM_EXPR_IS:
     case PLUM_EXPR_AS:

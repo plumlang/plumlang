@@ -777,6 +777,21 @@ drop(xs[-1])                  # error
 drop(xs.last() ?? 0)          # fix: the last item, none if xs is empty
 drop(text[len(text) - 1])     # the last character of a str
 ```
+
+### E0431
+
+A range's step in the wrong place, or a step of 0. A step goes with the
+range of a `for` loop or of `list(...)`, and a step of 0 would never get
+anywhere (spec 4.11). A step in a slice, after `in` or in a pattern isn't
+allowed.
+
+```plum
+for i in 0..10 step 0 { }         # error
+for i in 0..10 step 2 { }         # fix
+drop(xs[0..10 step 2])            # error
+drop(list(0..10 step 2).map((i) => xs[i]))  # fix
+```
+
 ## Control flow
 
 ### E0501
@@ -825,6 +840,18 @@ drop(xs.sort())        # warning: prints none
 xs.sort()              # fix: sort, then print the list
 drop(xs)
 drop(xs.sorted())      # or print a sorted copy
+```
+
+### W0402
+
+A `for` loop or `list(...)` over a range whose ends (and step) are numbers
+and that holds no number, so the loop never runs. A range counts up unless
+its step is negative (spec 4.11).
+
+```plum
+for n in 99..0 { }                # warning: never runs
+for n in 99..0 step -1 { }        # fix: 99 down to 1
+for n in 99..=0 step -1 { }       # or 99 down to 0
 ```
 
 ### W0501

@@ -2497,12 +2497,16 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
             return;
         }
         if (id == PLUM_BUILTIN_LIST) {
-            /* list(a..b): the range's ends, and whether it includes b */
+            /* list(a..b): the range's ends, whether it includes b, and
+             * the step if it has one */
             const PlumExpr *r = e->as.call.args[0].value;
             compile_expr(c, r->as.range.low);
             compile_expr(c, r->as.range.high);
             op(c, r->as.range.inclusive ? PLUM_OP_TRUE : PLUM_OP_FALSE, line);
-            op2(c, PLUM_OP_CALL_BUILTIN, (uint16_t)id, 3, line);
+            if (r->as.range.step != NULL) {
+                compile_expr(c, r->as.range.step);
+            }
+            op2(c, PLUM_OP_CALL_BUILTIN, (uint16_t)id, r->as.range.step != NULL ? 4 : 3, line);
             return;
         }
         uint16_t slot;
@@ -3055,6 +3059,10 @@ static void compile_for_each(Compiler *c, const PlumStmt *s) {
  *     ...
  *   step: FOR_NEXT i  -> i + 1, back to body while it is within end
  *   exit:
+ *
+ * With a step, `for i in a..b step s`, the step takes a third slot and
+ * FOR_STEP / FOR_STEP_NEXT do the same, in either direction; a plain range
+ * keeps the two instructions above, the fast path.
  */
 static void compile_for(Compiler *c, const PlumStmt *s) {
     const PlumExpr *it = s->as.for_.iterable;
@@ -3069,6 +3077,10 @@ static void compile_for(Compiler *c, const PlumStmt *s) {
     bool boxed = s->symbol != NULL && s->symbol->captured;
     uint16_t var = new_local(c, boxed ? NULL : s->symbol, s->span); /* `for _ in`: no symbol */
     new_slot(c, NULL, s->span, SLOT_NUMBER);                        /* var + 1: the end */
+    const PlumExpr *by = it->as.range.step;
+    if (by != NULL) {
+        new_slot(c, NULL, s->span, SLOT_NUMBER); /* var + 2: the step */
+    }
     uint16_t user = boxed ? new_local(c, s->symbol, s->span) : var;
     bool inclusive = it->as.range.inclusive;
 
@@ -3076,10 +3088,14 @@ static void compile_for(Compiler *c, const PlumStmt *s) {
     op1(c, PLUM_OP_SET_LOCAL, var, line);
     compile_expr(c, it->as.range.high);
     op1(c, PLUM_OP_SET_LOCAL, (uint16_t)(var + 1), line);
+    if (by != NULL) {
+        compile_expr(c, by);
+        op1(c, PLUM_OP_SET_LOCAL, (uint16_t)(var + 2), line);
+    }
 
     Loop loop;
     begin_loop(c, &loop, true);
-    op2(c, PLUM_OP_FOR_RANGE, var, inclusive, line);
+    op2(c, by != NULL ? PLUM_OP_FOR_STEP : PLUM_OP_FOR_RANGE, var, inclusive, line);
     plum_chunk_write_u16(chunk(c), 0xFFFF, line);
     size_t exit_at = chunk(c)->code.len - 2;
     size_t body = chunk(c)->code.len; /* FOR_NEXT checks the range itself */
@@ -3092,7 +3108,7 @@ static void compile_for(Compiler *c, const PlumStmt *s) {
     compile_block(c, s->as.for_.body);
 
     patch_all(c, loop.continues.items, loop.continues.len, s->span);
-    op2(c, PLUM_OP_FOR_NEXT, var, inclusive, line);
+    op2(c, by != NULL ? PLUM_OP_FOR_STEP_NEXT : PLUM_OP_FOR_NEXT, var, inclusive, line);
     size_t back = chunk(c)->code.len + 2 - body;
     plum_chunk_write_u16(chunk(c), (uint16_t)(back <= 0xFFFF ? back : 0), line);
     if (back > 0xFFFF) {

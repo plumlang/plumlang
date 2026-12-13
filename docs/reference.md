@@ -202,6 +202,9 @@ for i in 0..3 {                    # 0 1 2; 0..=3 includes 3
     }
     drop(i)
 }
+for i in 6..0 step -3 {            # 6 3: a step skips or counts down
+    drop(i)
+}
 
 plant n = 10
 while n > 0 {
@@ -228,6 +231,8 @@ drop(match n { 0 => "zero", else => "not zero" })  # arms on one line: commas
 B
 0
 2
+6
+3
 stopping
 points -2 pass
 not zero
