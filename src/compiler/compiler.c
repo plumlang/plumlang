@@ -2829,7 +2829,7 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
         compile_case_value(c, e, callee, kind, cs);
         return;
     }
-    if (callee->kind == PLUM_EXPR_FIELD) {
+    if (callee->kind == PLUM_EXPR_FIELD && !isdigit((unsigned char)callee->as.field.name[0])) {
         const PlumTy *rty = callee->as.field.object->ty;
         if (ty_is(rty, PLUM_TY_LIST) || ty_is(rty, PLUM_TY_MAP) || ty_is(rty, PLUM_TY_SET)) {
             compile_method(c, e);

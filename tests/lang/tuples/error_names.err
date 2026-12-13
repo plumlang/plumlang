@@ -1,0 +1,13 @@
+tests/lang/tuples/error_names.plum:3:1: error[E0304]: can't change 'k': it is a root constant; declare it with 'plant' to change it
+ 3 | k = 3
+   | ^
+tests/lang/tuples/error_names.plum:4:11: error[E0302]: 'a' is already declared on line 4, as a variable
+ 4 | plant (a, a) = (1, 2)
+   |           ^
+tests/lang/tuples/error_names.plum:7:6: error[E0304]: can't change the parameter 'p'; copy it first: plant p2 = p
+ 7 |     (p, q) = (1, 2)
+   |      ^
+tests/lang/tuples/error_names.plum:12:6: error[E0301]: unknown name 'nothing_here'
+12 | drop(nothing_here)
+   |      ^~~~~~~~~~~~
+4 errors

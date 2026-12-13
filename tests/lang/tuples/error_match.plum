@@ -1,0 +1,12 @@
+# command: check
+branch first(t: (int, int)) -> int {
+    plant (a, unused) = t
+    match t {
+        (1, y) => drop(y)
+    }
+    return a
+}
+branch total(t: (int, int)) -> int => match t {
+    (x, y) => x + y
+}
+drop(first((1, 2)) + total((3, 4)))

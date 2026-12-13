@@ -1203,10 +1203,11 @@ static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
         }
         out = acc;
     } else {
-        if (!plum_ty_is_loose(result) && !plum_ty_is_numeric(result) &&
-            result->kind != PLUM_TY_STR) {
+        if (!plum_ty_ordered(result)) {
             plum_diag_error(c->diags, fn->span, "E0415",
-                            "%s() orders by numbers or strings, but this key gives %s", name,
+                            "%s() orders by numbers, strings or tuples of them, but this key "
+                            "gives %s",
+                            name,
                             tx(result, a));
         }
         out = extreme_by ? plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, elem) : list;

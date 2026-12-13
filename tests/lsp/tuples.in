@@ -1,0 +1,23 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":"@ROOT@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/main.plum","languageId":"plum","version":1,"text":"branch divmod(a: int, b: int) -> (int, int) => (a // b, a % b)\nplant (q, r) = divmod(17, 5)\nplant pair = (1, \"one\")\ndrop(pair.1, q + r)\nfor i, (n, w) in [(1, \"a\")].enumerate() {\n    drop(\"{i} {n} {w}\")\n}\n"}}}
+# hover a name taken from a tuple
+{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":1,"character":7}}}
+# hover a numbered item
+{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":3,"character":10}}}
+# hover a function returning a tuple
+{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":0,"character":8}}}
+# hover a loop name in a pattern
+{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":4,"character":8}}}
+# hover a tuple variable
+{"jsonrpc":"2.0","id":6,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":2,"character":7}}}
+# complete a tuple's items
+{"jsonrpc":"2.0","id":7,"method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":3,"character":10}}}
+# definition of q
+{"jsonrpc":"2.0","id":8,"method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":3,"character":13}}}
+# symbols
+{"jsonrpc":"2.0","id":9,"method":"textDocument/documentSymbol","params":{"textDocument":{"uri":"@ROOT@/main.plum"}}}
+# semantic tokens
+{"jsonrpc":"2.0","id":10,"method":"textDocument/semanticTokens/full","params":{"textDocument":{"uri":"@ROOT@/main.plum"}}}
+{"jsonrpc":"2.0","id":11,"method":"shutdown"}
+{"jsonrpc":"2.0","method":"exit"}

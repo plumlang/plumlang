@@ -200,6 +200,26 @@ object (a plain function call has the function there), and the result
 takes the object's place. Bytecode is never changed while it runs: there
 are no inline caches to write, so isolates can share it (#150).
 
+## Tuples
+
+A tuple (spec 3.8) is made by `BUILD_TUPLE` from the values on the stack,
+in one allocation with its items inside it; it never changes, so it has
+no copy-on-write. `t.0` is `TUPLE_ITEM`, and `<` on two tuples is one
+`ORDER_TUPLE`, whose operand says which comparison; `==` is the generic
+`EQ`.
+
+Taking a tuple apart (`plant (q, r) = divmod(a, b)`, `for (k, v) in
+pairs`) pushes the tuple and runs `UNPACK`, which replaces it with its
+items, the first deepest; the names are then stored last first, nested
+patterns unpacking again in their turn. When nothing else holds the
+tuple, as with a function's result taken apart at once, `UNPACK` moves
+the items out instead of counting a reference to each, and frees the
+tuple. A tuple written out where it is taken apart, `(a, b) = (b, a)`
+or `plant (x, y) = (1, 2)`, is never made: each item is pushed and
+stored, all of them before any name changes, so a swap works. A match
+on a tuple reads each item with `TUPLE_ITEM` into a hidden local and
+tries the item's own pattern on it.
+
 ## Instructions
 
 Jump distances are relative to the instruction after the jump. Generated

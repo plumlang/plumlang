@@ -1,0 +1,22 @@
+# command: check
+branch divmod(a: int, b: int) -> (int, int) => (a // b, a % b)
+plant (a, b, c) = divmod(1, 2)
+plant (d, e) = 5
+plant t = (1, 2)
+drop(t.2)
+drop([1].0)
+plant (f, g) = (none, 1)
+plant maybe: (int, int)? = none
+plant (h, i) = maybe
+plant keys = {(1, [2]): 3}
+drop((1, "a") < (2, 3))
+drop((1, 2) == (1, 2, 3))
+match t {
+    (x, y, z) => drop(x)
+    else => drop(0)
+}
+for (m, n) in [1, 2] {
+    drop(m)
+}
+plant wide: (int, int) = (1, 2)
+plant narrow: (float, int) = wide

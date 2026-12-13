@@ -1,0 +1,28 @@
+tests/lang/tuples/error_syntax.plum:2:15: error[E0221]: '()' is not a value; for no value write 'none'
+ 2 | plant empty = ()
+   |               ^~
+tests/lang/tuples/error_syntax.plum:3:13: error[E0221]: a tuple has two or more items; without the ',' this is the value in brackets
+ 3 | plant one = (5,)
+   |             ^~~~
+tests/lang/tuples/error_syntax.plum:4:10: error[E0221]: a tuple type has two or more items; for one, leave out the ','
+ 4 | plant t: (int,) = (1, 2)
+   |          ^~~~~~
+tests/lang/tuples/error_syntax.plum:5:14: error[E0221]: taking a tuple apart needs names, '_' or brackets of them, like '(name, _)'
+ 5 | plant (name, 0) = (1, 2)
+   |              ^
+tests/lang/tuples/error_syntax.plum:6:7: error[E0221]: taking a tuple apart needs two or more names, like '(a, b)'
+ 6 | plant (alone) = (1, 2)
+   |       ^~~~~~~
+tests/lang/tuples/error_syntax.plum:7:10: error[E0221]: '()' is not a type: a function that returns nothing leaves out '->', and the type of none is 'none'
+ 7 | plant f: () = none
+   |          ^~
+tests/lang/tuples/error_syntax.plum:9:1: error[E0209]: a tuple's items can't be changed one at a time; make a new tuple
+ 9 | pair.0 = 5
+   | ^~~~~~
+tests/lang/tuples/error_syntax.plum:10:8: error[E0209]: '+=' can't be used on a tuple; write '='
+10 | (q, r) += (1, 1)
+   |        ^~
+tests/lang/tuples/error_syntax.plum:11:1: error[E0209]: to take a tuple apart into variables, write their names, or '_', like '(a, b) = pair'
+11 | (pair.0, pair.1) = (3, 4)
+   | ^~~~~~~~~~~~~~~~
+9 errors

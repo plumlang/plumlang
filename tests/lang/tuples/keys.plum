@@ -1,0 +1,26 @@
+# Tuples as map keys and set members, in lists, sorted and searched (spec 3.4, 3.8).
+plant grid: map[(int, int), str] = {(0, 0): "start"}
+grid[(0, 1)] = "a"
+grid[(0, 1)] = "b"
+grid[(2, 2)] = "c"
+drop(grid)
+drop(grid[(0, 1)])
+drop(grid.get((9, 9)) ?? "-")
+drop((2, 2) in grid)
+drop(len(grid))
+
+plant seen = set([(1, "a"), (1, "a"), (2, "b")])
+drop(seen)
+drop((2, "b") in seen)
+
+plant words = [("pear", 3), ("fig", 3), ("apple", 1)]
+drop(words.sorted())
+drop(words.min())
+drop(words.max())
+drop((1, 2) in [(1, 2), (3, 4)])
+drop([(1, 2), (3, 4)].index_of((3, 4)))
+
+# A tuple as the key to sort by: by score, then by name.
+plant people = [("cy", 2), ("ab", 3), ("bo", 2)]
+drop(people.sorted_by((p) => (p.1, p.0)))
+drop(people.max_by((p) => (p.1, p.0)))

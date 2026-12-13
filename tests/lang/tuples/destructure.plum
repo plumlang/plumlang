@@ -1,0 +1,75 @@
+# Taking tuples apart (spec 3.8): plant, root, assignment and for loops.
+branch divmod(a: int, b: int) -> (int, int) => (a // b, a % b)
+
+branch fib(n: int) -> (int, int) {
+    if n == 0 {
+        return (0, 1)
+    }
+    plant (a, b) = fib(n - 1)
+    return (b, a + b)
+}
+
+# At module level and in functions; `_` leaves an item out.
+plant (q, r) = divmod(17, 5)
+drop("{q} {r}")
+root (LOW, HIGH) = (1, 10)
+drop(LOW + HIGH)
+plant (_, last) = (1, "last")
+drop(last)
+drop(fib(50).0)
+
+# Nested patterns.
+plant ((x, y), label) = ((3, 4), "point")
+drop("{label} {x},{y}")
+
+# A declared type for the whole tuple.
+plant (w, h): (float, float) = (2, 3)
+drop(w * h)
+
+# Assignment: every value is computed before any name changes, so this swaps.
+plant a = 1
+plant b = 2
+(a, b) = (b, a)
+drop("{a} {b}")
+(a, _) = divmod(9, 2)
+drop(a)
+
+# Taking a tuple apart copies nothing: a list in it is shared until changed.
+plant held = ([1], 2)
+plant (xs, _n) = held
+xs.push(3)
+drop(held)
+drop(xs)
+
+# for loops: over a list of tuples, with enumerate(), over a map's values.
+plant pairs = [(1, "one"), (2, "two")]
+for (n, name) in pairs {
+    drop("{n}: {name}")
+}
+for i, (n, name) in pairs.enumerate() {
+    drop("{i} {n} {name}")
+}
+plant scores = {"ada": (3, 1), "bo": (2, 2)}
+for who, (won, lost) in scores {
+    drop("{who} {won}-{lost}")
+}
+for ((p, _), word) in [((1, 2), "x")] {
+    drop("{p} {word}")
+}
+
+# Names taken from a tuple in a loop are new each time round, for closures.
+branch adders() -> list[() -> int] {
+    plant fs: list[() -> int] = []
+    for (m, k) in [(1, 2), (3, 4)] {
+        fs.push(() => m + k)
+    }
+    return fs
+}
+for f in adders() {
+    drop(f())
+}
+
+# A tuple from a task.
+branch slow(n: int) -> (int, str) => (n * 2, "done")
+plant (doubled, state) = (spawn slow(21)).wait()
+drop("{doubled} {state}")
