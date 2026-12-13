@@ -103,6 +103,7 @@ plum stdlib [module]                # list the standard library
 plum explain E0402                  # the full explanation of an error code, see docs/errors.md
 plum lsp                            # the language server for editors, see docs/lsp.md
 plum doctor                         # check the installation: PATH, package cache, TLS, see docs/doctor.md
+plum upgrade                        # install the newest release over this plum (--check: only ask), see docs/upgrade.md
 plum run --check-leaks program.plum # report objects left alive in reference cycles
 plum run --mem-stats program.plum   # report how much memory the program used
 ```

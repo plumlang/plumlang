@@ -296,6 +296,7 @@ test: all $(UNIT_BIN)
 	@sh tests/reference.sh $(PLUM)
 	@sh tests/orchard.sh $(PLUM)
 	@sh tests/doctor.sh $(PLUM)
+	@sh tests/upgrade.sh $(PLUM)
 	@sh tests/lsp.sh $(PLUM)
 	@sh tests/wasm.sh $(PLUM)
 

@@ -164,6 +164,8 @@ if(PLUM_SH)
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME doctor COMMAND ${PLUM_SH} tests/doctor.sh $<TARGET_FILE:plum>
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME upgrade COMMAND ${PLUM_SH} tests/upgrade.sh $<TARGET_FILE:plum>
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME lsp COMMAND ${PLUM_SH} tests/lsp.sh $<TARGET_FILE:plum>
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endif()
