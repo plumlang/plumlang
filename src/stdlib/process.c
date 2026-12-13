@@ -979,12 +979,15 @@ static Stream *stream_arg(PlumNative *n, const char *who, Proc *p, PlumValue whi
 }
 
 static void drop_front(Stream *s, size_t len) {
+    if (s->len == 0) {
+        return; /* data may be NULL: nothing came */
+    }
     memmove(s->data, s->data + len, s->len - len);
     s->len -= len;
 }
 
 static PlumValue take(Stream *s, size_t len) {
-    PlumValue v = plum_str_value(s->data, len);
+    PlumValue v = plum_str_value(s->data != NULL ? s->data : "", len);
     drop_front(s, len);
     return v;
 }
