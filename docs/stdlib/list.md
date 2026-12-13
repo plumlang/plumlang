@@ -19,7 +19,9 @@ another variable shares it, spec section 11.1). `reverse` and `sort` give
 error that says so. `reversed`, `sorted` and `sorted_by` give a new list
 and leave the list as it is. The others never change the list.
 
-`pop` and `remove_at` give the item they remove. `contains` and
+Indexes count from 0 and are never negative (spec section 3.4):
+`xs[-1]` is an error, and `xs.last()` gives the last item, as `T?` since
+the list may be empty. `pop` and `remove_at` give the item they remove. `contains` and
 `index_of` compare items with `==`, so objects with an `equals` method
 (spec section 8.5) are found by it. `sort` and `sorted` order numbers,
 strings, or objects with a `compare` method; `sorted_by` orders by a key
@@ -45,6 +47,8 @@ written only as the list of a `for` loop.
 | `pop` | `pop(self: list[T]) -> T` | remove the last item and give it; an IndexError if the list is empty |
 | `insert` | `insert(self: list[T], index: int, value: T)` | put value at index (0 to len), moving the items after it along (in place) |
 | `remove_at` | `remove_at(self: list[T], index: int) -> T` | remove the item at index and give it |
+| `first` | `first(self: list[T]) -> T?` | the first item, or none if the list is empty |
+| `last` | `last(self: list[T]) -> T?` | the last item, or none if the list is empty |
 | `clear` | `clear(self: list[T])` | remove every item (in place) |
 | `reverse` | `reverse(self: list[T])` | reverse the order of the items in place; gives none (reversed() gives a new list) |
 | `reversed` | `reversed(self: list[T]) -> list[T]` | a copy with the items in reverse order |

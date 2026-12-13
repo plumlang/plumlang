@@ -347,6 +347,16 @@ plant ages: map[str, int] = {:}
 Reading a list out of bounds, or a missing map key with `m[k]`, is a
 runtime error; `m.get(k)` returns `V?` instead.
 
+Indexes count from 0 and are never negative, for lists, strings and
+`Json.at` alike: `xs[-1]` is not the last item but out of range, an
+`IndexError` like any other (`Json.at` gives null, as for every index out
+of range). A negative index written as a number, `xs[-1]` or
+`j.at(-1)`, is a compile error (E0430). The first and last items are
+`xs.first()` and `xs.last()`, which give `T?`: `none` for an empty list.
+Counting from the end is left out on purpose: it would turn an index that
+falls below 0 by mistake (`xs[i - 1]` when `i` is 0) into a wrong item
+instead of an error, and `last()` says what it means.
+
 ### 3.5 Function types
 
 `(int, int) -> int` is the type of a function taking two `int`s and

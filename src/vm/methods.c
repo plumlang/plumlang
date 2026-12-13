@@ -57,6 +57,8 @@ static const PlumNativeFunction list_reference[] = {
     {"insert", "(self: list[T], index: int, value: T)", NULL,
      "put value at index (0 to len), moving the items after it along (in place)"},
     {"remove_at", "(self: list[T], index: int) -> T", NULL, "remove the item at index and give it"},
+    {"first", "(self: list[T]) -> T?", NULL, "the first item, or none if the list is empty"},
+    {"last", "(self: list[T]) -> T?", NULL, "the last item, or none if the list is empty"},
     {"clear", "(self: list[T])", NULL, "remove every item (in place)"},
     {"reverse", "(self: list[T])", NULL,
      "reverse the order of the items in place; gives none (reversed() gives a new list)"},
@@ -283,6 +285,12 @@ bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, i
         return true;
     case PLUM_METHOD_LIST_SORT:
         sort_list(list);
+        return true;
+    case PLUM_METHOD_LIST_FIRST:
+    case PLUM_METHOD_LIST_LAST:
+        if (list->len > 0) {
+            *result = plum_retain(list->items[m == PLUM_METHOD_LIST_FIRST ? 0 : list->len - 1]);
+        }
         return true;
     case PLUM_METHOD_LIST_REVERSED: {
         PlumList *copy = plum_list_new(list->len);

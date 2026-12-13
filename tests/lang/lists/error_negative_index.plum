@@ -1,0 +1,9 @@
+# command: check
+seed json
+plant xs = [1, 2, 3]
+drop(xs[-1])
+xs[-2] = 0
+drop(xs[0..-1])
+drop("abc"[-1])
+plant j = json.parse("[1, 2]")
+drop(j.at(-1))

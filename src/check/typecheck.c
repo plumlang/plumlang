@@ -392,6 +392,10 @@ static PlumTy *list_method(Checker *c, PlumExpr *e, PlumTy *list, const char *na
         return method_type(c, c->t.none, NULL, NULL, false, NULL, NULL);
     case PLUM_METHOD_LIST_REVERSED:
         return method_type(c, list, NULL, NULL, false, NULL, NULL);
+    case PLUM_METHOD_LIST_FIRST:
+    case PLUM_METHOD_LIST_LAST:
+        return method_type(c, plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, elem), NULL, NULL, false, NULL,
+                           NULL);
     case PLUM_METHOD_LIST_SORT:
     case PLUM_METHOD_LIST_SORTED:
         if (!plum_ty_is_loose(elem) && !plum_ty_is_numeric(elem) && elem->kind != PLUM_TY_STR &&
@@ -1133,6 +1137,7 @@ static PlumTy *check_higher_order(Checker *c, PlumExpr *e) {
 }
 
 static bool is_int_like(const PlumTy *t);
+static void check_not_negative(Checker *c, const PlumExpr *index, const PlumTy *what);
 
 static PlumTy *check_call(Checker *c, PlumExpr *e) {
     PlumExpr *callee = e->as.call.callee;
@@ -1207,6 +1212,10 @@ static PlumTy *check_call(Checker *c, PlumExpr *e) {
     check_args(c, e, what, f->as.func.params, f->as.func.param_count);
     bool method;
     const PlumNativeFunction *native = plum_callee_native(callee, &method);
+    if (native != NULL && native == plum_native_function(&plum_module_json_value, "at") &&
+        e->as.call.arg_count == 1) {
+        check_not_negative(c, e->as.call.args[0].value, c->t.json);
+    }
     if (native != NULL && plum_native_result_is_num(native)) {
         /* num: an int when every num argument is an int */
         bool ints = true;
@@ -1691,6 +1700,43 @@ static PlumTy *check_map(Checker *c, PlumExpr *e, PlumTy *expected) {
     return plum_ty_map(&c->t, key, value);
 }
 
+/* Is `e` a negative whole number written out, like -1? Sets *value. */
+static bool negative_literal(const PlumExpr *e, int64_t *value) {
+    if (e == NULL) {
+        return false;
+    }
+    if (e->kind == PLUM_EXPR_INT && e->as.i < 0) {
+        *value = e->as.i;
+        return true;
+    }
+    if (e->kind == PLUM_EXPR_UNARY && e->as.unary.op == PLUM_TOK_MINUS &&
+        e->as.unary.operand->kind == PLUM_EXPR_INT && e->as.unary.operand->as.i > 0) {
+        *value = -e->as.unary.operand->as.i;
+        return true;
+    }
+    return false;
+}
+
+/*
+ * Indexes count from 0 and are never negative (spec 3.4): xs[-1] and
+ * j.at(-1) can never give an item, so they are errors, with what to write
+ * instead. `what` is the list, str or Json indexed.
+ */
+static void check_not_negative(Checker *c, const PlumExpr *index, const PlumTy *what) {
+    int64_t v;
+    if (!negative_literal(index, &v)) {
+        return;
+    }
+    const char *instead = what->kind == PLUM_TY_LIST  ? "; for the last item use last()"
+                          : what->kind == PLUM_TY_STR ? "; for the last character use s[len(s) - 1]"
+                          : what->kind == PLUM_TY_JSON ? "; for the last item use at(len() - 1)"
+                                                       : "";
+    plum_diag_error(c->diags, index->span, "E0430",
+                    "index %lld is never in range: indexes count from 0 and can't be "
+                    "negative%s",
+                    (long long)v, instead);
+}
+
 static PlumTy *check_index(Checker *c, PlumExpr *e) {
     PlumTy *obj = check_expr(c, e->as.index.object, NULL);
     PlumExpr *idx = e->as.index.index;
@@ -1705,8 +1751,11 @@ static PlumTy *check_index(Checker *c, PlumExpr *e) {
     case PLUM_TY_LIST:
     case PLUM_TY_STR:
         if (slice) {
+            check_not_negative(c, idx->as.range.low, obj);
+            check_not_negative(c, idx->as.range.high, obj);
             return obj;
         }
+        check_not_negative(c, idx, obj);
         if (!plum_ty_is_loose(i) && !is_int_like(i)) {
             plum_diag_error(c->diags, idx->span, "E0410", "an index into %s must be an int, not %s",
                             tx(obj, a), tx(i, b));

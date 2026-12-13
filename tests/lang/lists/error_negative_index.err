@@ -1,0 +1,16 @@
+tests/lang/lists/error_negative_index.plum:4:9: error[E0430]: index -1 is never in range: indexes count from 0 and can't be negative; for the last item use last()
+4 | drop(xs[-1])
+  |         ^~
+tests/lang/lists/error_negative_index.plum:5:4: error[E0430]: index -2 is never in range: indexes count from 0 and can't be negative; for the last item use last()
+5 | xs[-2] = 0
+  |    ^~
+tests/lang/lists/error_negative_index.plum:6:12: error[E0430]: index -1 is never in range: indexes count from 0 and can't be negative; for the last item use last()
+6 | drop(xs[0..-1])
+  |            ^~
+tests/lang/lists/error_negative_index.plum:7:12: error[E0430]: index -1 is never in range: indexes count from 0 and can't be negative; for the last character use s[len(s) - 1]
+7 | drop("abc"[-1])
+  |            ^~
+tests/lang/lists/error_negative_index.plum:9:11: error[E0430]: index -1 is never in range: indexes count from 0 and can't be negative; for the last item use at(len() - 1)
+9 | drop(j.at(-1))
+  |           ^~
+5 errors
