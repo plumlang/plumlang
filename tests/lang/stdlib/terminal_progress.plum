@@ -1,0 +1,15 @@
+# exit: 0
+# terminal.progress without a terminal: nothing while it runs, one line on
+# standard error when it is finished.
+seed terminal
+
+for i in 0..=4 {
+    terminal.progress(i, 4, label: "copying")
+}
+for i in 0..=2 {
+    terminal.progress(i, 2)
+}
+terminal.progress(10, 10, label: "already done", width: 5)
+terminal.progress(1, 10, label: "never finished")
+terminal.spinner(3, "spinning")
+terminal.clear_line()

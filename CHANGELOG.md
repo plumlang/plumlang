@@ -54,6 +54,7 @@ Format for a new entry:
 
 - **Stdlib**: `process`: `process.run(["git", "status"])` runs a program with a list of arguments and no shell, and gives its exit code, `stdout` and `stderr`, with `input`, `cwd`, `env` / `clear_env`, `timeout` and `capture` options; `process.start` gives a `Process` whose `stdin`, `stdout` and `stderr` pipes are written and read as it runs (`read_line`, `read_all`, `write`, `close`), with `wait` and `kill`. Fork and exec on POSIX, CreateProcessW with the arguments quoted for the C runtime on Windows. Waiting lets other tasks run. Not available in the browser build (docs/stdlib/process.md, #126).
 - **Stdlib**: `os.set_env`, `os.unset_env` and `os.environment()`, beside `os.env` (#126).
+- **Stdlib**: `terminal` module: `color`, `background`, `bold`, `dim`, `italic`, `underline` and `style` that colour only on a terminal (`NO_COLOR`, `TERM=dumb` and `FORCE_COLOR` respected, `set_color` to decide), `strip`, `is_tty`, `size()` as `(columns, rows)`, the prompts `confirm`, `choose` and `password` (no echo), and a `progress` bar and `spinner` on standard error that draw only on a terminal. Windows consoles are switched to ANSI sequences through `platform.c`. A native signature may return a tuple (docs/stdlib/terminal.md) (#239).
 ## v2.4.0 — 2026-12-13
 
 Plumlang 2.4.0 is the language-polish release. Most of it came from writing

@@ -1,0 +1,56 @@
+bad bad bad bad
+good good (int, int)
+bad bad
+ok ok b d
+i u s
+good good
+black ESC[30mxESC[0m ESC[40mxESC[0m
+red ESC[31mxESC[0m ESC[41mxESC[0m
+green ESC[32mxESC[0m ESC[42mxESC[0m
+yellow ESC[33mxESC[0m ESC[43mxESC[0m
+blue ESC[34mxESC[0m ESC[44mxESC[0m
+magenta ESC[35mxESC[0m ESC[45mxESC[0m
+cyan ESC[36mxESC[0m ESC[46mxESC[0m
+white ESC[37mxESC[0m ESC[47mxESC[0m
+gray ESC[90mxESC[0m ESC[100mxESC[0m
+grey ESC[90mxESC[0m ESC[100mxESC[0m
+bright_red ESC[91mxESC[0m ESC[101mxESC[0m
+bright_white ESC[97mxESC[0m ESC[107mxESC[0m
+ESC[1mbESC[0m ESC[2mdESC[0m ESC[3miESC[0m ESC[4muESC[0m
+ESC[1;2;3;4;91;100msESC[0m
+plain e 
+plums and pears 15
+abclinkde  no escapes
+bad off again
+Delete it? [y/N] 
+bad
+Keep it? [Y/n] 
+good
+Which fruit?
+  1) plum
+  2) pear
+  3) fig
+Choose 1-3 [1]: 
+plum
+Which fruit?
+  1) plum
+  2) pear
+  3) fig
+Choose 1-3 [3]: 
+fig
+Password: 
+none
+Token: 
+none
+terminal.is_tty: 'stdio' is not a stream; use "stdin", "stdout" or "stderr"
+terminal.color_enabled: '' is not a stream; use "stdin", "stdout" or "stderr"
+terminal.color: 'purple' is not a colour; use black, red, green, yellow, blue, magenta, cyan, white or gray, or bright_ and one of the first eight
+terminal.background: 'bright_gray' is not a colour; use black, red, green, yellow, blue, magenta, cyan, white or gray, or bright_ and one of the first eight
+terminal.style: 'Red' is not a colour; use black, red, green, yellow, blue, magenta, cyan, white or gray, or bright_ and one of the first eight
+terminal.choose: there are no options
+terminal.choose: the default 2 is not an option's number, 1 to 1
+terminal.choose: the default 0 is not an option's number, 1 to 1
+terminal.progress: 4 of 3; give 0 to total, and a total above 0
+terminal.progress: -1 of 3; give 0 to total, and a total above 0
+terminal.progress: 0 of 0; give 0 to total, and a total above 0
+terminal.progress: the width 0 is not 1 to 1000
