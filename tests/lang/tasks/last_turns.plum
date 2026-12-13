@@ -22,7 +22,7 @@ spawn (() => {
     log("the sender is done")
 })()
 spawn (() => {
-    time.sleep(10.0)
+    time.sleep(1.0)
     log("never: a sleeping task is stopped")
 })()
 drop("the program's own code ends")
