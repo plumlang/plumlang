@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_yaml.plum:2: ParseError: yaml.parse: line 3, column 8: a mapping can't start here: a key and its value can't follow another value on the same line
+  in <main>, line 2

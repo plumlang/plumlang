@@ -1,0 +1,3 @@
+seed yaml
+plant config = yaml.parse("name: app\nport: 8080\n  extra: 1\n")
+drop(config)

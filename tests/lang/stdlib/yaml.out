@@ -1,0 +1,348 @@
+{
+  "name": "CI",
+  "on": {
+    "push": {
+      "branches": [
+        "main"
+      ]
+    },
+    "pull_request": null,
+    "workflow_dispatch": null
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "env": {
+    "CC": "clang",
+    "FUZZ_TIME": 60
+  },
+  "jobs": {
+    "build": {
+      "name": "build / ${{ matrix.os }}",
+      "runs-on": "${{ matrix.os }}",
+      "timeout-minutes": 20,
+      "strategy": {
+        "fail-fast": false,
+        "matrix": {
+          "os": [
+            "ubuntu-latest",
+            "macos-latest",
+            "windows-latest"
+          ],
+          "include": [
+            {
+              "os": "ubuntu-latest",
+              "sanitize": true
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Build",
+          "run": "make -j\"$(nproc)\""
+        },
+        {
+          "name": "Test",
+          "if": "${{ matrix.sanitize }}",
+          "run": "make sanitize test\necho \"done\" >> \"$GITHUB_STEP_SUMMARY\"\n"
+        },
+        {
+          "name": "Long command",
+          "run": "./plum run examples/hello.plum --verbose"
+        }
+      ]
+    }
+  }
+}
+main
+(no name) => actions/checkout@v4
+Build => make -j"$(nproc)"
+Test => make sanitize test
+echo "done" >> "$GITHUB_STEP_SUMMARY"
+
+Long command => ./plum run examples/hello.plum --verbose
+{
+  "title": "Plumlang 2.5: Batteries",
+  "date": "2027-01-15",
+  "draft": false,
+  "tags": [
+    "release",
+    "stdlib"
+  ],
+  "authors": [
+    "Ada",
+    "Grace"
+  ],
+  "summary": "Four new modules for the formats programs meet.\n"
+}
+# Batteries
+
+The body is Markdown, not YAML.
+
+{
+  "defaults": {
+    "adapter": "postgres",
+    "host": "localhost",
+    "pool": 5
+  },
+  "development": {
+    "adapter": "postgres",
+    "host": "localhost",
+    "pool": 5,
+    "database": "dev"
+  },
+  "test": {
+    "adapter": "postgres",
+    "host": "localhost",
+    "pool": 2,
+    "database": "test"
+  },
+  "shared": [
+    "a",
+    "b"
+  ],
+  "again": [
+    "a",
+    "b"
+  ]
+}
+nulls [none, none, none, none]
+bools [good, good, good, bad, bad, bad]
+not_bools ["yes", "no", "on", "off", "y", "n", "tRUE"]
+ints [0, -17, 5, 31, 15, 9223372036854775807, -9223372036854775808]
+floats [1.5, -0.5, 0.5, 5.0, 1000.0, -0.0025, 12000.0]
+special [inf, -inf, inf, inf, nan, nan]
+big 1.2345678901234568e+29
+strings ["hello world", "quoted", "single", "1", "~", "0x", "1_000", "2001-12-14", "a:b", "-x", ":x"]
+good good good
+just text 42 it's
+escapes "tab\there\nnew \"q\" \\ / A é 🍑 \u0000 \u001b       "
+folded "one two\nthree"
+joined "no space"
+single "it's folded"
+literal "line one\n  indented\nline three\n"
+strip "no newline"
+keep "kept\n\n"
+folded "one two\nthree\n  more indented\nfour\n"
+indicator "  two spaces kept\n"
+after "end"
+{
+  "flow": {
+    "a": 1,
+    "b": [
+      "x",
+      "y",
+      {
+        "c": "d"
+      }
+    ],
+    "q": "r",
+    "empty": {},
+    "none": [],
+    "k": null
+  },
+  "pairs": [
+    {
+      "one": 1
+    },
+    {
+      "two": 2
+    },
+    "plain"
+  ],
+  "lines": [
+    "a",
+    "b",
+    "c"
+  ],
+  "json": {
+    "a": 1,
+    "b": [
+      true,
+      null
+    ]
+  }
+}
+[
+  [
+    "a",
+    "b"
+  ],
+  {
+    "k": "v",
+    "other": "w"
+  },
+  {
+    "explicit": "value"
+  },
+  {
+    "list": [
+      "at the key's indentation",
+      "still"
+    ],
+    "next": "key"
+  },
+  {
+    "name": "value"
+  },
+  "42",
+  42,
+  1.0,
+  true,
+  null,
+  [
+    "a"
+  ],
+  {
+    "a": 1
+  },
+  "42",
+  "text",
+  "text"
+]
+[{"a": 1}, {"b": 2}, 3, none]
+[] [] ["x"]
+{"a": 1, "b": 2}
+name: plum
+version: 2.5
+tags:
+  - a
+  - b
+nested:
+  deep:
+    - x: 1
+      y:
+        - null
+        - true
+empty_list: []
+empty_map: {}
+text: |
+  two
+  lines
+padded: |2-
+    lead
+  next
+keep: |+
+  x
+
+strip: |-
+  no end
+  x
+quoted:
+  - ""
+  - " a"
+  - "b "
+  - "a: b"
+  - "c #d"
+  - "#e"
+  - "- f"
+  - "null"
+  - "True"
+  - "12"
+  - "1.5e3"
+  - ".inf"
+  - "0x1F"
+  - "tab\tin"
+  - "cr\r"
+  - "bell\x07"
+  - é😀
+  - "\N\L"
+  - "..."
+  - <<
+"<<": merge key
+"a: key": 1
+"": 2
+
+good
+- 1.0
+- -0.0
+- 1e+300
+- 1.5e-07
+- 9007199254740993
+
+|-
+  top
+  level
+ |3-
+   top
+  level
+
+good
+null
+ true
+ 7
+ plain
+
+- - 1
+  - 2
+- - - 3
+
+[inf, -inf]
+good good
+- 1
+1
+yaml.parse: line 2, column 1: the key 'a' is repeated; a mapping's keys are unique
+yaml.parse: line 1, column 4: a mapping can't start on the line of another key; start it on the next line
+yaml.parse: line 1, column 6: a sequence can't start on the line of its key; start it on the next line
+yaml.parse: line 2, column 1: expected '- ' for the next item of the sequence
+yaml.parse: line 2, column 4: a mapping can't start here: a key and its value can't follow another value on the same line
+yaml.parse: line 2, column 1: a tab can't indent YAML; use spaces
+yaml.parse: line 1, column 1: this '[' has no closing ']'
+yaml.parse: line 1, column 1: this '{' has no closing '}'
+yaml.parse: line 1, column 6: expected ',' or ']' in the flow sequence
+yaml.parse: line 1, column 8: expected ',' or '}' in the flow mapping
+yaml.parse: line 1, column 1: this quoted scalar has no closing quote
+yaml.parse: line 1, column 1: this quoted scalar has no closing quote
+yaml.parse: line 1, column 6: '\q' isn't an escape YAML has
+yaml.parse: line 1, column 2: '\x' needs 2 hex digits
+yaml.parse: line 1, column 2: U+D800 isn't a character UTF-8 can hold
+yaml.parse: line 1, column 1: there is no anchor '&nothing' before this alias
+yaml.parse: line 1, column 4: the tag '!custom' isn't supported: yaml reads only !!str, !!int, !!float, !!bool, !!null, !!seq and !!map
+yaml.parse: line 1, column 4: the tag '!!python/object:os.system' isn't supported: yaml reads only !!str, !!int, !!float, !!bool, !!null, !!seq and !!map
+yaml.parse: line 1, column 1: %TAG directives aren't supported: tags other than the standard ones aren't read
+yaml.parse: line 2, column 1: a document can have one %YAML directive
+yaml.parse: line 2, column 1: expected '---' after the directives
+yaml.parse: line 2, column 1: a second document starts here; read several with yaml.parse_all
+yaml.parse: line 1, column 1: a key must be a scalar: mappings are read as maps with str keys
+yaml.parse: line 1, column 1: a key must be a scalar: mappings are read as maps with str keys
+yaml.parse: line 1, column 2: a key must be a scalar: mappings are read as maps with str keys
+yaml.parse: line 2, column 1: a flow collection's later lines must be indented more than its parent
+yaml.parse: line 2, column 1: a quoted scalar's later lines must be indented more than its parent
+yaml.parse: line 3, column 3: a mapping can't start here: a key and its value can't follow another value on the same line
+yaml.parse: line 1, column 5: a block scalar's indentation is 1 to 9 spaces, not 0
+yaml.parse: line 3, column 3: this line is indented more than the keys of its mapping
+yaml.parse: line 1, column 1: '@' is reserved and can't start a plain scalar; quote it
+yaml.parse: line 1, column 1: '`' is reserved and can't start a plain scalar; quote it
+yaml.parse: line 2, column 4: the integer 0x8000000000000000 is too large for 64 bits
+yaml.parse: line 1, column 10: 'x' isn't a !!int
+yaml.parse: line 1, column 11: 'yes' isn't a !!bool: that is true or false
+yaml.parse: line 1, column 11: '0' isn't a !!null: that is null, ~ or nothing
+yaml.parse: line 1, column 12: 'x' isn't a !!float
+yaml.parse: line 1, column 7: a scalar can't have the tag !!seq
+yaml.parse: line 1, column 1: this sequence doesn't fit its tag
+yaml.parse: line 1, column 4: a node can have one anchor and one tag
+yaml.parse: line 1, column 8: unexpected 'y' after the value
+yaml.parse: line 1, column 7: a comment needs a blank before its '#'
+yaml.parse: line 1, column 4: a tab can't indent a nested collection; use spaces
+yaml.parse: line 1, column 9: an anchor or tag on the line of a block collection belongs on the line before it
+yaml.parse: line 1: a control character (byte 1) can't be in YAML text; write it as an escape in a double-quoted string
+yaml.parse: line 2, column 1: a tab can't indent a block scalar; use spaces
+yaml.parse: line 1, column 5: a mapping can't start on the line of another key; start it on the next line
+yaml.parse: line 1, column 1: expected a value
+yaml.parse: line 2, column 1: the key 'a' is repeated; a mapping's keys are unique
+yaml.parse: line 3, column 4: a mapping can't start here: a key and its value can't follow another value on the same line
+yaml.parse: line 1, column 8: the key 'a' is repeated; a mapping's keys are unique
+yaml.parse: line 1, column 1: the value of a merge key '<<' must be a mapping or a list of mappings
+yaml.parse: line 2, column 3: a key in a flow sequence must be on the line of its ':'
+yaml.parse_all: line 3, column 1: there is no anchor '&a' before this alias
+yaml.parse: line 7, column 8: aliases repeat more than 1000000 values or 16 MB of text; a document that grows like this (a "billion laughs") isn't read
+[[1, 2], [1, 2], [1, 2]]
+1
+yaml.parse: line 1, column 512: nested more than 512 deep

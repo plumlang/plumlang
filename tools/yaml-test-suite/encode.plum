@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0
+#
+# For tools/yaml-test-suite/run.py: the documents of the YAML file named on
+# the command line, one JSON value per line. A float JSON can't write
+# (.inf, .nan) is written as the string "<float inf>" and the like.
+seed yaml
+seed fs
+seed os
+seed json
+
+for doc in yaml.parse_all(fs.read(os.args()[0])) {
+    try {
+        drop(json.stringify(doc))
+    } catch e: ValueError {
+        drop("\"<float>\"")
+    }
+}
