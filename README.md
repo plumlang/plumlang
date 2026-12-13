@@ -195,6 +195,8 @@ Published packages (the full list is at [plum.elixpo.com/docs/ecosystem](https:/
 | [`elixpo/plumlang`](https://hub.docker.com/r/elixpo/plumlang) | Docker Hub, also `ghcr.io/plumlang/plum` | `docker run --rm -v "$PWD":/src elixpo/plumlang run app.plum` (amd64, arm64, riscv64) |
 | [`plumlang/plumlang`](https://github.com/aquaproj/aqua-registry/tree/main/pkgs/plumlang/plumlang) | aqua, mise | `aqua g -i plumlang/plumlang`, `mise use aqua:plumlang/plumlang` |
 | `plum` | Nix / NixOS | In review ([NixOS/nixpkgs#592489](https://github.com/NixOS/nixpkgs/pull/592489)); build today with [`packaging/nix`](packaging/README.md#nixpkgs) |
+| [`plumlang`](https://github.com/plumlang/asdf-plumlang) | asdf, mise plugin | `asdf plugin add plumlang https://github.com/plumlang/asdf-plumlang.git`, `mise plugin install plumlang https://github.com/plumlang/asdf-plumlang.git`; in asdf's plugin index: coming |
+| `plum-bin` | AUR | Coming: the files are ready in [`packaging/aur/plum-bin`](packaging/aur/plum-bin) |
 | [`plumlang/setup-plum@v1`](https://github.com/plumlang/setup-plum) | GitHub Actions | Installs `plum` in CI |
 
 ## Repositories
@@ -210,6 +212,7 @@ Published packages (the full list is at [plum.elixpo.com/docs/ecosystem](https:/
 | [highlightjs-plum](https://github.com/plumlang/highlightjs-plum) | The highlight.js grammar. |
 | [pygments-plum](https://github.com/plumlang/pygments-plum) | The Pygments lexer plugin. |
 | [setup-plum](https://github.com/plumlang/setup-plum) | The GitHub Action that installs `plum`. |
+| [asdf-plumlang](https://github.com/plumlang/asdf-plumlang) | The asdf and mise plugin. |
 | [homebrew-tap](https://github.com/plumlang/homebrew-tap) | The Homebrew formula. |
 
 ## Contributing

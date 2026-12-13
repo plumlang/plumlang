@@ -1,0 +1,21 @@
+pkgbase = plum-bin
+	pkgdesc = Small, fast, memory-safe programming language (prebuilt static binary)
+	pkgver = 2.3.0
+	pkgrel = 1
+	url = https://plum.elixpo.com
+	arch = x86_64
+	arch = aarch64
+	arch = riscv64
+	license = Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0
+	provides = plum
+	conflicts = plum
+	options = !strip
+	options = !debug
+	source_x86_64 = https://github.com/plumlang/plumlang/releases/download/v2.3.0/plum-2.3.0-linux-x86_64.tar.gz
+	sha256sums_x86_64 = 86f4bb33872fa5b64c3ad15b76fb091cda4c3ef5d749436248fccc7b1a47bda0
+	source_aarch64 = https://github.com/plumlang/plumlang/releases/download/v2.3.0/plum-2.3.0-linux-arm64.tar.gz
+	sha256sums_aarch64 = 77082cf0023bc05c636c90da125bfe3d24c0ce041a6559cbfac20e85644eeeec
+	source_riscv64 = https://github.com/plumlang/plumlang/releases/download/v2.3.0/plum-2.3.0-linux-riscv64.tar.gz
+	sha256sums_riscv64 = 25dc2a5fd4791863b9b3803a0d8bd786d88cf0928a2ee59923755c8b1e1c7fa2
+
+pkgname = plum-bin

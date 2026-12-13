@@ -25,6 +25,7 @@ LicenseRef-Plumlang-Commercial-1.0`.
 | `aqua/` | aqua and mise (`aqua:plumlang/plumlang`) | In aquaproj/aqua-registry (merged, #65136) | aqua-registry's Renovate |
 | `docker/` | Docker Hub `elixpo/plumlang`, GHCR `ghcr.io/plumlang/plum` | `.github/workflows/docker.yml`, after each release | Each release |
 | `nix/` | nixpkgs `plum` | NixOS/nixpkgs#592489 (approved, waiting for a merge) | nixpkgs' update bot |
+| [asdf-plumlang](https://github.com/plumlang/asdf-plumlang) | asdf and mise plugin `plumlang` | Its own repository; the asdf-vm/asdf-plugins short name is requested by pull request | Reads the release tags, no update needed |
 
 ## AUR: `plum-bin`
 
@@ -32,6 +33,12 @@ The AUR takes any licence, so `plum-bin` can be published now. It installs
 the static Linux binary from the release (x86_64, aarch64, riscv64), with
 its licence files in `/usr/share/licenses/plum-bin/`. The account that owns
 the package needs an SSH key registered on <https://aur.archlinux.org>.
+
+`aur/plum-bin/` holds `PKGBUILD` and `.SRCINFO` for the current release
+(2.3.0), generated from the templates by `packaging.sh` and checked on Arch
+with `makepkg` (download, checksums, `check()`) and `makepkg
+--printsrcinfo`. Regenerate them with each release; edit the `.in`
+templates, never these copies.
 
 First upload, and each release after it:
 
@@ -42,7 +49,7 @@ git clone ssh://aur@aur.archlinux.org/plum-bin.git aur-plum-bin   # empty the fi
 cp out/aur/PKGBUILD out/aur/.SRCINFO aur-plum-bin/
 cd aur-plum-bin
 git add PKGBUILD .SRCINFO
-git commit -m "Update to X.Y.Z"    # the first time: "Initial upload: plum-bin 2.1.4"
+git commit -m "Update to X.Y.Z"    # the first time: "Initial upload: plum-bin X.Y.Z"
 git push origin master
 ```
 
