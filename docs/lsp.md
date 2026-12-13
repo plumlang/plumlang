@@ -24,7 +24,42 @@ plum lsp --stdio    # the same (some editors add the flag)
 | Rename | Renames all of those at once, in every file of the package, open or not, as one edit. Built-ins (`drop`, `int`, `ValueError`), the standard library, keywords and a module's file name can't be renamed; the editor shows why. The new name must be a name and not a keyword. |
 | Signature help | While you type a call's arguments (after `(` and `,`): the signature of the function, method, constructor (`init`'s parameters, or the fields, parents' first), kind case, built-in or standard-library function, with the argument you are on highlighted; a keyword argument (`step: 2`) highlights the parameter it names. Works on a call you are still typing. |
 | Semantic tokens | Colour by meaning, for the whole file: what each name stands for (a parameter, a constant, a field, a case, a standard-library function, ...), and whether it is declared there; keywords, numbers, strings and comments too, so a file that doesn't parse is still coloured. The legend is below. |
-| Code actions | Quick fixes for diagnostics: **Add `seed math`** for an unknown name that is a standard module (E0301), or **Add `seed ./name`** when `name.plum` is beside the file, placed after the last `seed` (or after the comments the file starts with); **Prefix 'x' with '_' to keep it** for a name never used (W0502). |
+| Inlay hints | The type of a name declared without one (`plant n = 3` shows `n: int`), and the parameter's name before each argument of a call with two or more (`scale(value: w, factor: 2.5)`). See [Inlay hints](#inlay-hints). |
+| Code actions | Quick fixes for diagnostics, listed under [Quick fixes](#quick-fixes): adding a missing `seed`, the missing arms of a `match`, `xs.last()` for `xs[-1]`, the name an error suggests, and `_` before a name never used. |
+
+### Inlay hints
+
+Hints are drawn in the text but aren't part of it:
+
+- **Types**, after a name declared without one: `plant` and `root`
+  (`plant n = 3` → `n: int`), each name of a pattern (`plant (q, r) =
+  divmod(a, b)`), `for` names (`for i, name in names.enumerate()`), an
+  `if plant` name, and a lambda's parameters (`xs.map((x) => x * 2)` →
+  `x: int`). A name with its type written out gets none, nor does one
+  whose value says its type already: `plant b = Box(2, 3)`, `plant c =
+  Light.Off`.
+- **Parameter names**, before the arguments of a call with two or more:
+  functions, methods, constructors, kind cases and the standard library.
+  Not for the built-in functions (`drop`, `len`, ...), not for keyword
+  arguments, which say their names already, and not for an argument that
+  is a name the same as its parameter's (`area(width, height)`).
+
+A file whose names don't all resolve has no types, so it shows parameter
+names but no types until the names are fixed.
+
+### Quick fixes
+
+| Diagnostic | Fix |
+|---|---|
+| E0301, an unknown name that is a standard module or a file beside this one | **Add `seed math`** or **Add `seed ./name`**, after the last `seed` (or after the comments the file starts with) |
+| E0503, a `match` on a kind that misses cases | **Add the missing arms**: `Case(_, _) => throw ValueError("Case is not handled yet")` for each, after the last arm, with its indent (or after a comma, for a `match` on one line), for you to fill in |
+| E0430, a negative index | `xs[-1]` → **Use .last()** (`T?`: `none` for an empty list), or **Use xs[len(xs) - 1]** to keep the item's type; `xs[-2]` and `s[-1]` count from `len()`. Only for an object that is a name or a field (`xs`, `self.items`). |
+| E0301, E0305 with a suggestion | **Change to 'count'** for "did you mean 'count'?", and the Plumlang word for another language's: `string` → `str`, `print` → `drop`, `null` → `none`, `True` → `good`, `this` → `self` |
+| W0502, a name never used | **Prefix 'x' with '_' to keep it** |
+
+One fix of each diagnostic is marked preferred, which editors apply with
+one key (or in "fix all"): the `seed` when the name is a module, else
+the suggested name; `.last()` for `xs[-1]`.
 
 ### Semantic token legend
 
@@ -97,6 +132,7 @@ definition, completion, symbols and formatting (which all of them show):
 | Signature help | as you type | `Ctrl-S` in insert mode | as you type | as you type | in the echo area (ElDoc) |
 | Semantic tokens | with most themes (`editor.semanticHighlighting.enabled`) | on by default | not used (colours with tree-sitter) | only in versions that support them (otherwise tree-sitter) | `lsp-mode` with `lsp-semantic-tokens-enable`; eglot only in versions that support them |
 | Code actions (quick fixes) | the light bulb, Ctrl+. | `gra` | `Space a` | Ctrl+. (Cmd+. on macOS) | `M-x eglot-code-actions` |
+| Inlay hints | on by default (`editor.inlayHints.enabled`; `offUnlessPressed` shows them only while Ctrl+Alt is held) | `vim.lsp.inlay_hint.enable()` (0.10 and later) | `display-inlay-hints = true` under `[editor.lsp]` | `"inlay_hints": { "enabled": true }` | `eglot-inlay-hints-mode`, on by default (Emacs 29) |
 
 The server needs only the path of `plum`; with `plum` on your `PATH`, the
 command is `plum lsp`. Associate the `.plum` extension with a `plum`
@@ -111,6 +147,9 @@ starts `plum lsp` itself. Settings:
 |---|---|---|
 | `plum.path` | `plum` | the `plum` binary, if it isn't on `PATH` |
 | `plum.lsp.enabled` | `true` | turn the language server off (highlighting stays) |
+
+Inlay hints and quick fixes need nothing more: the extension's language
+client (`vscode-languageclient` 9) asks for them by itself.
 
 ### Neovim (0.11 and later, built-in LSP)
 
@@ -234,6 +273,14 @@ while it is still being typed, from checking the file once more with its
 brackets closed at the cursor. Semantic tokens walk the checked tree as
 the other answers do, and add the lexer's keywords, literals and
 comments.
+
+Inlay hints walk the checked tree too: a declaration's symbol has the
+type the checker gave it, and a call's parameters come from the same
+signature signature help shows. Quick fixes start from the file's
+diagnostics: the message names what to write (a suggested name, the
+index), and for a `match` that misses cases the fix finds the `match`
+with the diagnostic's span in the tree and lists the kind's cases no arm
+names.
 
 The tests are recorded sessions: `tests/lsp/*.in`, run by `tests/lsp.sh`
 and compared with `tests/lsp/*.out`.
