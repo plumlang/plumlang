@@ -14,6 +14,7 @@ or corrupt memory; every failure must be a clear error.
 | `json` | JSON text | `json.parse`, the `Json` methods, `json.stringify` (which must read back) |
 | `format` | a value and a format | interpolation formats (`"{x:>10.2f}"`, spec 4.10) |
 | `http` | network bytes | the `net.http` server (as requests), its client (as a response), `parse_url`, `parse_query` |
+| `inflate` | gzip, zlib or DEFLATE data (the first byte picks the format) | the inflater of `compress` and `archive`, under a 1 MiB output limit; what decompresses must compress and read back the same |
 
 Run them with clang (Linux or macOS):
 
