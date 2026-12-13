@@ -177,7 +177,7 @@ calling Plumlang ready for production; the whole roadmap is
 | **Zed** | [zed-plum](https://github.com/plumlang/zed-plum), in review for Zed's extension gallery; install it now as a dev extension. |
 | **Helix** | Built-in support in review ([helix#16493](https://github.com/helix-editor/helix/pull/16493)). |
 | **Emacs** | [plum-mode](https://github.com/plumlang/plum-mode): `plum-mode` and the tree-sitter `plum-ts-mode` (Emacs 29+), formatting with `plum fmt`, the language server through Eglot or lsp-mode. Install from GitHub with `package-vc-install` or use-package `:vc`. |
-| **Sublime Text** | [sublime-plum](https://github.com/plumlang/sublime-plum): syntax, comment toggling and a build system; the language server through the LSP package. Package Control listing in review. |
+| **Sublime Text** | [sublime-plum](https://github.com/plumlang/sublime-plum): syntax, comment toggling and a build system; the language server through the LSP package. Package Control listing in review ([package_control_channel#9710](https://github.com/sublimehq/package_control_channel/pull/9710)). |
 | **JetBrains IDEs** | [jetbrains-plum](https://github.com/plumlang/jetbrains-plum): highlighting and the language server (through LSP4IJ) in IntelliJ IDEA, PyCharm, CLion, GoLand and the other IntelliJ-based IDEs, including the free editions. Marketplace listing in review. |
 | **Other editors** | Any editor with LSP support can run `plum lsp`; see [the language server guide](https://plum.elixpo.com/docs/tools/lsp/). Listed among Microsoft's [language server implementations](https://microsoft.github.io/language-server-protocol/implementors/servers/). |
 | **Tree-sitter** | [tree-sitter-plum](https://github.com/plumlang/tree-sitter-plum): the grammar for Neovim, Helix, Zed and others; npm `@plumlang/tree-sitter-plum`; listed in Tree-sitter's [List of parsers](https://github.com/tree-sitter/tree-sitter/wiki/List-of-parsers). |
@@ -187,6 +187,7 @@ calling Plumlang ready for production; the whole roadmap is
 | **pre-commit** | `plum-fmt` and `plum-check` hooks for [pre-commit](https://pre-commit.com), from the release after 2.3.0; see [docs/pre-commit.md](docs/pre-commit.md). |
 | **Packages** | [Orchard](https://plum.elixpo.com/packages/), the package index: `plum add`, `plum publish`. |
 | **Examples** | Plumlang on [Rosetta Code](https://rosettacode.org/wiki/Category:Plumlang), starting with [Hello world](https://rosettacode.org/wiki/Hello_world/Text#Plumlang) and [FizzBuzz](https://rosettacode.org/wiki/FizzBuzz#Plumlang); listed on [PLDB](https://pldb.io/concepts/plumlang.html). |
+| **Try it online** | The [playground](https://plum.elixpo.com/playground/) (with "Open in CodePen"), and soon [Attempt This Online](https://github.com/attempt-this-online/attempt-this-online/pull/176) (in review). |
 
 Published packages (the full list is at [plum.elixpo.com/docs/ecosystem](https://plum.elixpo.com/docs/ecosystem/)):
 
@@ -200,12 +201,13 @@ Published packages (the full list is at [plum.elixpo.com/docs/ecosystem](https:/
 | [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang) | npm | `plum` as WebAssembly for Node and the browser |
 | [Plumlang](https://marketplace.visualstudio.com/items?itemName=plum-lang.plum-lang) | VS Code Marketplace, [Open VSX](https://open-vsx.org/extension/plum-lang/plum-lang) (verified) | The editor extension |
 | [`plumlang/tap/plum`](https://github.com/plumlang/homebrew-tap) | Homebrew | `brew install plumlang/tap/plum` |
+| `Elixpo.Plumlang` | winget | `winget install Elixpo.Plumlang`, in review ([winget-pkgs#490397](https://github.com/microsoft/winget-pkgs/pull/490397)) |
 | [`elixpo/plumlang`](https://hub.docker.com/r/elixpo/plumlang) | Docker Hub, also `ghcr.io/plumlang/plum` | `docker run --rm -v "$PWD":/src elixpo/plumlang run app.plum` (amd64, arm64, riscv64) |
 | [`plumlang/plumlang`](https://github.com/aquaproj/aqua-registry/tree/main/pkgs/plumlang/plumlang) | aqua, mise | `aqua g -i plumlang/plumlang`, `mise use aqua:plumlang/plumlang` |
 | `plum` | Nix / NixOS | In review ([NixOS/nixpkgs#592489](https://github.com/NixOS/nixpkgs/pull/592489)); build today with [`packaging/nix`](packaging/README.md#nixpkgs) |
 | [`plumlang`](https://github.com/plumlang/asdf-plumlang) | asdf, mise plugin | `asdf plugin add plumlang https://github.com/plumlang/asdf-plumlang.git`, `mise plugin install plumlang https://github.com/plumlang/asdf-plumlang.git`; in asdf's plugin index: coming |
 | `plum-bin` | AUR | Coming: the files are ready in [`packaging/aur/plum-bin`](packaging/aur/plum-bin) |
-| [`plumlang/setup-plum@v1`](https://github.com/plumlang/setup-plum) | GitHub Actions | Installs `plum` in CI |
+| [`plumlang/setup-plum@v1`](https://github.com/marketplace/actions/setup-plumlang) | GitHub Marketplace | Installs `plum` in CI |
 
 ## Repositories
 
