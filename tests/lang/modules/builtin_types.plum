@@ -1,0 +1,13 @@
+# Built-in error trees are the same type in every module, inside function,
+# list and optional types too (#291).
+seed ./lib/errors_api
+
+branch handler(e: Error) -> int => len(e.message)
+drop(errors_api.run(handler))
+drop(errors_api.run((e: Error) => 8))
+plant list_of: list[Error] = [IndexError("i")]
+drop(errors_api.first_error(list_of)?.message)
+plant k: KeyError = errors_api.make_key_error()
+plant as_error: Error = errors_api.make_key_error()
+plant f: () -> KeyError = errors_api.make_key_error
+drop(k.message, as_error.message, f().message)

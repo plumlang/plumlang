@@ -1,0 +1,8 @@
+# module: functions whose types mention built-in error trees (#291)
+branch run(on_error: (Error) -> int) -> int {
+    return on_error(ValueError("bad value"))
+}
+
+branch first_error(errors: list[Error]) -> Error? => errors.first()
+
+branch make_key_error() -> KeyError => KeyError("no such key")
