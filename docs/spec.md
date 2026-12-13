@@ -2426,6 +2426,7 @@ Modules are imported with `seed`. The 1.0 library is planned as:
 | `crypto` | hashes, HMAC, key derivation, secure random bytes, authenticated encryption |
 | `diff` | line diffs (Myers), unified diffs, a similarity ratio |
 | `bigint` | `BigInt`, integers of any size |
+| `decimal` | `Decimal`, exact decimal numbers, with rounding modes |
 | `test` | assertions and a test runner (`plum test`) |
 
 `int` stays 64 bits (3.1). A `BigInt` is a tree of the `bigint` module,
