@@ -1,0 +1,95 @@
+["  one", "- two", "+ 2", "  three", "+ four"]
+[] ["+ a"] ["- a"]
+["  same"]
+["- x", "+ x"]
+--- fruit.txt
++++ fruit.txt (new)
+@@ -1,5 +1,5 @@
+ apple
+-banana
++blueberry
+ cherry
+ date
+ elder
+@@ -9,3 +9,4 @@
+ kiwi
+ lemon
+ mango
++nectarine
+
+--- a
++++ b
+@@ -1,6 +1,6 @@
+ apple
+-banana
++blueberry
+ cherry
+ date
+ elder
+ fig
+@@ -8,4 +8,5 @@
+ honey
+ kiwi
+ lemon
+ mango
++nectarine
+
+--- a
++++ b
+@@ -2 +2 @@
+-banana
++blueberry
+@@ -11,0 +12 @@
++nectarine
+
+[] []
+--- a
++++ b
+@@ -0,0 +1,2 @@
++a
++b
+
+--- a
++++ b
+@@ -1,2 +0,0 @@
+-a
+-b
+
+--- a
++++ b
+@@ -1,0 +2 @@
++b
+
+--- a
++++ b
+@@ -1,2 +1,2 @@
+ a
+-b
+\ No newline at end of file
++b
+
+--- a
++++ b
+@@ -1,2 +1,2 @@
+ a
+-b
+\ No newline at end of file
++c
+\ No newline at end of file
+
+--- a
++++ b
+@@ -1 +1 @@
+-hello
+\ No newline at end of file
++world
+\ No newline at end of file
+
+good
+1.0 0.0 1.0 0.0
+0.6153846153846154 0.75 0.5
+good 0.6666666666666666
+diff.unified: context must be 0 to 1000000 lines, not -1
+diff.unified: context must be 0 to 1000000 lines, not 1000001
+diff.unified: from_name holds a line break; a file name in a diff must fit on its line
+diff.unified: to_name holds a line break; a file name in a diff must fit on its line

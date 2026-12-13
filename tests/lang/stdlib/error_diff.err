@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_diff.plum:4: ValueError: diff.unified: context must be 0 to 1000000 lines, not -3
+  in <main>, line 4

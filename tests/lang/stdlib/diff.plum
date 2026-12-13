@@ -1,0 +1,55 @@
+# diff: line diffs, unified diffs (headers, ranges, context, hunks merging
+# and splitting, no newline at the end), the similarity ratio, and the
+# errors.
+seed diff
+seed hex
+
+plant old = "apple\nbanana\ncherry\ndate\nelder\nfig\ngrape\nhoney\nkiwi\nlemon\nmango\n"
+plant new = "apple\nblueberry\ncherry\ndate\nelder\nfig\ngrape\nhoney\nkiwi\nlemon\nmango\nnectarine\n"
+
+# ---- lines
+drop(diff.lines("one\ntwo\nthree\n", "one\n2\nthree\nfour\n"))
+drop(diff.lines("", ""), diff.lines("", "a\n"), diff.lines("a", ""))
+drop(diff.lines("same\n", "same\n"))
+drop(diff.lines("x", "x\n"))
+
+# ---- unified: two hunks with 3 lines of context, one with 4
+drop(diff.unified(old, new, from_name: "fruit.txt", to_name: "fruit.txt (new)"))
+drop(diff.unified(old, new, context: 4))
+drop(diff.unified(old, new, context: 0))
+# the same texts: nothing
+drop("[" + diff.unified(old, old) + "]", "[" + diff.unified("", "") + "]")
+# from nothing, to nothing (ranges of no lines say the line before)
+drop(diff.unified("", "a\nb\n"))
+drop(diff.unified("a\nb\n", ""))
+drop(diff.unified("a\nc\n", "a\nb\nc\n", context: 0))
+# no newline at the end of either text
+drop(diff.unified("a\nb", "a\nb\n"))
+drop(diff.unified("a\nb", "a\nc"))
+# a single-line text, CRLF lines kept as they are
+drop(diff.unified("hello", "world"))
+drop(diff.unified("a\r\nb\r\n", "a\r\nB\r\n") == "--- a\n+++ b\n@@ -1,2 +1,2 @@\n a\r\n-b\r\n+B\r\n")
+
+# ---- ratio: by characters
+drop(diff.ratio("", ""), diff.ratio("abc", ""), diff.ratio("abc", "abc"), diff.ratio("abc", "xyz"))
+drop(diff.ratio("kitten", "sitting"), diff.ratio("abcd", "bcde"), diff.ratio("🍑🍐", "🍑🍎"))
+drop(diff.ratio("hello world", "hello, world!") > 0.9, diff.ratio(hex.decode("61ff62"), hex.decode("61fe62")))
+
+# ---- errors
+for c in [-1, 1000001] {
+    try {
+        drop(diff.unified("a", "b", context: c))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+try {
+    drop(diff.unified("a", "b", from_name: "x\ny"))
+} catch e: ValueError {
+    drop(e.message)
+}
+try {
+    drop(diff.unified("a", "b", to_name: "\n"))
+} catch e: ValueError {
+    drop(e.message)
+}
