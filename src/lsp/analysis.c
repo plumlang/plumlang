@@ -3915,6 +3915,9 @@ static void missing_arms_fix(PlumJsonWriter *w, const PlumModule *m, const PlumL
     const PlumStmt *kind = ty->as.decl->decl;
     /* one line, or one arm per line with the first arm's indent */
     size_t open = span_end(e->as.match.subject->span, m->len);
+    if (open >= close) {
+        return;
+    }
     bool one_line = memchr(m->text + open, '\n', close - open) == NULL;
     size_t indent_from = close;
     size_t indent_to = close;
@@ -3974,8 +3977,8 @@ static void missing_arms_fix(PlumJsonWriter *w, const PlumModule *m, const PlumL
             while (at > open && (m->text[at - 1] == ' ' || m->text[at - 1] == '\t')) {
                 at--;
             }
-            if (m->text[at - 1] == ',') {
-                insert++; /* " B => ..." */
+            if (m->text[at - 1] == ',' || m->text[at - 1] == '{') {
+                insert++; /* " B => ...": after a comma, or as the first arm */
             }
         } else {
             while (at > 0 && m->text[at - 1] != '\n') {
