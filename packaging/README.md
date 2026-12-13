@@ -23,6 +23,7 @@ LicenseRef-Plumlang-Commercial-1.0`.
 | `aur/` | AUR `plum-bin` | Pushed by hand (below) | By hand, each release |
 | `scoop/` | Scoop | The Extras bucket, once it accepts Plumlang (below) | Scoop's `checkver` / `autoupdate` |
 | `aqua/` | aqua and mise (`aqua:plumlang/plumlang`) | In aquaproj/aqua-registry (merged, #65136) | aqua-registry's Renovate |
+| `linux/` | `.deb` and `.rpm` on the GitHub release | The release workflow (`tools/release/linux-packages.sh`, nfpm), tested with apt and dnf | Each release |
 | `docker/` | Docker Hub `elixpo/plumlang`, GHCR `ghcr.io/plumlang/plum` | `.github/workflows/docker.yml`, after each release | Each release |
 | `nix/` | nixpkgs `plum` | NixOS/nixpkgs#592489 (approved, waiting for a merge) | nixpkgs' update bot |
 | [asdf-plumlang](https://github.com/plumlang/asdf-plumlang) | asdf and mise plugin `plumlang` | Its own repository; the asdf-vm/asdf-plugins short name is requested by pull request | Reads the release tags, no update needed |

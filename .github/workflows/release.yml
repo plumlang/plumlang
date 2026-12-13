@@ -7,7 +7,8 @@
 #   Actions > Release > Run workflow           the same dry run, on demand
 #
 # Every archive is checked by installing it with install.sh / install.ps1 on
-# a clean runner before anything is published. The release carries
+# a clean runner, and every .deb and .rpm with apt or dnf in a Debian, Ubuntu
+# or Fedora container, before anything is published. The release carries
 # SHA256SUMS and a GitHub build attestation for each file
 # (gh attestation verify <file> --repo plumlang/plumlang).
 #
@@ -103,6 +104,86 @@ jobs:
           name: plum-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
+
+  # .deb and .rpm packages of the static Linux binaries (packaging/linux/,
+  # tools/release/linux-packages.sh), built with nfpm.
+  linux-packages:
+    name: deb and rpm
+    needs: [version, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NFPM_VERSION: 2.49.2
+      NFPM_SHA256: 494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: plum-linux-*
+          merge-multiple: true
+          path: dist
+      - name: Install nfpm
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/nfpm.tar.gz" \
+            "https://github.com/goreleaser/nfpm/releases/download/v$NFPM_VERSION/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "$NFPM_SHA256  $RUNNER_TEMP/nfpm.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/nfpm.tar.gz" -C "$RUNNER_TEMP/bin" nfpm
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Build the packages
+        run: |
+          sh tools/release/linux-packages.sh dist packages
+          for f in packages/*.deb; do echo "== $f"; dpkg-deb --info "$f"; dpkg-deb --contents "$f"; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-packages
+          path: packages/*
+          if-no-files-found: error
+
+  # Install each package with apt or dnf in a clean container, run plum,
+  # and remove it again (tools/release/test-linux-package.sh).
+  linux-packages-test:
+    name: ${{ matrix.kind }} / ${{ matrix.image }} / ${{ matrix.arch }}
+    needs: [version, linux-packages]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.emulated && 30 || 10 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "debian:12", kind: deb, arch: amd64, runner: ubuntu-latest, platform: linux/amd64, emulated: false }
+          - { image: "debian:13", kind: deb, arch: amd64, runner: ubuntu-latest, platform: linux/amd64, emulated: false }
+          - { image: "ubuntu:24.04", kind: deb, arch: amd64, runner: ubuntu-latest, platform: linux/amd64, emulated: false }
+          - { image: "ubuntu:26.04", kind: deb, arch: amd64, runner: ubuntu-latest, platform: linux/amd64, emulated: false }
+          - { image: "fedora:45", kind: rpm, arch: x86_64, runner: ubuntu-latest, platform: linux/amd64, emulated: false }
+          - { image: "debian:13", kind: deb, arch: arm64, runner: ubuntu-24.04-arm, platform: linux/arm64, emulated: false }
+          - { image: "ubuntu:24.04", kind: deb, arch: arm64, runner: ubuntu-24.04-arm, platform: linux/arm64, emulated: false }
+          - { image: "fedora:45", kind: rpm, arch: aarch64, runner: ubuntu-24.04-arm, platform: linux/arm64, emulated: false }
+          - { image: "debian:13", kind: deb, arch: riscv64, runner: ubuntu-latest, platform: linux/riscv64, emulated: true }
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - if: matrix.emulated
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: riscv64
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: linux-packages
+          path: packages
+      - name: Install, run and remove
+        run: |
+          case "${{ matrix.kind }}" in
+            deb) pkg="packages/plum_${VERSION}-1_${{ matrix.arch }}.deb" ;;
+            rpm) pkg="packages/plum-${VERSION}-1.${{ matrix.arch }}.rpm" ;;
+          esac
+          docker run --rm --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -w /src \
+            "${{ matrix.image }}" sh tools/release/test-linux-package.sh "$pkg" "$VERSION"
 
   macos:
     name: macos-universal
@@ -298,7 +379,7 @@ jobs:
 
   publish:
     name: publish
-    needs: [version, install, wasm]
+    needs: [version, install, wasm, linux-packages-test]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -316,6 +397,10 @@ jobs:
         with:
           pattern: plum-*
           merge-multiple: true
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: linux-packages
           path: dist
       - name: Checksums
         run: |
@@ -364,6 +449,11 @@ jobs:
           curl -fsSL https://plum.elixpo.com/install.sh | sh     # Linux, macOS
           irm https://plum.elixpo.com/install.ps1 | iex          # Windows
           \`\`\`
+
+          Debian and Ubuntu: \`sudo apt install ./plum_${VERSION}-1_amd64.deb\`
+          (also \`arm64\`, \`riscv64\`). Fedora and RHEL:
+          \`sudo dnf install ./plum-${VERSION}-1.x86_64.rpm\` (also \`aarch64\`,
+          \`riscv64\`).
 
           Every file is listed in \`SHA256SUMS\` and has a build attestation:
           \`gh attestation verify <file> --repo plumlang/plumlang\`.

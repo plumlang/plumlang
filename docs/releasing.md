@@ -44,12 +44,27 @@ machine can run the training (`make release-pgo`; the gain is in
 | `plum-X.Y.Z-windows-x86_64.zip` | MSVC, x64 | Static C runtime. LTCG. Full test suite. |
 | `plum-X.Y.Z-windows-arm64.zip` | MSVC, ARM64 (cross-compiled) | Static C runtime. LTCG. |
 | `plum-X.Y.Z-wasm.tar.gz` | Emscripten (`make wasm`) | `plum.js` and `plum.wasm` for the browser ([playground.md](playground.md)). Checked against the native build under Node. |
+| `plum_X.Y.Z-1_amd64.deb`, `_arm64.deb`, `_riscv64.deb` | nfpm, from the Linux archives | Debian and Ubuntu packages (below). |
+| `plum-X.Y.Z-1.x86_64.rpm`, `.aarch64.rpm`, `.riscv64.rpm` | nfpm, from the Linux archives | Fedora and RHEL packages (below). |
 | `install.sh`, `install.ps1` | | The installers. |
 | `SHA256SUMS` | | Checksums of every file above. |
 
 Each archive holds one folder with `plum` (or `plum.exe`; for wasm,
 `plum.js`, `plum.wasm` and `playground.md`), `LICENSE`, `LICENSES/`,
 `README.md` and `CHANGELOG.md`.
+
+The `.deb` and `.rpm` packages hold the same static binary as the Linux
+archives, as `/usr/bin/plum`, with `README.md` and `CHANGELOG.md` in
+`/usr/share/doc/plum/` and the licence in `/usr/share/doc/plum/copyright`
+(`.deb`) or `/usr/share/licenses/plum/` (`.rpm`). They have no
+dependencies. They are built by `tools/release/linux-packages.sh` from
+[`packaging/linux/nfpm.yaml.in`](../packaging/linux/nfpm.yaml.in) with
+[nfpm](https://nfpm.goreleaser.com), and each one is installed with `apt`
+or `dnf`, run and removed again in clean containers before publishing
+(`tools/release/test-linux-package.sh`): Debian 12 and 13, Ubuntu 24.04
+and 26.04 and Fedora 45 on x86_64; Debian 13, Ubuntu 24.04 and Fedora 45
+on arm64; Debian 13 on riscv64 under QEMU. The riscv64 `.rpm` is built but
+not installed in CI (there is no Fedora riscv64 image).
 
 Every file has a [build attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations),
 which proves it was built by this workflow from the tagged commit:
@@ -74,6 +89,24 @@ The installers pick the build for the machine, check it against
 `PLUM_VERSION` picks a version and `PLUM_INSTALL` the folder. Before
 publishing, the workflow runs both installers against the new builds on
 Linux x86_64, Linux arm64, macOS and Windows.
+
+On Debian and Ubuntu, or Fedora and RHEL, install the
+package from the [release](https://github.com/plumlang/plumlang/releases/latest)
+instead (pick `amd64`/`x86_64`, `arm64`/`aarch64` or `riscv64`):
+
+```sh
+gh release download vX.Y.Z -R plumlang/plumlang -p 'plum_X.Y.Z-1_amd64.deb'
+sudo apt install ./plum_X.Y.Z-1_amd64.deb      # Debian, Ubuntu
+
+gh release download vX.Y.Z -R plumlang/plumlang -p 'plum-X.Y.Z-1.x86_64.rpm'
+sudo dnf install ./plum-X.Y.Z-1.x86_64.rpm     # Fedora, RHEL
+```
+
+(`curl -fLO https://github.com/plumlang/plumlang/releases/download/vX.Y.Z/<file>`
+works as well as `gh`.) There is no apt or yum repository: to upgrade,
+install the next release's package the same way; `sudo apt remove plum` or
+`sudo dnf remove plum` uninstalls. The packages are not GPG-signed; check
+them against `SHA256SUMS` and their attestation (above) instead.
 
 ## Signing and package managers
 
