@@ -16,6 +16,7 @@ Format for a new entry:
 
 ## Unreleased
 
+- **Orchard**: `plum publish` in a package below the top of its git repository puts the package's directory in the publish link and suggests the tag `NAME-vVERSION`, so one repository can hold many packages (`--directory DIR` and `--tag TAG` choose others; docs/orchard.md, "Several packages in one repository").
 - **Packaging**: the Docker Hub image is `elixpo/plumlang` (it was to be `plumlang/plum`); `ghcr.io/plumlang/plum` is unchanged.
 - **Tools**: pre-commit hooks `plum-fmt` and `plum-check` (`.pre-commit-hooks.yaml`, docs/pre-commit.md).
 - **CLI**: `plum stdlib list`, `map` and `set` list the methods of collections with their signatures and what they do, like `str`; the same text is on new pages docs/stdlib/list.md, map.md and set.md, and in the language server's completion and hover (#195).
