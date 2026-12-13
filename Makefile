@@ -12,6 +12,7 @@
 #   make test             unit, smoke, harness, golden, formatter, REPL, package and language server
 #                         tests, and the WebAssembly build's if there is one (make wasm)
 #   make sanitize test    the tests, under the sanitizers
+#   make errors-embed     regenerate src/cli/explain_text.c from docs/errors.md (plum explain)
 #   make golden-update    rewrite golden expectations from actual output (and the REPL's)
 #   make format           format the C sources with clang-format
 #   make format-check     fail if anything is not formatted
@@ -195,7 +196,7 @@ PLUM      := ./plum
 
 FUZZ_BINS := $(FUZZ_TARGETS:%=$(BUILD)/fuzz-%)
 
-.PHONY: all release release-lto release-pgo debug sanitize fuzz fuzz-build wasm test golden-update bytecode-doc stdlib-doc stdlib-embed format format-check clean
+.PHONY: all release release-lto release-pgo debug sanitize fuzz fuzz-build wasm test golden-update bytecode-doc stdlib-doc stdlib-embed errors-embed format format-check clean
 
 # Always refresh ./plum, so it is the binary of the mode asked for even when
 # another mode's copy is newer.
@@ -282,6 +283,7 @@ test: all $(UNIT_BIN)
 	@sh tests/smoke.sh $(PLUM)
 	@sh tests/harness/self-test.sh
 	@sh tests/errors-documented.sh
+	@sh tests/explain.sh $(PLUM)
 	@sh tests/bytecode-documented.sh
 	@sh tools/stdlib-docs.sh $(PLUM) --check
 	@sh tests/stdlib-embedded.sh
@@ -312,6 +314,11 @@ stdlib-embed:
 	@sh tools/embed-stdlib.sh > src/stdlib/embedded.c
 	@echo "src/stdlib/embedded.c updated"
 
+# Build the explanations of docs/errors.md into the binary (plum explain).
+errors-embed:
+	@sh tools/embed-errors.sh > src/cli/explain_text.c
+	@echo "src/cli/explain_text.c updated"
+
 # Regenerate the reference tables in docs/stdlib from the modules themselves.
 stdlib-doc: all
 	@sh tools/stdlib-docs.sh $(PLUM)
@@ -325,7 +332,7 @@ golden-update: all
 
 # Ours only: vendor/ keeps its upstream formatting.
 C_FILES := $(shell find src include tests/unit tests/fuzz -name '*.c' -o -name '*.h' | sort)
-C_FILES := $(filter-out src/stdlib/embedded.c,$(C_FILES)) # generated
+C_FILES := $(filter-out src/stdlib/embedded.c src/cli/explain_text.c,$(C_FILES)) # generated
 
 format:
 	clang-format -i $(C_FILES)
