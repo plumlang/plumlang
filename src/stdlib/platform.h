@@ -67,6 +67,10 @@ size_t plum_poller_armed(const PlumPoller *p);
  * into `ready` (at most `max`). Returns how many. */
 int plum_poller_wait(PlumPoller *p, int timeout_ms, void **ready, int max);
 
+/* Set an environment variable for this program and the commands it runs;
+ * false if the system refused. (On Windows an empty value unsets it.) */
+bool plum_os_set_env(const char *name, const char *value);
+
 /* "linux", "macos", "windows", "unix", or "wasm" (the browser). */
 const char *plum_os_name(void);
 

@@ -108,6 +108,10 @@ const char *plum_os_name(void) {
     return "windows";
 }
 
+bool plum_os_set_env(const char *name, const char *value) {
+    return _putenv_s(name, value) == 0;
+}
+
 #else
 #include <dirent.h>
 #include <poll.h>
@@ -233,6 +237,10 @@ const char *plum_os_name(void) {
 #else
     return "unix";
 #endif
+}
+
+bool plum_os_set_env(const char *name, const char *value) {
+    return setenv(name, value, 1) == 0;
 }
 #endif
 

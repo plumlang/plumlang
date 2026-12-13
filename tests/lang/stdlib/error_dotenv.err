@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_dotenv.plum:2: ParseError: dotenv.parse: line 2: expected NAME=value; there is no '=' after the name
+  in <main>, line 2

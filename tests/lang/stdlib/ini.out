@@ -1,0 +1,60 @@
+[]
+  name => [notes]
+  debug => [true]
+[server]
+  host => [example.com]
+  port => [9090]
+  url => [http://example.com:8080/a=b  ; not a comment]
+  indented => [yes]
+  empty => []
+  quoted => ["kept with its quotes"]
+[paths.data]
+  dir => [/var/lib/notes]
+[spaced name]
+  a => [1]
+[nothing here]
+9090 none notes
+{:} {:} {"a": {:}}
+{"s": {"k": "v", "k2": "v2"}} {"": {"k": "a=b:c", "k2": "a=b"}}
+{"A": {"Key": "1"}, "a": {"key": "2"}}
+name = notes
+
+[server]
+host = example.com
+port = 8080
+empty =
+
+[tags]
+
+{"": {"name": "notes"}, "server": {"host": "example.com", "port": "8080", "empty": ""}, "tags": {:}}
+good
+top = 1
+
+[z]
+k = v
+
+[] []
+good
+ini.parse: line 1: the section's name has no closing ]
+ini.parse: line 1: the section has no name
+ini.parse: line 1: the section has no name
+ini.parse: line 1: expected key = value, or a [section]
+ini.parse: line 2: the key is empty
+ini.parse: line 3: the key is empty
+ini.stringify: the section name "a]" has a ]
+ini.stringify: the section name "two
+lines" has a line break
+ini.stringify: the section name " pad" starts or ends with a space
+ini.stringify: [s]: the key "" is empty
+ini.stringify: [s]: the key "a=b" has a = or :
+ini.stringify: [s]: the key "a:b" has a = or :
+ini.stringify: [s]: the key "[k" starts with [, ; or #
+ini.stringify: [s]: the key ";k" starts with [, ; or #
+ini.stringify: [s]: the key "#k" starts with [, ; or #
+ini.stringify: [s]: the key "k
+" has a line break
+ini.stringify: [s]: the key "k " starts or ends with a space
+ini.stringify: [s]: the value of k has a line break
+ini.stringify: [s]: the value of k has a line break
+ini.stringify: [s]: the value of k starts or ends with a space
+ini.stringify: []: the value of k starts or ends with a space

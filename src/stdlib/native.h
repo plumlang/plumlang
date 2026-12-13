@@ -198,5 +198,7 @@ extern const PlumNativeModule plum_module_toml;
 extern const PlumNativeModule plum_module_crypto;
 extern const PlumNativeModule plum_module_diff;
 extern const PlumNativeModule plum_module_stats;
+extern const PlumNativeModule plum_module_dotenv;
+extern const PlumNativeModule plum_module_ini;
 
 #endif /* PLUM_STDLIB_NATIVE_H */

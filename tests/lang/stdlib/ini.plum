@@ -1,0 +1,74 @@
+# ini: sections, comments, = and :, keys outside any section, repeated
+# keys and sections, CRLF and a byte-order mark, values kept as written,
+# stringify and round trips, and every error.
+seed ini
+
+plant text = """
+    ; settings for the app
+    name = notes
+    debug=true
+
+    [server]
+    host = example.com
+    port: 8080
+    url = http://example.com:8080/a=b  ; not a comment
+    # a comment
+      indented = yes
+    empty =
+    quoted = "kept with its quotes"
+
+    [paths.data]
+    dir = /var/lib/notes
+
+    [ spaced name ]
+    a = 1
+
+    [server]
+    port = 9090
+    [nothing here]
+    """
+plant doc = ini.parse(text)
+for name, section in doc {
+    drop("[{name}]")
+    for key, value in section {
+        drop("  {key} => [{value}]")
+    }
+}
+drop(doc["server"]["port"], doc.get("missing"), doc[""]["name"])
+
+drop(ini.parse(""), ini.parse("; only\n# comments\n\n"), ini.parse("[a]"))
+drop(ini.parse("\u{FEFF}[s]\r\nk = v\r\n\r\nk2=v2"), ini.parse("k=a=b:c\nk2:a=b"))
+drop(ini.parse("[A]\nKey=1\n[a]\nkey=2"))
+
+# writing
+plant out = ini.stringify({"": {"name": "notes"}, "server": {"host": "example.com", "port": "8080", "empty": ""}, "tags": {:}})
+drop(out)
+drop(ini.parse(out))
+drop(ini.parse(out) == {"": {"name": "notes"}, "server": {"host": "example.com", "port": "8080", "empty": ""}, "tags": {:}})
+drop(ini.stringify({"z": {"k": "v"}, "": {"top": "1"}}))
+plant none_at_all: map[str, map[str, str]] = {:}
+drop("[{ini.stringify(none_at_all)}]", "[{ini.stringify({"": {:}})}]")
+plant again = ini.parse(ini.stringify(doc))
+drop(again == doc)
+
+# every error
+for broken in ["[open", "[]", "[  ]", "just words", "ok = 1\n= no key", "[s]\nk=v\n  : x"] {
+    try {
+        drop(ini.parse(broken))
+    } catch e: ParseError {
+        drop(e.message)
+    }
+}
+plant bad_docs: list[map[str, map[str, str]]] = [
+    {"a]": {:}}, {"two\nlines": {:}}, {" pad": {:}},
+    {"s": {"": "v"}}, {"s": {"a=b": "v"}}, {"s": {"a:b": "v"}}, {"s": {"[k": "v"}},
+    {"s": {";k": "v"}}, {"s": {"#k": "v"}}, {"s": {"k\n": "v"}}, {"s": {"k ": "v"}},
+    {"s": {"k": "two\nlines"}}, {"s": {"k": "cr\r"}}, {"s": {"k": " padded"}}, {"": {"k": "v "}},
+]
+for d in bad_docs {
+    try {
+        drop(ini.stringify(d))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}

@@ -1,0 +1,87 @@
+# dotenv: bare, single- and double-quoted values, comments, export, blank
+# and CRLF lines, expansion only when asked, load into the environment
+# (keeping what is set, unless override), and every error.
+seed dotenv
+seed fs
+seed math
+seed os
+
+plant text = r"""
+    # the database
+    export DB_HOST=localhost
+    DB_PORT = 5432   # the port
+    GREETING="Hello\n\"world\"" # a comment after the quote
+    RAW='no $HOME, no \n: as written'
+    EMPTY=
+    QUOTED_EMPTY=""
+    HASH=a#b
+    SPACED=  two words  
+    URL=http://${DB_HOST}:$DB_PORT/db
+    COST="\$5 and $DB_PORT"
+    LITERAL='${DB_HOST}'
+    MULTI="line one
+    line two"
+    dotted.name=1
+    DB_PORT=6543
+    """
+plant env = dotenv.parse(text)
+for name, value in env {
+    drop("{name}=[{value}]")
+}
+drop("-- expanded")
+plant expanded = dotenv.parse(text, expand: good)
+drop(expanded["URL"], expanded["COST"], expanded["LITERAL"], expanded["RAW"])
+drop(dotenv.parse(r"A=${NOT_SET_ANYWHERE_42}|$NOT_SET_ANYWHERE_42|", expand: good))
+drop(dotenv.parse(r"A=$ alone, ${ open, ${A $1", expand: good))
+drop(dotenv.parse("A=1\nB=$\{A\}$\{A\}", expand: good), dotenv.parse("B=$\{A\}\nA=1", expand: good))
+
+# line ends, a byte-order mark, no newline at the end, blank-only text
+drop(dotenv.parse("A=1\r\nB=\"x\r\ny\"\r\n\r\nC=3"), dotenv.parse("\u{FEFF}A=1"))
+drop(dotenv.parse(""), dotenv.parse("\n  \n# only a comment\n"), dotenv.parse("export=1\nexports=2"))
+drop(dotenv.parse("A=1 # c\nB=1# not a comment\nC=\"q\"   \nD='s'#c"))
+
+# load: into the environment, keeping variables already set
+plant dir = fs.temp_dir() + "/plum-dotenv-test-{math.random_int(0, 1000000000)}"
+fs.make_dir(dir)
+plant file = dir + "/.env"
+fs.write(file, "PLUM_DOTENV_A=from file\nPLUM_DOTENV_B=b\nHOME_ISH=$PLUM_DOTENV_A\n")
+drop(dotenv.load(file))
+drop(os.env("PLUM_DOTENV_A"), os.env("PLUM_DOTENV_B"), os.env("HOME_ISH"))
+fs.write(file, "PLUM_DOTENV_A=changed\nPLUM_DOTENV_C=c\n")
+dotenv.load(file)
+drop(os.env("PLUM_DOTENV_A"), os.env("PLUM_DOTENV_C"))
+dotenv.load(file, override: good)
+drop(os.env("PLUM_DOTENV_A"))
+fs.write(file, "PLUM_DOTENV_D=$\{PLUM_DOTENV_A\}!\n")
+drop(dotenv.load(file, expand: good), os.env("PLUM_DOTENV_D"))
+drop(os.run("exit 0") == 0)
+
+# every error
+for broken in ["no equals sign", "1ABC=x", "A B=1", "A-B=1", "=x", "A='open", "A=\"open\nB=2",
+            "A=\"x\" y", "A='x'y", "OK=1\n\n  B\n", "A=\"a\\\"", "export A"] {
+    try {
+        drop(dotenv.parse(broken))
+    } catch e: ParseError {
+        drop(e.message)
+    }
+}
+fs.write(file, "OK=1\nBAD LINE\n")
+for path in [file, dir + "/missing.env", dir, ""] {
+    try {
+        dotenv.load(path)
+    } catch e: ParseError {
+        drop(e.message.replace(dir, "DIR"))
+    } catch e: IOError {
+        drop(e.message.replace(dir, "DIR"))
+    }
+}
+fs.write(file, "ZERO=\"a\\0b\"\n")
+drop(dotenv.parse(fs.read(file)) == {"ZERO": "a\\0b"})
+fs.write(file, "ZERO=a\u{0}b\n")
+try {
+    dotenv.load(file)
+} catch e: ValueError {
+    drop(e.message)
+}
+fs.remove(file)
+fs.remove(dir)
