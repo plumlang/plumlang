@@ -1,0 +1,1010 @@
+# module: datetime, dates, times, time zones and durations, built into plum.
+#
+# Written in Plumlang on top of time (the clock) and plum.zone, the time
+# zones in C (src/stdlib/zone.c): the system's local time, the time zone
+# database, fixed offsets and POSIX rules. Dates are proleptic Gregorian,
+# the years 1 to 9999; times count microseconds and no leap seconds. The
+# source is src/stdlib/plum/datetime.plum; `make stdlib-embed` builds it
+# into the binary.
+
+seed time
+seed plum.zone as tz
+
+root _US = 1000000
+root _MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+root _WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+# ------------------------------------------------------------------
+# The calendar
+# ------------------------------------------------------------------
+
+## Is `year` a leap year (366 days)?
+branch is_leap_year(year: int) -> bool => (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
+
+## How many days `month` (1 to 12) of `year` has.
+branch days_in_month(year: int, month: int) -> int {
+    if month < 1 or month > 12 {
+        throw ValueError("days_in_month: the month must be 1 to 12, not {month}")
+    }
+    if month == 2 {
+        return if is_leap_year(year) { 29 } else { 28 }
+    }
+    return if month == 4 or month == 6 or month == 9 or month == 11 { 30 } else { 31 }
+}
+
+# Days since 1970-01-01 of a date, and back (H. Hinnant's algorithms).
+branch _days_from_civil(year: int, month: int, day: int) -> int {
+    plant y = if month <= 2 { year - 1 } else { year }
+    plant era = y // 400
+    plant yoe = y - era * 400
+    plant mp = if month > 2 { month - 3 } else { month + 9 }
+    plant doy = (153 * mp + 2) // 5 + day - 1
+    plant doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+    return era * 146097 + doe - 719468
+}
+
+branch _civil_from_days(days: int) -> (int, int, int) {
+    plant z = days + 719468
+    plant era = z // 146097
+    plant doe = z - era * 146097
+    plant yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    plant doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    plant mp = (5 * doy + 2) // 153
+    plant day = doy - (153 * mp + 2) // 5 + 1
+    plant month = if mp < 10 { mp + 3 } else { mp - 9 }
+    plant year = yoe + era * 400 + (if month <= 2 { 1 } else { 0 })
+    return (year, month, day)
+}
+
+# 1 Monday to 7 Sunday; 1970-01-01 was a Thursday.
+branch _weekday(days: int) -> int => (days + 3) % 7 + 1
+
+branch _check_date(who: str, year: int, month: int, day: int) {
+    if year < 1 or year > 9999 {
+        throw ValueError("{who}: the year must be 1 to 9999, not {year}")
+    }
+    if month < 1 or month > 12 {
+        throw ValueError("{who}: the month must be 1 to 12, not {month}")
+    }
+    plant last = days_in_month(year, month)
+    if day < 1 or day > last {
+        throw ValueError("{who}: day {day} isn't in {_MONTHS[month - 1]} {year}, which has {last} days")
+    }
+}
+
+branch _check_time(who: str, hour: int, minute: int, second: int, micro: int) {
+    if hour < 0 or hour > 23 {
+        throw ValueError("{who}: the hour must be 0 to 23, not {hour}")
+    }
+    if minute < 0 or minute > 59 {
+        throw ValueError("{who}: the minute must be 0 to 59, not {minute}")
+    }
+    if second < 0 or second > 59 {
+        throw ValueError("{who}: the second must be 0 to 59, not {second}")
+    }
+    if micro < 0 or micro > 999999 {
+        throw ValueError("{who}: the microsecond must be 0 to 999999, not {micro}")
+    }
+}
+
+branch _pad(n: int, width: int) -> str => "{n:0>{width}}"
+
+# A month added to a date: the day is kept, or made the month's last.
+branch _add_months(who: str, year: int, month: int, day: int, months: int) -> (int, int, int) {
+    plant total = year * 12 + (month - 1) + months
+    plant y = total // 12
+    plant m = total % 12 + 1
+    if y < 1 or y > 9999 {
+        throw ValueError("{who}: the date would be outside the years 1 to 9999")
+    }
+    return (y, m, _min(day, days_in_month(y, m)))
+}
+
+branch _min(a: int, b: int) -> int => if a < b { a } else { b }
+
+# ------------------------------------------------------------------
+# Durations
+# ------------------------------------------------------------------
+
+## A length of time, to the microsecond; negative for one going back.
+tree Duration {
+    _us: int
+
+    ## The whole length in microseconds.
+    branch micros() -> int => self._us
+
+    ## The length in seconds, with a fraction.
+    branch seconds() -> float => float(self._us) / 1000000.0
+
+    branch plus(other: Duration) -> Duration => Duration(self._us + other._us)
+    branch minus(other: Duration) -> Duration => Duration(self._us - other._us)
+    branch negate() -> Duration => Duration(-self._us)
+    branch times(k: float) -> Duration => Duration(_round_micros("times", float(self._us) * k))
+    branch divided_by(k: float) -> Duration {
+        if k == 0.0 {
+            throw ValueError("divided_by: a duration can't be divided by 0")
+        }
+        return Duration(_round_micros("divided_by", float(self._us) / k))
+    }
+
+    ## The same length, going forward.
+    branch abs() -> Duration => Duration(if self._us < 0 { -self._us } else { self._us })
+
+    branch compare(other: Duration) -> int => _sign(self._us - other._us)
+    branch equals(other: Duration) -> bool => self._us == other._us
+
+    ## ISO 8601: P1DT2H30M, PT0.5S, -PT1H.
+    branch to_str() -> str {
+        if self._us == 0 {
+            return "PT0S"
+        }
+        plant us = if self._us < 0 { -self._us } else { self._us }
+        plant out = if self._us < 0 { "-P" } else { "P" }
+        plant days = us // (86400 * _US)
+        us -= days * 86400 * _US
+        if days > 0 {
+            out += "{days}D"
+        }
+        if us > 0 {
+            out += "T"
+            plant hours = us // (3600 * _US)
+            plant minutes = us // (60 * _US) % 60
+            plant secs = us // _US % 60
+            plant frac = us % _US
+            if hours > 0 {
+                out += "{hours}H"
+            }
+            if minutes > 0 {
+                out += "{minutes}M"
+            }
+            if secs > 0 or frac > 0 {
+                out += "{secs}{_fraction(frac)}S"
+            }
+        }
+        return out
+    }
+}
+
+branch _sign(n: int) -> int => if n < 0 { -1 } else if n > 0 { 1 } else { 0 }
+
+branch _round_micros(who: str, us: float) -> int {
+    if not (us > -9.2e18 and us < 9.2e18) {
+        throw ValueError("{who}: the duration is too long")
+    }
+    plant whole = int(us)
+    plant rest = us - float(whole)
+    if rest >= 0.5 {
+        return whole + 1
+    }
+    if rest <= -0.5 {
+        return whole - 1
+    }
+    return whole
+}
+
+# ".25" for 250000 microseconds; "" for none.
+branch _fraction(us: int) -> str {
+    if us == 0 {
+        return ""
+    }
+    plant text = _pad(us, 6)
+    while text.ends_with("0") {
+        text = text[0..len(text) - 1]
+    }
+    return ".{text}"
+}
+
+## A duration of so many days, hours, minutes and seconds, added up.
+branch duration(days: int = 0, hours: int = 0, minutes: int = 0, seconds: float = 0.0) -> Duration {
+    plant whole = (days * 86400 + hours * 3600 + minutes * 60) * _US
+    return Duration(whole + _round_micros("duration", seconds * 1000000.0))
+}
+
+# ------------------------------------------------------------------
+# Time zones
+# ------------------------------------------------------------------
+
+## A time zone: UTC, the local one, a fixed offset, or a zone of the
+## system's time zone database.
+tree Zone {
+    name: str
+    _id: str  # what plum.zone knows it by; "" for local time
+
+    ## Seconds east of UTC in this zone at the instant `t` (seconds since 1970).
+    branch offset_at(t: float) -> int => tz.offset(self._id, _floor(t))
+
+    ## The zone's abbreviation at the instant `t`, like CET or CEST.
+    branch abbrev_at(t: float) -> str => if self._id == "UTC" { "UTC" } else { tz.abbrev(self._id, _floor(t)) }
+
+    branch to_str() -> str => self.name
+    branch equals(other: Zone) -> bool => self._id == other._id and self.name == other.name
+}
+
+## UTC.
+root UTC = Zone("UTC", "UTC")
+
+## The zone `name`: "UTC", an offset like "+05:30", a name in the system's
+## time zone database like "Europe/Paris", or a POSIX rule like
+## "EST5EDT,M3.2.0,M11.1.0".
+branch zone(name: str) -> Zone {
+    if name == "" {
+        throw ValueError("zone: the name is empty; local() is the local zone")
+    }
+    tz.load(name)
+    return if name == "UTC" { UTC } else { Zone(name, name) }
+}
+
+## The system's local time zone.
+branch local() -> Zone => Zone(tz.local_name(), "")
+
+# The instant (seconds since 1970) of a wall-clock time in `zone`. A time
+# that comes twice (when clocks go back) is the first; one that never
+# comes (when they go forward) moves forward by the gap.
+branch _resolve(wall: int, zone: Zone) -> int {
+    plant before = zone.offset_at(float(wall - 86400))
+    if zone.offset_at(float(wall - before)) == before {
+        return wall - before
+    }
+    plant after = zone.offset_at(float(wall + 86400))
+    if zone.offset_at(float(wall - after)) == after {
+        return wall - after
+    }
+    return wall - before
+}
+
+# ------------------------------------------------------------------
+# Dates and times of day
+# ------------------------------------------------------------------
+
+## A date in the Gregorian calendar, from 0001-01-01 to 9999-12-31.
+tree Date {
+    year: int
+    month: int
+    day: int
+
+    branch init(year: int, month: int, day: int) {
+        self.year = year
+        self.month = month
+        self.day = day
+        _check_date("Date", year, month, day)
+    }
+
+    branch _days() -> int => _days_from_civil(self.year, self.month, self.day)
+
+    ## 1 for Monday to 7 for Sunday.
+    branch weekday() -> int => _weekday(self._days())
+
+    ## The day of the year, 1 to 366.
+    branch yearday() -> int => self._days() - _days_from_civil(self.year, 1, 1) + 1
+
+    ## The date `days` later (earlier if negative).
+    branch add_days(days: int) -> Date => _date_of_days("add_days", self._days() + days)
+
+    ## The date `months` later: the same day, or the month's last if it is shorter.
+    branch add_months(months: int) -> Date {
+        plant (y, m, d) = _add_months("add_months", self.year, self.month, self.day, months)
+        return Date(y, m, d)
+    }
+
+    ## The date `years` later: Feb 29 becomes Feb 28 in a year that isn't a leap year.
+    branch add_years(years: int) -> Date {
+        plant (y, m, d) = _add_months("add_years", self.year, self.month, self.day, years * 12)
+        return Date(y, m, d)
+    }
+
+    ## How many days from this date to `other` (negative if it is earlier).
+    branch days_until(other: Date) -> int => other._days() - self._days()
+
+    ## This date at `time` (midnight if none) in `zone` (local if none).
+    branch at(time: Time? = none, zone: Zone? = none) -> DateTime {
+        plant t = time ?? Time(0)
+        return DateTime(
+            self.year,
+            self.month,
+            self.day,
+            t.hour,
+            t.minute,
+            t.second,
+            t.micro,
+            zone: zone,
+        )
+    }
+
+    branch format(pattern: str) -> str {
+        return _format(pattern, _Parts(self.year, self.month, self.day, 0, 0, 0, 0, 0, "", "date"))
+    }
+
+    branch compare(other: Date) -> int => _sign(self._days() - other._days())
+    branch equals(other: Date) -> bool => self._days() == other._days()
+
+    ## ISO 8601: 2024-02-29.
+    branch to_str() -> str => "{_pad(self.year, 4)}-{_pad(self.month, 2)}-{_pad(self.day, 2)}"
+}
+
+branch _date_of_days(who: str, days: int) -> Date {
+    if days < -719162 or days > 2932896 {
+        throw ValueError("{who}: the date would be outside the years 1 to 9999")
+    }
+    plant (y, m, d) = _civil_from_days(days)
+    return Date(y, m, d)
+}
+
+## A time of day, to the microsecond.
+tree Time {
+    hour: int
+    minute: int
+    second: int
+    micro: int
+
+    branch init(hour: int, minute: int = 0, second: int = 0, micro: int = 0) {
+        self.hour = hour
+        self.minute = minute
+        self.second = second
+        self.micro = micro
+        _check_time("Time", hour, minute, second, micro)
+    }
+
+    branch _micros() -> int => ((self.hour * 60 + self.minute) * 60 + self.second) * _US + self.micro
+
+    branch format(pattern: str) -> str {
+        return _format(pattern, _Parts(
+            0,
+            0,
+            0,
+            self.hour,
+            self.minute,
+            self.second,
+            self.micro,
+            0,
+            "",
+            "time",
+        ))
+    }
+
+    branch compare(other: Time) -> int => _sign(self._micros() - other._micros())
+    branch equals(other: Time) -> bool => self._micros() == other._micros()
+
+    ## ISO 8601: 13:45:00, or 13:45:00.25 with a fraction.
+    branch to_str() -> str {
+        return "{_pad(self.hour, 2)}:{_pad(self.minute, 2)}:{_pad(self.second, 2)}{_fraction(self.micro)}"
+    }
+}
+
+# ------------------------------------------------------------------
+# Instants
+# ------------------------------------------------------------------
+
+## A date and time of day in a time zone: one instant.
+tree DateTime {
+    year: int
+    month: int
+    day: int
+    hour: int
+    minute: int
+    second: int
+    micro: int
+    offset: int  # seconds east of UTC
+    zone: Zone
+
+    ## The wall-clock time in `zone` (local if none).
+    branch init(
+        year: int,
+        month: int,
+        day: int,
+        hour: int = 0,
+        minute: int = 0,
+        second: int = 0,
+        micro: int = 0,
+        zone: Zone? = none,
+    ) {
+        self.year = year
+        self.month = month
+        self.day = day
+        self.hour = hour
+        self.minute = minute
+        self.second = second
+        self.micro = micro
+        self.offset = 0
+        self.zone = zone ?? local()
+        _check_date("DateTime", year, month, day)
+        _check_time("DateTime", hour, minute, second, micro)
+        plant wall = _days_from_civil(year, month, day) * 86400 + hour * 3600 + minute * 60 + second
+        plant t = _resolve(wall, self.zone)
+        self.offset = self.zone.offset_at(float(t))
+        plant (y, mo, d, h, mi, s) = _split("DateTime", t + self.offset)
+        self.year = y
+        self.month = mo
+        self.day = d
+        self.hour = h
+        self.minute = mi
+        self.second = s
+    }
+
+    # Seconds since 1970 (without the microseconds).
+    branch _seconds() -> int {
+        plant days = _days_from_civil(self.year, self.month, self.day)
+        return days * 86400 + self.hour * 3600 + self.minute * 60 + self.second - self.offset
+    }
+
+    branch _micros() -> int => self._seconds() * _US + self.micro
+
+    ## The date, without the time.
+    branch date() -> Date => Date(self.year, self.month, self.day)
+
+    ## The time of day, without the date.
+    branch time() -> Time => Time(self.hour, self.minute, self.second, self.micro)
+
+    ## Seconds since 1970-01-01 00:00 UTC, as time.now() gives them.
+    branch timestamp() -> float => float(self._seconds()) + float(self.micro) / 1000000.0
+
+    ## 1 for Monday to 7 for Sunday.
+    branch weekday() -> int => _weekday(_days_from_civil(self.year, self.month, self.day))
+
+    ## The day of the year, 1 to 366.
+    branch yearday() -> int => self.date().yearday()
+
+    ## The same instant in another zone.
+    branch to_zone(zone: Zone) -> DateTime => _from_micros("to_zone", self._micros(), zone)
+
+    ## The same instant in UTC.
+    branch to_utc() -> DateTime => self.to_zone(UTC)
+
+    ## The same instant in local time.
+    branch to_local() -> DateTime => self.to_zone(local())
+
+    ## The instant `d` later (earlier if negative): elapsed time, whatever the clocks do.
+    branch add(d: Duration) -> DateTime => _from_micros("add", self._micros() + d.micros(), self.zone)
+
+    ## How long from `other` to this (negative if this is earlier).
+    branch since(other: DateTime) -> Duration => Duration(self._micros() - other._micros())
+
+    ## The same time of day `days` later on the calendar, in the same zone.
+    branch add_days(days: int) -> DateTime {
+        plant d = self.date().add_days(days)
+        return DateTime(
+            d.year,
+            d.month,
+            d.day,
+            self.hour,
+            self.minute,
+            self.second,
+            self.micro,
+            zone: self.zone,
+        )
+    }
+
+    ## The same day and time `months` later (or the month's last day).
+    branch add_months(months: int) -> DateTime {
+        plant d = self.date().add_months(months)
+        return DateTime(
+            d.year,
+            d.month,
+            d.day,
+            self.hour,
+            self.minute,
+            self.second,
+            self.micro,
+            zone: self.zone,
+        )
+    }
+
+    ## The same day and time `years` later.
+    branch add_years(years: int) -> DateTime => self.add_months(years * 12)
+
+    ## The time as text, with the patterns of time.format and more.
+    branch format(pattern: str) -> str {
+        plant abbrev = self.zone.abbrev_at(float(self._seconds()))
+        return _format(pattern, _Parts(
+            self.year,
+            self.month,
+            self.day,
+            self.hour,
+            self.minute,
+            self.second,
+            self.micro,
+            self.offset,
+            abbrev,
+            "all",
+        ))
+    }
+
+    branch compare(other: DateTime) -> int => _sign(self._micros() - other._micros())
+
+    ## The same instant, whatever the zones.
+    branch equals(other: DateTime) -> bool => self._micros() == other._micros()
+
+    ## ISO 8601 (RFC 3339): 2024-03-10T03:30:00-04:00, with Z for UTC.
+    branch to_str() -> str {
+        plant zone = if self.zone == UTC { "Z" } else { _offset_text(self.offset, ":") }
+        return "{self.date()}T{self.time()}{zone}"
+    }
+}
+
+# The DateTime of an instant in microseconds.
+branch _from_micros(who: str, us: int, zone: Zone) -> DateTime {
+    plant secs = us // _US
+    if secs < -62135596800 or secs > 253402300799 {
+        throw ValueError("{who}: the time would be outside the years 1 to 9999")
+    }
+    plant offset = zone.offset_at(float(secs))
+    plant (y, m, d, h, mi, s) = _split(who, secs + offset)
+    plant dt = DateTime(y, m, d, zone: UTC)
+    dt.hour = h
+    dt.minute = mi
+    dt.second = s
+    dt.micro = us - secs * _US
+    dt.offset = offset
+    dt.zone = zone
+    return dt
+}
+
+# A wall-clock time in seconds since 1970 as its date and time of day.
+branch _split(who: str, wall: int) -> (int, int, int, int, int, int) {
+    plant days = wall // 86400
+    plant secs = wall - days * 86400
+    if days < -719162 or days > 2932896 {
+        throw ValueError("{who}: the time would be outside the years 1 to 9999")
+    }
+    plant (y, m, d) = _civil_from_days(days)
+    return (y, m, d, secs // 3600, secs // 60 % 60, secs % 60)
+}
+
+branch _floor(t: float) -> int {
+    plant n = int(t)
+    return if float(n) > t { n - 1 } else { n }
+}
+
+# +05:30 (or +0530 with no separator).
+branch _offset_text(offset: int, separator: str) -> str {
+    plant sign = if offset < 0 { "-" } else { "+" }
+    plant off = if offset < 0 { -offset } else { offset }
+    plant text = "{sign}{_pad(off // 3600, 2)}{separator}{_pad(off // 60 % 60, 2)}"
+    if off % 60 != 0 {
+        text += "{separator}{_pad(off % 60, 2)}"
+    }
+    return text
+}
+
+## The time now, in `zone` (local if none).
+branch now(zone: Zone? = none) -> DateTime => from_timestamp(time.now(), zone: zone)
+
+## Today's date, in `zone` (local if none).
+branch today(zone: Zone? = none) -> Date => now(zone: zone).date()
+
+## The instant `t`, in seconds since 1970-01-01 00:00 UTC, in `zone` (local if none).
+branch from_timestamp(t: float, zone: Zone? = none) -> DateTime {
+    if not (t >= -62135596800.0 and t < 253402300800.0) {
+        throw ValueError("from_timestamp: {t} is outside the years 1 to 9999")
+    }
+    plant secs = _floor(t)
+    plant micro = _round_micros("from_timestamp", (t - float(secs)) * 1000000.0)
+    return _from_micros("from_timestamp", secs * _US + micro, zone ?? local())
+}
+
+# ------------------------------------------------------------------
+# Formatting
+# ------------------------------------------------------------------
+
+tree _Parts {
+    year: int
+    month: int
+    day: int
+    hour: int
+    minute: int
+    second: int
+    micro: int
+    offset: int
+    abbrev: str
+    has: str  # "date", "time" or "all"
+}
+
+branch _format(pattern: str, p: _Parts) -> str {
+    plant out = ""
+    plant chars = pattern.chars()
+    plant i = 0
+    while i < len(chars) {
+        plant c = chars[i]
+        i += 1
+        if c != "%" {
+            out += c
+            continue
+        }
+        if i == len(chars) {
+            throw ValueError("format: the pattern ends with a lone %; write %% for a %")
+        }
+        plant f = chars[i]
+        i += 1
+        if "YmdyjbBaAu".contains(f) and p.has == "time" {
+            throw ValueError("format: '%{f}' is part of a date, and a Time has none")
+        }
+        if "HMSIpf".contains(f) and p.has == "date" {
+            throw ValueError("format: '%{f}' is part of a time of day, and a Date has none")
+        }
+        if "zZ".contains(f) and p.has != "all" {
+            throw ValueError("format: '%{f}' is part of a time zone, and only a DateTime has one")
+        }
+        plant hour12 = if p.hour % 12 == 0 { 12 } else { p.hour % 12 }
+        plant am_pm = if p.hour < 12 { "AM" } else { "PM" }
+        plant days = _days_from_civil(p.year, p.month, p.day)
+        out += match f {
+            "Y" => _pad(p.year, 4)
+            "m" => _pad(p.month, 2)
+            "d" => _pad(p.day, 2)
+            "y" => _pad(p.year % 100, 2)
+            "j" => _pad(days - _days_from_civil(p.year, 1, 1) + 1, 3)
+            "B" => _MONTHS[p.month - 1]
+            "b" => _MONTHS[p.month - 1][0..3]
+            "A" => _WEEKDAYS[_weekday(days) - 1]
+            "a" => _WEEKDAYS[_weekday(days) - 1][0..3]
+            "u" => str(_weekday(days))
+            "H" => _pad(p.hour, 2)
+            "I" => _pad(hour12, 2)
+            "M" => _pad(p.minute, 2)
+            "S" => _pad(p.second, 2)
+            "f" => _pad(p.micro, 6)
+            "p" => am_pm
+            "z" => _offset_text(p.offset, "")
+            "Z" => p.abbrev
+            "%" => "%"
+            _ => throw ValueError("format: '%{f}' isn't a pattern this knows; use %Y %m %d %H %M %S %f %y %j %b %B %a %A %u %I %p %z %Z or %%")
+        }
+    }
+    return out
+}
+
+# ------------------------------------------------------------------
+# Parsing
+# ------------------------------------------------------------------
+
+# Reads text a character at a time.
+tree _Reader {
+    who: str
+    text: str
+    what: str  # what the text should be, for errors
+    chars: list[str]
+    at: int = 0
+
+    branch fail(why: str) {
+        throw ValueError("{self.who}: '{self.text}' isn't {self.what}: {why}")
+    }
+
+    branch done() -> bool => self.at >= len(self.chars)
+    branch peek() -> str => if self.at < len(self.chars) { self.chars[self.at] } else { "" }
+
+    branch take(c: str) -> bool {
+        if self.peek() == c {
+            self.at += 1
+            return good
+        }
+        return bad
+    }
+
+    branch expect(c: str) {
+        if not self.take(c) {
+            self.fail(if self.done() { "it ends early" } else { "'{c}' expected at position {self.at + 1}" })
+        }
+    }
+
+    # Exactly `count` digits, as a number.
+    branch number(count: int, name: str) -> int {
+        plant n = 0
+        for k in 0..count {
+            plant c = self.peek()
+            if c == "" or not c.is_digit() {
+                self.fail("the {name} needs {count} digits")
+            }
+            n = n * 10 + (c.code() - 48)
+            self.at += 1
+        }
+        return n
+    }
+
+    # One to `max` digits.
+    branch some_digits(max: int, name: str) -> int {
+        plant start = self.at
+        plant n = 0
+        while self.at - start < max and self.peek() != "" and self.peek().is_digit() {
+            n = n * 10 + (self.peek().code() - 48)
+            self.at += 1
+        }
+        if self.at == start {
+            self.fail("the {name} needs a number")
+        }
+        return n
+    }
+
+    # A fraction of a second after the point, as microseconds (beyond
+    # them, digits are dropped).
+    branch fraction() -> int {
+        plant micro = 0
+        plant count = 0
+        while self.peek() != "" and self.peek().is_digit() {
+            if count < 6 {
+                micro = micro * 10 + (self.peek().code() - 48)
+            }
+            count += 1
+            self.at += 1
+        }
+        if count == 0 or count > 9 {
+            self.fail("a fraction of a second has 1 to 9 digits")
+        }
+        while count < 6 {
+            micro *= 10
+            count += 1
+        }
+        return micro
+    }
+
+    branch date() -> (int, int, int) {
+        plant y = self.number(4, "year")
+        self.expect("-")
+        plant m = self.number(2, "month")
+        self.expect("-")
+        plant d = self.number(2, "day")
+        return (y, m, d)
+    }
+
+    # hh:mm[:ss[.fraction]]
+    branch time() -> (int, int, int, int) {
+        plant h = self.number(2, "hour")
+        self.expect(":")
+        plant mi = self.number(2, "minute")
+        plant s = 0
+        plant micro = 0
+        if self.take(":") {
+            s = self.number(2, "second")
+            if self.take(".") or self.take(",") {
+                micro = self.fraction()
+            }
+        }
+        return (h, mi, s, micro)
+    }
+
+    # Z, +hh:mm, +hhmm or +hh; none if there is no offset.
+    branch offset() -> int? {
+        if self.take("Z") or self.take("z") {
+            return 0
+        }
+        plant sign = if self.take("+") { 1 } else if self.take("-") { -1 } else { 0 }
+        if sign == 0 {
+            return none
+        }
+        plant h = self.number(2, "offset's hours")
+        plant m = 0
+        if self.take(":") or (self.peek() != "" and self.peek().is_digit()) {
+            m = self.number(2, "offset's minutes")
+        }
+        if h > 23 or m > 59 {
+            self.fail("the offset must be from -23:59 to +23:59")
+        }
+        return sign * (h * 3600 + m * 60)
+    }
+
+    branch end() {
+        if not self.done() {
+            self.fail("unexpected '{self.peek()}' at position {self.at + 1}")
+        }
+    }
+}
+
+branch _reader(who: str, text: str, what: str) -> _Reader => _Reader(who, text, what, text.chars())
+
+# A DateTime from its parts, checked, at a given offset or in `zone`.
+branch _make(
+    who: str,
+    y: int,
+    m: int,
+    d: int,
+    h: int,
+    mi: int,
+    s: int,
+    micro: int,
+    offset: int?,
+    zone: Zone?,
+) -> DateTime {
+    _check_date(who, y, m, d)
+    _check_time(who, h, mi, s, micro)
+    plant off = offset ?? -1
+    if offset == none {
+        return DateTime(y, m, d, h, mi, s, micro, zone: zone)
+    }
+    plant z = if off == 0 { UTC } else { Zone(_offset_text(off, ":"), _offset_text(off, ":")) }
+    plant wall = _days_from_civil(y, m, d) * 86400 + h * 3600 + mi * 60 + s
+    return _from_micros(who, (wall - off) * _US + micro, z)
+}
+
+## A date and time in ISO 8601 (RFC 3339): 2024-02-29T13:45:00Z, 2024-02-29 13:45+05:30,
+## 2024-02-29. Without an offset, it is a time in `zone` (local if none); with one, the
+## zone is that offset (Z gives UTC).
+branch parse(text: str, zone: Zone? = none) -> DateTime {
+    plant r = _reader("parse", text, "an ISO 8601 date and time like 2024-02-29T13:45:00Z")
+    plant (y, m, d) = r.date()
+    if r.done() {
+        return _make("parse", y, m, d, 0, 0, 0, 0, none, zone)
+    }
+    if not (r.take("T") or r.take("t") or r.take(" ")) {
+        r.fail("'T' expected between the date and the time")
+    }
+    plant (h, mi, s, micro) = r.time()
+    plant off = r.offset()
+    r.end()
+    return _make("parse", y, m, d, h, mi, s, micro, off, zone)
+}
+
+## A date in ISO 8601: 2024-02-29.
+branch parse_date(text: str) -> Date {
+    plant r = _reader("parse_date", text, "an ISO 8601 date like 2024-02-29")
+    plant (y, m, d) = r.date()
+    r.end()
+    _check_date("parse_date", y, m, d)
+    return Date(y, m, d)
+}
+
+## A time of day in ISO 8601: 13:45, 13:45:00, 13:45:00.250.
+branch parse_time(text: str) -> Time {
+    plant r = _reader("parse_time", text, "an ISO 8601 time like 13:45:00")
+    plant (h, mi, s, micro) = r.time()
+    r.end()
+    _check_time("parse_time", h, mi, s, micro)
+    return Time(h, mi, s, micro)
+}
+
+## A duration in ISO 8601: P1DT2H30M, PT0.5S, P2W, -PT1H. Years and months
+## aren't taken, since their length depends on the date.
+branch parse_duration(text: str) -> Duration {
+    plant r = _reader("parse_duration", text, "an ISO 8601 duration like P1DT2H30M")
+    plant negative = r.take("-")
+    if not negative {
+        r.take("+")
+    }
+    r.expect("P")
+    plant us = 0
+    plant in_time = bad
+    plant any = bad
+    while not r.done() {
+        if r.take("T") {
+            if in_time {
+                r.fail("a second 'T'")
+            }
+            in_time = good
+            continue
+        }
+        plant n = r.some_digits(12, "amount")
+        plant micro = 0
+        if r.take(".") or r.take(",") {
+            micro = r.fraction()
+        }
+        plant unit = r.peek()
+        r.at += 1
+        plant size = _unit_size(unit, in_time)
+        if size == -1 {
+            r.fail("years and months have no fixed length; use days")
+        }
+        if size == 0 {
+            r.fail(if unit == "" { "a unit (D, H, M, S) expected after {n}" } else { "'{unit}' isn't a unit here" })
+        }
+        us += n * size * _US + micro * size
+        any = good
+    }
+    if not any {
+        r.fail("it has no amounts")
+    }
+    return Duration(if negative { -us } else { us })
+}
+
+# The seconds in a duration's unit; -1 for years and months, 0 for no unit.
+branch _unit_size(unit: str, in_time: bool) -> int {
+    if in_time {
+        return match unit { "H" => 3600, "M" => 60, "S" => 1, else => 0 }
+    }
+    return match unit { "W" => 7 * 86400, "D" => 86400, "Y", "M" => -1, else => 0 }
+}
+
+## A date and time written as `pattern` says, with the patterns of format
+## (%Z can't be read). Without %z, it is a time in `zone` (local if none).
+branch parse_format(text: str, pattern: str, zone: Zone? = none) -> DateTime {
+    plant r = _reader("parse_format", text, "in the pattern '{pattern}'")
+    plant y = 1970
+    plant m = 1
+    plant d = 1
+    plant h = 0
+    plant mi = 0
+    plant s = 0
+    plant micro = 0
+    plant pm: bool? = none
+    plant off: int? = none
+    plant chars = pattern.chars()
+    plant i = 0
+    while i < len(chars) {
+        plant c = chars[i]
+        i += 1
+        if c != "%" {
+            r.expect(c)
+            continue
+        }
+        if i == len(chars) {
+            throw ValueError("parse_format: the pattern ends with a lone %; write %% for a %")
+        }
+        plant f = chars[i]
+        i += 1
+        match f {
+            "Y" => y = r.number(4, "year")
+            "m" => m = r.some_digits(2, "month")
+            "d" => d = r.some_digits(2, "day")
+            "y" => y = 2000 + r.number(2, "year")
+            "H" => h = r.some_digits(2, "hour")
+            "I" => h = r.some_digits(2, "hour")
+            "M" => mi = r.some_digits(2, "minute")
+            "S" => s = r.some_digits(2, "second")
+            "f" => micro = r.fraction()
+            "p" => {
+                plant two = "{r.peek()}".upper()
+                r.at += 1
+                plant next = r.peek().upper()
+                r.at += 1
+                if two == "A" and next == "M" {
+                    pm = bad
+                } else if two == "P" and next == "M" {
+                    pm = good
+                } else {
+                    r.fail("AM or PM expected")
+                }
+            }
+            "b" => m = _month_named(r, 3)
+            "B" => m = _month_named(r, 0)
+            "a" => _skip_letters(r)
+            "A" => _skip_letters(r)
+            "z" => {
+                off = r.offset()
+                if off == none {
+                    r.fail("an offset like +05:30 or Z expected")
+                }
+            }
+            "%" => r.expect("%")
+            _ => throw ValueError("parse_format: '%{f}' isn't a pattern this reads; use %Y %m %d %H %M %S %f %y %b %B %a %A %I %p %z or %%")
+        }
+    }
+    r.end()
+    if plant is_pm = pm {
+        if h < 1 or h > 12 {
+            r.fail("with %p, the hour must be 1 to 12")
+        }
+        h = h % 12 + (if is_pm { 12 } else { 0 })
+    }
+    return _make("parse_format", y, m, d, h, mi, s, micro, off, zone)
+}
+
+branch _skip_letters(r: _Reader) {
+    while r.peek() != "" and r.peek().is_alpha() {
+        r.at += 1
+    }
+}
+
+# A month's name (or its first `count` letters), any case.
+branch _month_named(r: _Reader, count: int) -> int {
+    plant start = r.at
+    _skip_letters(r)
+    plant word = r.text[start..r.at].lower()
+    for k in 0..12 {
+        plant name = _MONTHS[k].lower()
+        if (count > 0 and word == name[0..count]) or (count == 0 and word == name) {
+            return k + 1
+        }
+    }
+    r.at = start
+    r.fail("a month's name expected at position {start + 1}")
+    return 0
+}

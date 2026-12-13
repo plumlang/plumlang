@@ -1,0 +1,123 @@
+# datetime: dates, times, durations, formatting and parsing (fixed dates and
+# explicit zones, so the test runs the same anywhere).
+seed datetime
+seed datetime { Date, Time, DateTime, Duration, duration, UTC }
+
+branch fails(f: () -> none) {
+    try {
+        f()
+        drop("no error")
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+
+# Leap years: every 4th, but not every 100th, but every 400th.
+drop([1900, 2000, 2023, 2024, 2100, 2400].map((y) => datetime.is_leap_year(y)))
+drop(datetime.days_in_month(2024, 2), datetime.days_in_month(2023, 2), datetime.days_in_month(1900, 2),
+     datetime.days_in_month(2000, 2), datetime.days_in_month(2024, 4), datetime.days_in_month(2024, 12))
+fails(() => { Date(2023, 2, 29) })
+fails(() => { Date(1900, 2, 29) })
+drop(Date(2000, 2, 29), Date(2024, 2, 29).add_days(1), Date(2023, 2, 28).add_days(1))
+drop(Date(2024, 2, 29).add_years(1), Date(2024, 2, 29).add_years(4), Date(2024, 1, 31).add_months(1),
+     Date(2023, 1, 31).add_months(1), Date(2024, 3, 31).add_months(-1), Date(2024, 12, 15).add_months(1))
+drop(Date(2024, 1, 1).days_until(Date(2025, 1, 1)), Date(2023, 1, 1).days_until(Date(2024, 1, 1)),
+     Date(2024, 3, 1).days_until(Date(2024, 2, 28)))
+drop(Date(2024, 12, 31).yearday(), Date(2023, 12, 31).yearday(), Date(2024, 3, 1).yearday())
+
+# Weekdays, 1 Monday to 7 Sunday, from the first year to the last.
+drop(Date(1970, 1, 1).weekday(), Date(2000, 2, 29).weekday(), Date(2024, 2, 29).weekday(),
+     Date(1, 1, 1).weekday(), Date(9999, 12, 31).weekday())
+drop(Date(1, 1, 1).add_days(-0), Date(9999, 12, 31), Date(1, 1, 1).days_until(Date(9999, 12, 31)))
+fails(() => { Date(9999, 12, 31).add_days(1) })
+fails(() => { Date(1, 1, 1).add_months(-1) })
+fails(() => { Date(10000, 1, 1) })
+fails(() => { Date(2024, 0, 1) })
+fails(() => { Date(2024, 4, 31) })
+
+# Comparing and sorting.
+plant dates = [Date(2024, 3, 1), Date(2023, 12, 31), Date(2024, 2, 29)]
+drop(dates.sorted(), Date(2024, 1, 1) == Date(2024, 1, 1), Date(2024, 1, 1) < Date(2024, 1, 2))
+drop(dates.contains(Date(2024, 2, 29)), dates.max())
+
+# Times of day.
+drop(Time(0), Time(23, 59, 59, 999999), Time(9, 5, 3, 250000), Time(12, 30) > Time(9, 45))
+fails(() => { Time(24, 0) })
+fails(() => { Time(12, 60) })
+fails(() => { Time(12, 0, 60) })
+fails(() => { Time(12, 0, 0, 1000000) })
+
+# Durations, written in ISO 8601.
+drop(duration(days: 1, hours: 2, minutes: 30), duration(seconds: 0.5), duration(), -duration(hours: 1))
+drop(duration(hours: 36), duration(seconds: 90.25), duration(minutes: 90).seconds(), duration(seconds: 1.5).micros())
+drop(duration(hours: 1) + duration(minutes: 30), duration(hours: 1) - duration(hours: 3),
+     duration(hours: 1) * 1.5, duration(hours: 1) / 3.0, duration(hours: -2).abs())
+drop([duration(hours: 2), duration(minutes: 1), duration(seconds: -1)].sorted(),
+     duration(minutes: 60) == duration(hours: 1))
+fails(() => { drop(duration(hours: 1) / 0.0) })
+
+# The instants of the first and last years, and the epoch.
+drop(DateTime(1, 1, 1, zone: UTC), DateTime(9999, 12, 31, 23, 59, 59, 999999, zone: UTC))
+drop(datetime.from_timestamp(0.0, zone: UTC), datetime.from_timestamp(-1.5, zone: UTC),
+     datetime.from_timestamp(951782400.0, zone: UTC), datetime.from_timestamp(1709164800.25, zone: UTC).timestamp())
+fails(() => { drop(datetime.from_timestamp(1e20, zone: UTC)) })
+fails(() => { drop(DateTime(9999, 12, 31, 23, 59, 59, zone: UTC).add(duration(seconds: 1))) })
+
+# Arithmetic: Feb 29 and the turn of the year.
+plant leap = DateTime(2024, 2, 28, 23, 0, zone: UTC)
+drop(leap.add(duration(hours: 1)), leap.add(duration(hours: 25)), leap.add_days(1), leap.add_years(1))
+drop(DateTime(2024, 12, 31, 23, 59, 59, zone: UTC).add(duration(seconds: 1)))
+drop(DateTime(2025, 3, 1, zone: UTC).since(DateTime(2024, 3, 1, zone: UTC)),
+     DateTime(2024, 3, 1, zone: UTC).since(DateTime(2023, 3, 1, zone: UTC)))
+drop(DateTime(2024, 2, 29, 12, zone: UTC).date(), DateTime(2024, 2, 29, 12, 30, 15, 5, zone: UTC).time(),
+     DateTime(2024, 2, 29, zone: UTC).weekday(), DateTime(2024, 12, 31, zone: UTC).yearday())
+drop(Date(2024, 2, 29).at(Time(13, 45), zone: UTC), Date(2024, 2, 29).at(zone: UTC))
+
+# Formatting: the patterns of time.format and more.
+plant t = DateTime(2024, 2, 29, 13, 5, 9, 42, zone: UTC)
+drop(t.format("%Y-%m-%d %H:%M:%S.%f %z %Z"))
+drop(t.format("%A %d %B %Y, %a %b, day %j, weekday %u, %I:%M %p, '%y, 100%%"))
+drop(DateTime(2024, 1, 1, 0, 30, zone: UTC).format("%I:%M %p"), DateTime(2024, 1, 1, 12, 30, zone: UTC).format("%I:%M %p"))
+drop(Date(2024, 2, 29).format("%d/%m/%Y"), Time(7, 8, 9).format("%H.%M.%S"))
+fails(() => { drop(t.format("%Q")) })
+fails(() => { drop(t.format("100%")) })
+fails(() => { drop(Date(2024, 2, 29).format("%H")) })
+fails(() => { drop(Time(1).format("%Y")) })
+fails(() => { drop(Time(1).format("%z")) })
+
+# Parsing ISO 8601 (RFC 3339).
+drop(datetime.parse("2024-02-29T13:45:00Z"), datetime.parse("2024-02-29t13:45z"),
+     datetime.parse("2024-02-29 13:45:00.123456789+05:30"), datetime.parse("2024-02-29T13:45:00,5-08:00"))
+drop(datetime.parse("2024-02-29", zone: UTC), datetime.parse("2024-02-29T13:45", zone: UTC),
+     datetime.parse("2024-02-29T13:45:00+0100"), datetime.parse("2024-02-29T13:45:00-03"))
+drop(datetime.parse("2024-02-29T13:45:00+00:00") == datetime.parse("2024-02-29T14:45:00+01:00"))
+drop(datetime.parse_date("2024-02-29"), datetime.parse_time("23:59"), datetime.parse_time("00:00:00.5"))
+fails(() => { drop(datetime.parse("2023-02-29T00:00Z")) })
+fails(() => { drop(datetime.parse("2024-2-3")) })
+fails(() => { drop(datetime.parse("2024-02-03T10")) })
+fails(() => { drop(datetime.parse("2024-02-03T24:00Z")) })
+fails(() => { drop(datetime.parse("2024-02-03T10:00:60Z")) })
+fails(() => { drop(datetime.parse("2024-02-03T10:00:00+24:00")) })
+fails(() => { drop(datetime.parse("2024-02-03T10:00:00Z ")) })
+fails(() => { drop(datetime.parse("")) })
+fails(() => { drop(datetime.parse_date("2024-02-29T00:00")) })
+fails(() => { drop(datetime.parse_time("7:30")) })
+
+# Durations from text.
+drop(datetime.parse_duration("P1DT2H30M"), datetime.parse_duration("PT0.5S"), datetime.parse_duration("P2W"),
+     datetime.parse_duration("-PT1H"), datetime.parse_duration("PT90M"), datetime.parse_duration("P1D") == duration(hours: 24))
+fails(() => { drop(datetime.parse_duration("P1Y")) })
+fails(() => { drop(datetime.parse_duration("P1M")) })
+fails(() => { drop(datetime.parse_duration("P")) })
+fails(() => { drop(datetime.parse_duration("PT5")) })
+fails(() => { drop(datetime.parse_duration("P1H")) })
+
+# Parsing with a pattern.
+drop(datetime.parse_format("31/12/1999 11:59 PM", "%d/%m/%Y %I:%M %p", zone: UTC))
+drop(datetime.parse_format("12 AM, 1 March 2024", "%I %p, %d %B %Y", zone: UTC))
+drop(datetime.parse_format("Thu, 29 Feb 2024 13:45:00 +0000", "%a, %d %b %Y %H:%M:%S %z"))
+drop(datetime.parse_format("20240229T134500.25Z", "%Y%m%dT%H%M%S.%f%z"))
+fails(() => { drop(datetime.parse_format("12/31", "%m/%d/%Y", zone: UTC)) })
+fails(() => { drop(datetime.parse_format("13 PM", "%I %p", zone: UTC)) })
+fails(() => { drop(datetime.parse_format("Smarch 1", "%B %d", zone: UTC)) })
+fails(() => { drop(datetime.parse_format("2024 CET", "%Y %Z", zone: UTC)) })

@@ -1,0 +1,73 @@
+[bad, good, bad, good, bad, good]
+29 28 28 29 30 31
+Date: day 29 isn't in February 2023, which has 28 days
+Date: day 29 isn't in February 1900, which has 28 days
+2000-02-29 2024-03-01 2023-03-01
+2025-02-28 2028-02-29 2024-02-29 2023-02-28 2024-02-29 2025-01-15
+366 365 -2
+366 365 61
+4 2 4 1 5
+0001-01-01 9999-12-31 3652058
+add_days: the date would be outside the years 1 to 9999
+add_months: the date would be outside the years 1 to 9999
+Date: the year must be 1 to 9999, not 10000
+Date: the month must be 1 to 12, not 0
+Date: day 31 isn't in April 2024, which has 30 days
+[2023-12-31, 2024-02-29, 2024-03-01] good good
+good 2024-03-01
+00:00:00 23:59:59.999999 09:05:03.25 good
+Time: the hour must be 0 to 23, not 24
+Time: the minute must be 0 to 59, not 60
+Time: the second must be 0 to 59, not 60
+Time: the microsecond must be 0 to 999999, not 1000000
+P1DT2H30M PT0.5S PT0S -PT1H
+P1DT12H PT1M30.25S 5400.0 1500000
+PT1H30M -PT2H PT1H30M PT20M PT2H
+[-PT1S, PT1M, PT2H] good
+divided_by: a duration can't be divided by 0
+0001-01-01T00:00:00Z 9999-12-31T23:59:59.999999Z
+1970-01-01T00:00:00Z 1969-12-31T23:59:58.5Z 2000-02-29T00:00:00Z 1709164800.25
+from_timestamp: 1e+20 is outside the years 1 to 9999
+add: the time would be outside the years 1 to 9999
+2024-02-29T00:00:00Z 2024-03-01T00:00:00Z 2024-02-29T23:00:00Z 2025-02-28T23:00:00Z
+2025-01-01T00:00:00Z
+P365D P366D
+2024-02-29 12:30:15.000005 4 366
+2024-02-29T13:45:00Z 2024-02-29T00:00:00Z
+2024-02-29 13:05:09.000042 +0000 UTC
+Thursday 29 February 2024, Thu Feb, day 060, weekday 4, 01:05 PM, '24, 100%
+12:30 AM 12:30 PM
+29/02/2024 07.08.09
+format: '%Q' isn't a pattern this knows; use %Y %m %d %H %M %S %f %y %j %b %B %a %A %u %I %p %z %Z or %%
+format: the pattern ends with a lone %; write %% for a %
+format: '%H' is part of a time of day, and a Date has none
+format: '%Y' is part of a date, and a Time has none
+format: '%z' is part of a time zone, and only a DateTime has one
+2024-02-29T13:45:00Z 2024-02-29T13:45:00Z 2024-02-29T13:45:00.123456+05:30 2024-02-29T13:45:00.5-08:00
+2024-02-29T00:00:00Z 2024-02-29T13:45:00Z 2024-02-29T13:45:00+01:00 2024-02-29T13:45:00-03:00
+good
+2024-02-29 23:59:00 00:00:00.5
+parse: day 29 isn't in February 2023, which has 28 days
+parse: '2024-2-3' isn't an ISO 8601 date and time like 2024-02-29T13:45:00Z: the month needs 2 digits
+parse: '2024-02-03T10' isn't an ISO 8601 date and time like 2024-02-29T13:45:00Z: it ends early
+parse: the hour must be 0 to 23, not 24
+parse: the second must be 0 to 59, not 60
+parse: '2024-02-03T10:00:00+24:00' isn't an ISO 8601 date and time like 2024-02-29T13:45:00Z: the offset must be from -23:59 to +23:59
+parse: '2024-02-03T10:00:00Z ' isn't an ISO 8601 date and time like 2024-02-29T13:45:00Z: unexpected ' ' at position 21
+parse: '' isn't an ISO 8601 date and time like 2024-02-29T13:45:00Z: the year needs 4 digits
+parse_date: '2024-02-29T00:00' isn't an ISO 8601 date like 2024-02-29: unexpected 'T' at position 11
+parse_time: '7:30' isn't an ISO 8601 time like 13:45:00: the hour needs 2 digits
+P1DT2H30M PT0.5S P14D -PT1H PT1H30M good
+parse_duration: 'P1Y' isn't an ISO 8601 duration like P1DT2H30M: years and months have no fixed length; use days
+parse_duration: 'P1M' isn't an ISO 8601 duration like P1DT2H30M: years and months have no fixed length; use days
+parse_duration: 'P' isn't an ISO 8601 duration like P1DT2H30M: it has no amounts
+parse_duration: 'PT5' isn't an ISO 8601 duration like P1DT2H30M: a unit (D, H, M, S) expected after 5
+parse_duration: 'P1H' isn't an ISO 8601 duration like P1DT2H30M: 'H' isn't a unit here
+1999-12-31T23:59:00Z
+2024-03-01T00:00:00Z
+2024-02-29T13:45:00Z
+2024-02-29T13:45:00.25Z
+parse_format: '12/31' isn't in the pattern '%m/%d/%Y': it ends early
+parse_format: '13 PM' isn't in the pattern '%I %p': with %p, the hour must be 1 to 12
+parse_format: 'Smarch 1' isn't in the pattern '%B %d': a month's name expected at position 1
+parse_format: '%Z' isn't a pattern this reads; use %Y %m %d %H %M %S %f %y %b %B %a %A %I %p %z or %%

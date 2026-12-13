@@ -1,0 +1,87 @@
+# datetime: time zones and daylight saving time. The zones are POSIX rules,
+# the same on every system; the names from the time zone database give the
+# same answers where the system has one (Windows and the browser don't).
+seed datetime
+seed datetime { DateTime, Date, Time, duration, zone, UTC }
+
+branch named(name: str, rule: str) -> datetime.Zone {
+    try {
+        return zone(name)
+    } catch e: ValueError {
+        return zone(rule)
+    }
+}
+
+plant new_york = named("America/New_York", "EST5EDT,M3.2.0,M11.1.0")
+plant paris = named("Europe/Paris", "CET-1CEST,M3.5.0,M10.5.0/3")
+plant sydney = named("Australia/Sydney", "AEST-10AEDT,M10.1.0,M4.1.0/3")
+plant lord_howe = named("Australia/Lord_Howe", "<+1030>-10:30<+11>-11,M10.1.0,M4.1.0")
+
+# Spring forward in New York: 02:00 EST becomes 03:00 EDT on 10 March 2024.
+plant before = DateTime(2024, 3, 10, 1, 59, 59, zone: new_york)
+plant after = before.add(duration(seconds: 1))
+drop(before, after, before.format("%H:%M:%S %Z"), after.format("%H:%M:%S %Z"))
+drop(after.since(before), after.to_utc(), before.to_utc())
+# 02:30 never happens that day: it moves forward by the gap.
+drop(DateTime(2024, 3, 10, 2, 30, zone: new_york))
+# A calendar day across the change is 23 hours long; adding 24 hours isn't a day.
+plant noon = DateTime(2024, 3, 9, 12, zone: new_york)
+drop(noon.add_days(1), noon.add_days(1).since(noon), noon.add(duration(hours: 24)))
+
+# Fall back on 3 November 2024: 01:30 comes twice; the first is taken.
+plant first = DateTime(2024, 11, 3, 1, 30, zone: new_york)
+plant second = first.add(duration(hours: 1))
+drop(first, second, first.format("%Z"), second.format("%Z"), second > first, second.since(first))
+drop(DateTime(2024, 11, 2, 12, zone: new_york).add_days(1).since(DateTime(2024, 11, 2, 12, zone: new_york)))
+drop(datetime.from_timestamp(1730611800.0, zone: new_york), datetime.from_timestamp(1730615400.0, zone: new_york))
+
+# Paris changes at 01:00 UTC, the last Sunday of March and of October.
+drop(DateTime(2024, 3, 31, 0, 59, 59, zone: UTC).to_zone(paris), DateTime(2024, 3, 31, 1, zone: UTC).to_zone(paris))
+drop(DateTime(2024, 10, 27, 0, 59, 59, zone: UTC).to_zone(paris), DateTime(2024, 10, 27, 1, zone: UTC).to_zone(paris))
+drop(DateTime(2024, 7, 14, 12, zone: paris).format("%A %d %B %Y %H:%M %Z (%z)"))
+
+# The southern hemisphere: summer time over the new year.
+drop(DateTime(2024, 1, 15, 12, zone: sydney), DateTime(2024, 7, 15, 12, zone: sydney))
+drop(DateTime(2024, 4, 7, 2, 59, 59, zone: sydney).add(duration(seconds: 1)), DateTime(2024, 10, 6, 2, 30, zone: sydney))
+# Lord Howe Island moves its clocks by half an hour.
+drop(DateTime(2024, 1, 15, 12, zone: lord_howe), DateTime(2024, 7, 15, 12, zone: lord_howe))
+
+# The same instant in several zones is equal, whatever it shows.
+plant moment = datetime.parse("2024-06-01T12:00:00Z")
+drop([new_york, paris, sydney, UTC].map((z) => moment.to_zone(z).to_str()))
+drop(moment.to_zone(new_york) == moment.to_zone(sydney), moment.to_zone(paris).timestamp() == moment.timestamp())
+drop(datetime.parse("2024-03-10T02:30:00", zone: new_york), datetime.parse("2024-06-01T12:00", zone: paris))
+drop(datetime.parse_format("2024-11-03 01:30", "%Y-%m-%d %H:%M", zone: new_york))
+
+# POSIX rules in their other forms: Julian days, day numbers, times past midnight.
+plant julian = zone("XST3XDT,J60/2,J300/2")
+drop(DateTime(2024, 3, 1, 12, zone: julian), DateTime(2023, 3, 1, 12, zone: julian), DateTime(2024, 11, 1, zone: julian))
+plant numbered = zone("<-03>3<-02>,M9.1.6/24,M4.1.6/24")
+drop(DateTime(2024, 9, 8, 0, 30, zone: numbered), DateTime(2024, 9, 7, 23, 59, 59, zone: numbered))
+drop(zone("JST-9"), DateTime(2024, 6, 1, zone: zone("JST-9")), DateTime(2024, 6, 1, zone: zone("EST5EDT")))
+
+# Fixed offsets.
+drop(DateTime(2024, 1, 1, zone: zone("+05:30")), DateTime(2024, 1, 1, zone: zone("-0800")), DateTime(2024, 1, 1, zone: zone("+09")))
+drop(zone("UTC") == UTC, zone("Z").offset_at(0.0), paris.offset_at(1719835200.0), paris.abbrev_at(1704067200.0))
+drop(moment.to_zone(zone("+05:45")), moment.to_zone(zone("+05:45")).format("%z"))
+
+# Local time: whatever the system's zone, the instants agree.
+plant here = datetime.now()
+drop(here.to_utc() == here, here.to_utc().to_local() == here, here.zone == datetime.local())
+drop(here.offset == datetime.local().offset_at(here.timestamp()), datetime.today() == here.date() or datetime.today() > here.date())
+drop(DateTime(2024, 6, 1, 12).to_utc() == DateTime(2024, 6, 1, 12, zone: datetime.local()))
+
+# Names that aren't zones.
+for name in ["Mars/Olympus_Mons", "../../etc/passwd", "/etc/localtime", "Europe//Paris", "EST5EDT,M3", "+25:00"] {
+    try {
+        zone(name)
+        drop("{name}: a zone")
+    } catch e: ValueError {
+        drop("{name}: not a zone")
+    }
+}
+try {
+    zone("")
+} catch e: ValueError {
+    drop(e.message)
+}
