@@ -1,0 +1,13 @@
+# == between T? and T (or T? and T?) calls the tree's equals, as T == T
+# does; none equals only none (#283).
+tree C {
+    n: int
+    branch equals(other: C) -> bool => self.n == other.n
+}
+
+branch find(n: int) -> C? => if n > 0 { C(n) } else { none }
+
+drop(find(1) == C(1), C(1) == find(1), find(1) != C(1))
+drop(find(1) == C(2), find(0) == C(1), C(1) == find(0), find(0) != C(1))
+drop(find(1) == find(1), find(0) == find(0), find(1) == find(0), find(0) == find(1))
+drop(find(1) == none, find(0) == none)
