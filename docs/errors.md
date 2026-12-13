@@ -752,6 +752,18 @@ A tree with more than 255 fields, counting the fields of the trees it
 extends. Its constructor would take more arguments than a call can pass;
 group related fields into a tree of their own.
 
+
+### E0430
+
+A negative index written as a number: `xs[-1]`, `text[-1]`, `xs[1..-1]`
+or `j.at(-1)`. Indexes count from 0 and are never negative (spec 3.4), so
+this can never give an item.
+
+```plum
+drop(xs[-1])                  # error
+drop(xs.last() ?? 0)          # fix: the last item, none if xs is empty
+drop(text[len(text) - 1])     # the last character of a str
+```
 ## Control flow
 
 ### E0501

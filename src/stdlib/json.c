@@ -644,10 +644,7 @@ static bool v_at(ARGS) {
     *result = plum_none();
     if (is(args[0], PLUM_OBJ_LIST)) {
         const PlumList *list = plum_as_list(args[0]);
-        int64_t i = plum_as_int(args[1]);
-        if (i < 0) {
-            i += (int64_t)list->len; /* -1 is the last */
-        }
+        int64_t i = plum_as_int(args[1]); /* from 0, never from the end (spec 3.4) */
         if (i >= 0 && (uint64_t)i < list->len) {
             *result = plum_retain(list->items[i]);
         }
@@ -782,7 +779,7 @@ static const PlumNativeFunction methods[] = {
     {"get", "(self: Json, key: str) -> Json", v_get,
      "an object's member; null if it's missing or this isn't an object"},
     {"at", "(self: Json, index: int) -> Json", v_at,
-     "a list's item (-1 is the last); null if out of range or this isn't a list"},
+     "a list's item, counting from 0; null if out of range or this isn't a list"},
     {"len", "(self: Json) -> int", v_len,
      "the items of a list, members of an object or characters of a string; else 0"},
     {"keys", "(self: Json) -> list[str]", v_keys, "an object's keys in order; else []"},

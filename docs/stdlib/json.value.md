@@ -11,6 +11,9 @@ plant first = data.get("items").at(0)
 drop(first.type_name())     # "object", "list", "string", ...
 ```
 
+`at` counts from 0, like indexing a list; a negative index gives null
+(before 2.4, `at(-1)` gave the last item: write `at(v.len() - 1)`).
+
 `int()` gives a number only if it is whole (`3.0` gives 3, `3.5` gives
 none); `float()` gives any number.
 
@@ -20,7 +23,7 @@ none); `float()` gives any number.
 | Name | Signature | What it does |
 |---|---|---|
 | `get` | `get(self: Json, key: str) -> Json` | an object's member; null if it's missing or this isn't an object |
-| `at` | `at(self: Json, index: int) -> Json` | a list's item (-1 is the last); null if out of range or this isn't a list |
+| `at` | `at(self: Json, index: int) -> Json` | a list's item, counting from 0; null if out of range or this isn't a list |
 | `len` | `len(self: Json) -> int` | the items of a list, members of an object or characters of a string; else 0 |
 | `keys` | `keys(self: Json) -> list[str]` | an object's keys in order; else [] |
 | `type_name` | `type_name(self: Json) -> str` | "null", "bool", "number", "string", "list" or "object" |

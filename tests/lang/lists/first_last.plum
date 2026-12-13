@@ -1,0 +1,12 @@
+# first() and last() give T?, none for an empty list.
+plant stack = [1, 2, 3]
+drop(stack.first(), stack.last())
+stack.push(4)
+drop(stack.last() ?? 0)
+plant empty: list[str] = []
+drop(empty.first(), empty.last(), empty.last() ?? "nothing")
+if plant top = stack.last() {
+    drop("top is {top}")
+}
+plant words = ["plum", "pear"]
+drop(words.first()?.upper())

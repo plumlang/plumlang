@@ -3,7 +3,7 @@ seed json
 
 plant text = "\{\"name\": \"Ada\", \"age\": 36, \"langs\": [\"plum\", \"c\"], \"admin\": true, \"boss\": null, \"pi\": 3.5, \"note\": \"line\\nbreak \\u00e9 \\ud83d\\ude00\"\}"
 plant data = json.parse(text)
-drop(data.get("name").str(), data.get("age").int(), data.get("langs").at(-1).str())
+drop(data.get("name").str(), data.get("age").int(), data.get("langs").at(1).str(), data.get("langs").at(2 - 3).is_null())
 drop(data.get("missing").is_null(), data.get("missing").get("deeper").str() ?? "none here", data.type_name(), data.keys())
 drop(data.get("pi").float(), data.get("pi").int(), data.get("age").float(), data.get("admin").bool())
 drop(data.get("note").str())

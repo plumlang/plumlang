@@ -169,7 +169,7 @@ set([1, 2, 3]) 3
 
 | Type | Methods |
 |---|---|
-| `list[T]` | `push pop insert remove_at clear reverse reversed sort sorted sorted_by contains index_of join map filter reduce any all find enumerate` |
+| `list[T]` | `push pop insert remove_at clear first last reverse reversed sort sorted sorted_by contains index_of join map filter reduce any all find enumerate` |
 | `map[K, V]` | `get remove keys values clear` (`m[k]` throws `KeyError` if missing; `m.get(k)` gives `V?`) |
 | `set[T]` | `add remove contains clear` |
 
