@@ -1,0 +1,13 @@
+tests/lang/lists/error_in_place.plum:2:6: error[E0415]: none has no field or method 'join': reverse() changes the list in place and gives none; use reversed() for a new list
+2 | drop("abc".chars().reverse().join(""))
+  |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+tests/lang/lists/error_in_place.plum:3:12: error[E0409]: can't tell the type of 'ys' from none: sort() changes the list in place and gives none; use sorted() for a new list
+3 | plant ys = xs.sort()
+  |            ^~~~~~~~~
+tests/lang/lists/error_in_place.plum:5:6: error[E0415]: none has no field or method 'x': add() changes the set in place and gives none
+5 | drop(s.add(2).x)
+  |      ^~~~~~~~~~
+tests/lang/lists/error_in_place.plum:6:6: error[E0415]: str has no method 'reversed'; a str never changes, so reverse() gives a new one
+6 | drop("abc".reversed())
+  |      ^~~~~~~~~~~~~~
+4 errors

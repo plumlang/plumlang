@@ -58,9 +58,12 @@ static const PlumNativeFunction list_reference[] = {
      "put value at index (0 to len), moving the items after it along (in place)"},
     {"remove_at", "(self: list[T], index: int) -> T", NULL, "remove the item at index and give it"},
     {"clear", "(self: list[T])", NULL, "remove every item (in place)"},
-    {"reverse", "(self: list[T])", NULL, "reverse the order of the items in place; gives none"},
+    {"reverse", "(self: list[T])", NULL,
+     "reverse the order of the items in place; gives none (reversed() gives a new list)"},
+    {"reversed", "(self: list[T]) -> list[T]", NULL, "a copy with the items in reverse order"},
     {"sort", "(self: list[T])", NULL,
-     "sort in place, smallest first (numbers, strings or objects with compare()); gives none"},
+     "sort in place, smallest first (numbers, strings or objects with compare()); gives none "
+     "(sorted() gives a new list)"},
     {"sorted", "(self: list[T]) -> list[T]", NULL, "a sorted copy, smallest first"},
     {"sorted_by", "(self: list[T], key: (T) -> K) -> list[T]", NULL,
      "a copy sorted by key(item), a number or a str; equal keys keep their order"},
@@ -281,6 +284,15 @@ bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, i
     case PLUM_METHOD_LIST_SORT:
         sort_list(list);
         return true;
+    case PLUM_METHOD_LIST_REVERSED: {
+        PlumList *copy = plum_list_new(list->len);
+        for (size_t i = list->len; i > 0; i--) {
+            copy->items[list->len - i] = plum_retain(list->items[i - 1]);
+        }
+        copy->len = list->len;
+        *result = plum_obj(&copy->obj);
+        return true;
+    }
     case PLUM_METHOD_LIST_CONTAINS:
     case PLUM_METHOD_LIST_INDEX_OF:
         for (size_t i = 0; i < list->len; i++) {

@@ -15,8 +15,9 @@ Some methods change the list they are called on: `push`, `pop`,
 `insert`, `remove_at`, `clear`, `reverse` and `sort`. Called on a
 variable, they change that variable's list in place (copying it first if
 another variable shares it, spec section 11.1). `reverse` and `sort` give
-`none`; `sorted` and `sorted_by` give a new list and leave the list as it
-is. The others never change the list.
+`none`, so they can't be chained: `xs.reverse().join("")` is a compile
+error that says so. `reversed`, `sorted` and `sorted_by` give a new list
+and leave the list as it is. The others never change the list.
 
 `pop` and `remove_at` give the item they remove. `contains` and
 `index_of` compare items with `==`, so objects with an `equals` method
@@ -45,8 +46,9 @@ written only as the list of a `for` loop.
 | `insert` | `insert(self: list[T], index: int, value: T)` | put value at index (0 to len), moving the items after it along (in place) |
 | `remove_at` | `remove_at(self: list[T], index: int) -> T` | remove the item at index and give it |
 | `clear` | `clear(self: list[T])` | remove every item (in place) |
-| `reverse` | `reverse(self: list[T])` | reverse the order of the items in place; gives none |
-| `sort` | `sort(self: list[T])` | sort in place, smallest first (numbers, strings or objects with compare()); gives none |
+| `reverse` | `reverse(self: list[T])` | reverse the order of the items in place; gives none (reversed() gives a new list) |
+| `reversed` | `reversed(self: list[T]) -> list[T]` | a copy with the items in reverse order |
+| `sort` | `sort(self: list[T])` | sort in place, smallest first (numbers, strings or objects with compare()); gives none (sorted() gives a new list) |
 | `sorted` | `sorted(self: list[T]) -> list[T]` | a sorted copy, smallest first |
 | `sorted_by` | `sorted_by(self: list[T], key: (T) -> K) -> list[T]` | a copy sorted by key(item), a number or a str; equal keys keep their order |
 | `contains` | `contains(self: list[T], value: T) -> bool` | is value in the list? (the same as value in xs) |

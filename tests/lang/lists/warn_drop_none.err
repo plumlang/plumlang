@@ -1,0 +1,10 @@
+tests/lang/lists/warn_drop_none.plum:6:6: warning[W0401]: drop prints none here: sort() changes the list in place and gives none; use sorted() for a new list
+6 | drop(xs.sort())
+  |      ^~~~~~~~~
+tests/lang/lists/warn_drop_none.plum:7:6: warning[W0401]: drop prints none here: reverse() changes the list in place and gives none; use reversed() for a new list
+7 | drop(xs.reverse(), xs)
+  |      ^~~~~~~~~~~~
+tests/lang/lists/warn_drop_none.plum:8:6: warning[W0401]: drop prints none here: 'greet' gives no value
+8 | drop(greet())
+  |      ^~~~~~~
+3 warnings

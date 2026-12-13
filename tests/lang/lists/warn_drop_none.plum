@@ -1,0 +1,9 @@
+# exit: 0
+branch greet() {
+    plant _x = 1
+}
+plant xs = [3, 1, 2]
+drop(xs.sort())
+drop(xs.reverse(), xs)
+drop(greet())
+drop(xs.sorted(), xs.reversed())
