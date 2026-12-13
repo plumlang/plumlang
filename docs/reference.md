@@ -173,6 +173,9 @@ set([1, 2, 3]) 3
 | `map[K, V]` | `get remove keys values clear` (`m[k]` throws `KeyError` if missing; `m.get(k)` gives `V?`) |
 | `set[T]` | `add remove contains clear` |
 
+`plum stdlib list` (or `map`, `set`) lists the methods with their
+signatures and what they do.
+
 ## Control flow
 
 ```plum

@@ -12,6 +12,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 |---|---|
 | [`math`](math.md) | constants and functions on numbers, and random numbers |
 | [`str`](str.md) | the methods of strings, always available without `seed` |
+| [`list`](list.md), [`map`](map.md), [`set`](set.md) | the methods of collections, always available without `seed` |
 | [`io`](io.md) | standard input, output and error |
 | [`os`](os.md) | the program's arguments, the environment and running commands |
 | [`time`](time.md) | clocks, sleeping and dates |
@@ -33,7 +34,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`test`](test.md) | helpers for the tests `plum test` runs, written in Plumlang |
 
 `plum stdlib` lists every module's functions with their signatures, and
-`plum stdlib math` one module's. The reference table on each page is
+`plum stdlib math` one module's (`plum stdlib list` the methods of lists). The reference table on each page is
 generated from the same list (`make stdlib-doc`), and `make test` fails if
 a page falls behind.
 

@@ -41,6 +41,7 @@
 #include "util/arena.h"
 #include "util/fmt.h"
 #include "util/intern.h"
+#include "vm/methods.h"
 #include "vm/vm.h"
 
 #include <errno.h>
@@ -314,6 +315,9 @@ static int cmd_stdlib(int argc, char **argv) {
     if (argc > 0) {
         const PlumNativeModule *m = plum_native_module(argv[0]);
         if (m == NULL) {
+            m = plum_method_reference(argv[0]); /* list, map, set */
+        }
+        if (m == NULL) {
             fprintf(stderr,
                     "plum: error: there is no standard module '%s'\n"
                     "  hint: plum stdlib lists them\n",
@@ -328,6 +332,13 @@ static int cmd_stdlib(int argc, char **argv) {
             putchar('\n');
         }
         print_module(plum_native_module_at(i), markdown);
+        if (plum_native_module_at(i) == &plum_module_str) {
+            /* the other built-in types' methods, beside str's */
+            for (int r = PLUM_RECEIVER_LIST; r <= PLUM_RECEIVER_SET; r++) {
+                putchar('\n');
+                print_module(plum_method_reference_of((PlumMethodReceiver)r), markdown);
+            }
+        }
     }
     return PLUM_EXIT_OK;
 }

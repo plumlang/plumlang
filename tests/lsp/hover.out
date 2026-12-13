@@ -17,7 +17,7 @@
 {"jsonrpc":"2.0","id":15,"result":{"contents":{"kind":"markdown","value":"```plum\nbranch length() -> float\n```\n\nmethod of `Point`"},"range":{"start":{"line":19,"character":7},"end":{"line":19,"character":13}}}}
 {"jsonrpc":"2.0","id":16,"result":{"contents":{"kind":"markdown","value":"```plum\nbranch distance(a: Point, b: Point) -> float\n```"},"range":{"start":{"line":19,"character":17},"end":{"line":19,"character":25}}}}
 {"jsonrpc":"2.0","id":17,"result":{"contents":{"kind":"markdown","value":"```plum\nroot LIMIT: int\n```"},"range":{"start":{"line":19,"character":42},"end":{"line":19,"character":47}}}}
-{"jsonrpc":"2.0","id":18,"result":{"contents":{"kind":"markdown","value":"```plum\npush: (str) -> none\n```"},"range":{"start":{"line":20,"character":11},"end":{"line":20,"character":15}}}}
+{"jsonrpc":"2.0","id":18,"result":{"contents":{"kind":"markdown","value":"```plum\npush(self: list[T], value: T)\n```\n\nadd value at the end (in place)"},"range":{"start":{"line":20,"character":11},"end":{"line":20,"character":15}}}}
 {"jsonrpc":"2.0","id":19,"result":{"contents":{"kind":"markdown","value":"```plum\nupper(self: str) -> str\n```\n\nthe text in capitals (ASCII letters)"},"range":{"start":{"line":20,"character":21},"end":{"line":20,"character":26}}}}
 {"jsonrpc":"2.0","id":20,"result":{"contents":{"kind":"markdown","value":"```plum\nlen(x) -> int\n```\n\nThe length of a string (in characters), list, map or set."},"range":{"start":{"line":20,"character":30},"end":{"line":20,"character":33}}}}
 {"jsonrpc":"2.0","id":21,"result":{"contents":{"kind":"markdown","value":"```plum\nPI: float\n```\n\nthe ratio of a circle's circumference to its diameter"},"range":{"start":{"line":20,"character":47},"end":{"line":20,"character":49}}}}
