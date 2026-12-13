@@ -880,9 +880,10 @@ import them, and a leading `_` would make them private (spec 9).
 
 A feature the compiler can't turn into bytecode yet. The program is
 correct (`plum check` accepts it), but it can't run until the feature is
-built; the roadmap is issue #36. Today that is mostly using a function
-of a module, a method or a kind case as a value: wrap it in a lambda,
-like `plant f = (x: float) => math.sqrt(x)`.
+built; the roadmap is issue #36. Today that is mostly using a method or
+a kind case as a value: wrap it in a lambda, like
+`plant f = (s: str) => s.upper()`. A standard module's function is a value
+like any other (`plant f = math.sqrt`, `clock: () -> float = time.clock`).
 
 ### E0602
 

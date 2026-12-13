@@ -1,0 +1,6 @@
+# An error in a standard function called through its value: the trace
+# names it with its module (#294).
+seed json
+
+plant parse = json.parse
+drop(parse("["))

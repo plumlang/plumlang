@@ -92,6 +92,7 @@ static bool compile_text_chain(Compiler *c, const PlumExpr *e);
 static void compile_stmt(Compiler *c, const PlumStmt *s);
 static uint16_t method_id(Compiler *c, const char *name);
 static const PlumBranch *method_decl(const PlumSymbol *decl, const char *name, int depth);
+static bool compile_native_value(Compiler *c, const PlumExpr *e);
 static const PlumTy *operator_param(const PlumTy *t, const char *name, const PlumTy *arg);
 static bool items_have_equals(const PlumTy *list);
 static void compile_method_body(Compiler *c, PlumFunction *fn, const PlumBranch *m);
@@ -1517,8 +1518,10 @@ static void compile_field(Compiler *c, const PlumExpr *e) {
     }
     if (obj->kind == PLUM_EXPR_NAME && obj->symbol != NULL &&
         obj->symbol->kind == PLUM_SYM_MODULE) {
-        unsupported(c, e->span, "a module's function as a value (call it, or wrap it in a lambda)",
-                    36);
+        if (!compile_native_value(c, e)) {
+            unsupported(c, e->span,
+                        "a module's function as a value (call it, or wrap it in a lambda)", 36);
+        }
         return;
     }
     PlumSymbol *tree = tree_of(obj->ty);
@@ -2703,6 +2706,72 @@ static void emit_function_value(Compiler *c, PlumFunction *fn, PlumSpan span) {
     op1(c, closure ? PLUM_OP_MAKE_CLOSURE : PLUM_OP_CONST, k, span.line);
 }
 
+/*
+ * time.clock (or clock, seeded by name) as a value: a function that calls
+ * it with its own arguments, as `() => time.clock()` would be (#294). A
+ * function with more than 8 parameters stays E0601.
+ */
+static bool compile_native_value(Compiler *c, const PlumExpr *e) {
+    bool method = false;
+    const PlumNativeFunction *native = plum_callee_native(e, &method);
+    const PlumTy *fty = e->ty;
+    if (native == NULL || method || !ty_is(fty, PLUM_TY_FUNC) || fty->as.func.param_count > 8) {
+        return false;
+    }
+    size_t n = fty->as.func.param_count;
+    /* The body module.f(p0, p1, ...), as a syntax tree for the time it is
+     * compiled. */
+    PlumSymbol syms[8];
+    PlumParam params[8];
+    PlumExpr names[8];
+    PlumArg args[8];
+    PlumExpr call;
+    memset(syms, 0, sizeof syms);
+    memset(params, 0, sizeof params);
+    memset(names, 0, sizeof names);
+    memset(args, 0, sizeof args);
+    memset(&call, 0, sizeof call);
+    for (size_t k = 0; k < n; k++) {
+        char pname[8];
+        snprintf(pname, sizeof pname, "p%u", (unsigned)k);
+        syms[k].kind = PLUM_SYM_PARAM;
+        syms[k].name = plum_intern_cstr(c->names, pname);
+        syms[k].span = e->span;
+        syms[k].function_depth = c->fs->depth + 1;
+        syms[k].ty = fty->as.func.params[k].ty;
+        params[k].name = syms[k].name;
+        params[k].span = e->span;
+        params[k].symbol = &syms[k];
+        names[k].kind = PLUM_EXPR_NAME;
+        names[k].span = e->span;
+        names[k].as.name = syms[k].name;
+        names[k].symbol = &syms[k];
+        names[k].ty = syms[k].ty;
+        args[k].value = &names[k];
+        args[k].span = e->span;
+    }
+    call.kind = PLUM_EXPR_CALL;
+    call.span = e->span;
+    call.ty = fty->as.func.result;
+    call.as.call.callee = (PlumExpr *)e;
+    call.as.call.args = args;
+    call.as.call.arg_count = n;
+
+    char name[96];
+    if (e->kind == PLUM_EXPR_FIELD) {
+        snprintf(name, sizeof name, "%s.%s", e->as.field.object->as.name, native->name);
+    } else {
+        snprintf(name, sizeof name, "%s", native->name);
+    }
+    PlumFunction *fn = plum_function_new(plum_intern_cstr(c->names, name), (int)n);
+    plum_retain(plum_obj(&fn->obj));
+    compile_function_body(c, fn, params, n, &call, NULL, c->fs->depth + 1, fty->as.func.result,
+                          NULL, NULL, NULL);
+    emit_function_value(c, fn, e->span);
+    plum_release(plum_obj(&fn->obj));
+    return true;
+}
+
 static void compile_lambda(Compiler *c, const PlumExpr *e) {
     char name[32];
     snprintf(name, sizeof name, "<lambda:%u>", (unsigned)e->span.line);
@@ -2744,8 +2813,10 @@ static void compile_expr(Compiler *c, const PlumExpr *e) {
             return;
         }
         if (e->symbol != NULL && e->symbol->kind == PLUM_SYM_NATIVE) {
-            unsupported(c, e->span,
-                        "a module's function as a value (call it, or wrap it in a lambda)", 36);
+            if (!compile_native_value(c, e)) {
+                unsupported(c, e->span,
+                            "a module's function as a value (call it, or wrap it in a lambda)", 36);
+            }
             return;
         }
         load_symbol(c, e->symbol, e->span);

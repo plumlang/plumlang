@@ -1,0 +1,18 @@
+# A standard module's function is a value like any other function: as a
+# field's default in another module, in a variable, given to map (#294).
+seed ./lib/clocks
+seed math
+seed json
+
+plant t = clocks.Timer()
+drop(t.clock() >= 0.0, t.root_of(81.0))
+
+branch inside() -> float {
+    plant timer = clocks.Timer()
+    return timer.root_of(4.0)
+}
+drop(inside())
+
+plant parse: (str) -> Json = json.parse
+plant lg = math.log
+drop(parse("[1, 2]"), lg(100.0, 10.0), [1.0, 9.0].map(math.sqrt))
