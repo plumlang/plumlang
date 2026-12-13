@@ -176,6 +176,9 @@ calling Plumlang ready for production; the whole roadmap is
 | **VSCodium, Cursor, Windsurf** | The same extension on [Open VSX](https://open-vsx.org/extension/plum-lang/plum-lang), from the verified `plum-lang` publisher: for every VS Code-based editor that installs from Open VSX (VSCodium, Cursor, Windsurf, Gitpod, Eclipse Theia). |
 | **Zed** | [zed-plum](https://github.com/plumlang/zed-plum), in review for Zed's extension gallery; install it now as a dev extension. |
 | **Helix** | Built-in support in review ([helix#16493](https://github.com/helix-editor/helix/pull/16493)). |
+| **Emacs** | [plum-mode](https://github.com/plumlang/plum-mode): `plum-mode` and the tree-sitter `plum-ts-mode` (Emacs 29+), formatting with `plum fmt`, the language server through Eglot or lsp-mode. Install from GitHub with `package-vc-install` or use-package `:vc`. |
+| **Sublime Text** | [sublime-plum](https://github.com/plumlang/sublime-plum): syntax, comment toggling and a build system; the language server through the LSP package. Package Control listing in review. |
+| **JetBrains IDEs** | [jetbrains-plum](https://github.com/plumlang/jetbrains-plum): highlighting and the language server (through LSP4IJ) in IntelliJ IDEA, PyCharm, CLion, GoLand and the other IntelliJ-based IDEs, including the free editions. Marketplace listing in review. |
 | **Other editors** | Any editor with LSP support can run `plum lsp`; see [the language server guide](https://plum.elixpo.com/docs/tools/lsp/). Listed among Microsoft's [language server implementations](https://microsoft.github.io/language-server-protocol/implementors/servers/). |
 | **Tree-sitter** | [tree-sitter-plum](https://github.com/plumlang/tree-sitter-plum): the grammar for Neovim, Helix, Zed and others; npm `@plumlang/tree-sitter-plum`; listed in Tree-sitter's [List of parsers](https://github.com/tree-sitter/tree-sitter/wiki/List-of-parsers). |
 | **Highlighting on the web** | [highlightjs-plum](https://github.com/plumlang/highlightjs-plum) for highlight.js (npm `@plumlang/highlightjs-plum`, listed in highlight.js's [supported languages](https://github.com/highlightjs/highlight.js/blob/main/SUPPORTED_LANGUAGES.md)) and [pygments-plum](https://github.com/plumlang/pygments-plum) for Pygments, Sphinx and MkDocs (PyPI `pygments-plum`). |
@@ -214,6 +217,9 @@ Published packages (the full list is at [plum.elixpo.com/docs/ecosystem](https:/
 | [branding](https://github.com/plumlang/branding) | Logos, icons, colours and the VS Code extension. |
 | [tree-sitter-plum](https://github.com/plumlang/tree-sitter-plum) | The Tree-sitter grammar. |
 | [zed-plum](https://github.com/plumlang/zed-plum) | The Zed extension. |
+| [plum-mode](https://github.com/plumlang/plum-mode) | The Emacs major modes. |
+| [sublime-plum](https://github.com/plumlang/sublime-plum) | The Sublime Text package. |
+| [jetbrains-plum](https://github.com/plumlang/jetbrains-plum) | The JetBrains IDE plugin. |
 | [highlightjs-plum](https://github.com/plumlang/highlightjs-plum) | The highlight.js grammar. |
 | [pygments-plum](https://github.com/plumlang/pygments-plum) | The Pygments lexer plugin. |
 | [setup-plum](https://github.com/plumlang/setup-plum) | The GitHub Action that installs `plum`. |
