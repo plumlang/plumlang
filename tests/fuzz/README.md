@@ -18,6 +18,7 @@ or corrupt memory; every failure must be a clear error.
 | `bigint` | the text of an integer | `bigint.parse` in bases 2 to 36, printing and reading back, and the arithmetic on what parses |
 | `regex` | a pattern line, then text | every `regex` function, which must agree with each other |
 | `decimal` | the text of a decimal number | `Decimal(text)`, printing and reading back, the arithmetic and every rounding mode on what parses |
+| `yaml` | YAML text | `yaml.parse_all`, `yaml.parse`, `yaml.stringify` (which must read back) |
 
 Run them with clang (Linux or macOS):
 
