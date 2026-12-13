@@ -189,6 +189,8 @@ Published packages (the full list is at [plum.elixpo.com/docs/ecosystem](https:/
 | Package | Registry | What |
 |---|---|---|
 | [`@plumlang/tree-sitter-plum`](https://www.npmjs.com/package/@plumlang/tree-sitter-plum) | npm | The Tree-sitter grammar |
+| [`tree-sitter-plumlang`](https://crates.io/crates/tree-sitter-plumlang) | crates.io | The Tree-sitter grammar for Rust |
+| [`tree-sitter-plum`](https://pypi.org/project/tree-sitter-plum/) | PyPI | The Tree-sitter grammar for Python |
 | [`@plumlang/highlightjs-plum`](https://www.npmjs.com/package/@plumlang/highlightjs-plum) | npm | highlight.js support, also on [jsDelivr](https://cdn.jsdelivr.net/npm/@plumlang/highlightjs-plum/dist/plum.min.js) |
 | [`pygments-plum`](https://pypi.org/project/pygments-plum/) | PyPI | The Pygments lexer |
 | [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang) | npm | `plum` as WebAssembly for Node and the browser |
