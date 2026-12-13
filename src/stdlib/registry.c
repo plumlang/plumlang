@@ -13,6 +13,7 @@ static const PlumNativeModule *const modules[] = {
     &plum_module_crypto, &plum_module_diff,     &plum_module_stats,        &plum_module_dotenv,
     &plum_module_ini,    &plum_module_compress, &plum_module_archive,      &plum_module_bigint_core,
     &plum_module_random, &plum_module_regex,    &plum_module_decimal_core, &plum_module_html,
+    &plum_module_zone,
 };
 
 #define MODULE_COUNT (sizeof modules / sizeof modules[0])
@@ -39,7 +40,8 @@ const PlumNativeModule *plum_native_handle_methods(const char *name) {
 }
 
 bool plum_native_is_internal(const PlumNativeModule *m) {
-    return m == &plum_module_pkg || m == &plum_module_bigint_core || m == &plum_module_decimal_core;
+    return m == &plum_module_pkg || m == &plum_module_bigint_core ||
+           m == &plum_module_decimal_core || m == &plum_module_zone;
 }
 
 const PlumNativeModule *plum_native_module_at(size_t i) {

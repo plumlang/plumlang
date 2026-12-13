@@ -78,6 +78,7 @@ bool plum_native_is_methods(const PlumNativeModule *m);
  * (plum.pkg), or the C under one (plum.bigint), which only modules built
  * (plum.pkg), or the C under one (plum.decimal), which only modules built
  * into plum may seed, and which
+ * (plum.pkg, plum.zone), which only modules built into plum may seed, and which
  * `plum stdlib` doesn't list?
  */
 bool plum_native_is_internal(const PlumNativeModule *m);
@@ -209,5 +210,6 @@ extern const PlumNativeModule plum_module_random;
 extern const PlumNativeModule plum_module_regex;
 extern const PlumNativeModule plum_module_decimal_core; /* plum.decimal, internal: under decimal */
 extern const PlumNativeModule plum_module_html;
+extern const PlumNativeModule plum_module_zone; /* plum.zone, internal: under datetime */
 
 #endif /* PLUM_STDLIB_NATIVE_H */
