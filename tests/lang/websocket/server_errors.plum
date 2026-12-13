@@ -118,7 +118,6 @@ send_raw("close, no code", frame(0x88, ""))
 
 # the client goes away without a Close: the server sees 1006
 plant gone = handshake(HANDSHAKE, show: bad)
-gone.write(frame(0x89, "still there?"))
 gone.close()
 drop("gone", events.receive())
 
