@@ -1,4 +1,4 @@
-tests/lang/compiler/error_unsupported.plum:4:15: error[E0601]: a module's function as a value (call it, or wrap it in a lambda): not supported by the compiler yet (see the roadmap, #36)
-4 | plant root2 = math.sqrt
-  |               ^~~~~~~~~
+tests/lang/compiler/error_unsupported.plum:3:12: error[E0601]: a method as a value (call it, or wrap it in a lambda): not supported by the compiler yet (see the roadmap, #36)
+3 | plant up = "plum".upper
+  |            ^~~~~~~~~~~~
 1 error

@@ -1,0 +1,8 @@
+# module: a tree whose field defaults to a standard module's function (#294)
+seed time
+seed math
+
+tree Timer {
+    clock: () -> float = time.clock
+    root_of: (float) -> float = math.sqrt
+}
