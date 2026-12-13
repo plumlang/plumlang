@@ -21,6 +21,7 @@ or corrupt memory; every failure must be a clear error.
 | `yaml` | YAML text | `yaml.parse_all`, `yaml.parse`, `yaml.stringify` (which must read back) |
 | `xml` | XML text | `xml.parse` (with and without `keep_space`), the tree helpers, `xml.stringify` (which must read back) |
 | `markdown` | Markdown text | `markdown.to_html`, safe (no raw tag or `javascript:` link may come out) and with `html: good` |
+| `template` | template text | `template.render_text`, and `check` and `render` with includes |
 
 Run them with clang (Linux or macOS):
 
