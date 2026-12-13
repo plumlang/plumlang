@@ -163,9 +163,9 @@ bool plum_ws_utf8_valid(const unsigned char *s, size_t len) {
             i++;
             continue;
         }
-        size_t need;
-        uint32_t cp;
-        uint32_t least;
+        size_t need = 0;
+        uint32_t cp = 0;
+        uint32_t least = 0;
         if (c >= 0xC2 && c <= 0xDF) {
             need = 1;
             cp = c & 0x1F;
@@ -223,10 +223,11 @@ int plum_ws_check_close(const unsigned char *data, size_t len, int *code, const 
 static PlumValue broken(int code, const char *why) {
     size_t len = strlen(why);
     PlumString *s = plum_string_alloc(3 + len);
-    s->chars[0] = (char)BROKEN;
-    s->chars[1] = (char)(code >> 8);
-    s->chars[2] = (char)code;
-    memcpy(s->chars + 3, why, len);
+    unsigned char *out = (unsigned char *)s->chars;
+    out[0] = BROKEN;
+    out[1] = (unsigned char)(code >> 8);
+    out[2] = (unsigned char)(code & 0xFF);
+    memcpy(out + 3, why, len);
     return plum_obj(&s->obj);
 }
 
@@ -249,6 +250,7 @@ static bool w_read_frame(ARGS) {
     }
     for (;;) {
         PlumWsHeader f;
+        memset(&f, 0, sizeof f);
         int code = 0;
         const char *why = "";
         int r = plum_ws_parse_header((const unsigned char *)h->in, h->in_len, server,
@@ -273,7 +275,7 @@ static bool w_read_frame(ARGS) {
                     return true;
                 }
                 /* the header's last byte becomes the op byte before the payload */
-                payload[-1] = (char)((f.fin ? 0x80 : 0) | f.opcode);
+                payload[-1] = (unsigned char)((f.fin ? 0x80 : 0) | f.opcode);
                 *result = plum_str_value((const char *)payload - 1, (size_t)f.length + 1);
                 memmove(h->in, h->in + total, h->in_len - total);
                 h->in_len -= total;
@@ -369,9 +371,10 @@ static bool w_close_data(ARGS) {
         return plum_native_throw(n, PLUM_ERROR_VALUE, "websocket: a close reason must be UTF-8");
     }
     PlumString *out = plum_string_alloc(2 + reason->len);
-    out->chars[0] = (char)(code >> 8);
-    out->chars[1] = (char)code;
-    memcpy(out->chars + 2, reason->chars, reason->len);
+    unsigned char *bytes = (unsigned char *)out->chars;
+    bytes[0] = (unsigned char)(code >> 8);
+    bytes[1] = (unsigned char)(code & 0xFF);
+    memcpy(bytes + 2, reason->chars, reason->len);
     *result = plum_obj(&out->obj);
     return true;
 }
