@@ -7,8 +7,8 @@ request checks; this page assumes it.
 
 State at the time of writing (December 2026): **2.3.0** is released (the
 fast-VM release). Next are the milestones
-[2.4: Batteries](https://github.com/plumlang/plumlang/milestone/9) and
-[2.5: Language polish](https://github.com/plumlang/plumlang/milestone/11); the
+[2.4: Language polish](https://github.com/plumlang/plumlang/milestone/11) and
+[2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9); the
 public launch comes with 2.5, and its checklist is
 [#206](https://github.com/plumlang/plumlang/issues/206). The long-term plan
 is the [roadmap](https://github.com/plumlang/plumlang/issues/36).
@@ -149,13 +149,13 @@ before opening a PR there, and answer reviewers yourself.
 
 ## What comes next
 
-- **2.4: Batteries** (14 issues): `regex`, `datetime`, `process`/`env`,
+- **2.4: Language polish** (14 open issues, #190–#203): `throw` as an
+  expression, tuples, one-line `match`, ranges that count down, raw strings,
+  list helpers, better diagnostics. Most came from writing real programs.
+- **2.5: Batteries** (14 issues): `regex`, `datetime`, `process`/`env`,
   `random`/`log`/`cli`, `sqlite`, compression, `yaml`, `collections`,
   `template`, `markdown`, a C FFI, the embedding API (`libplum`), Orchard 1.0
   and `plum doc`.
-- **2.5: Language polish** (15 issues, #161 and #190–#203): `throw` as an
-  expression, tuples, one-line `match`, ranges that count down, raw strings,
-  list helpers, better diagnostics. Most came from writing real programs.
 - **3.0: Native and ready**: a native compiler, isolates (multicore without a
   global lock), a debugger, a profiler, and a frozen spec. #123's write-up in
   bench/README.md recommends register-form arithmetic as part of 3.0's

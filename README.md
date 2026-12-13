@@ -138,7 +138,7 @@ attestations, plus the WebAssembly build on npm and a container image on
 [Docker Hub](https://hub.docker.com/r/elixpo/plumlang). It is the fast-VM
 release: about 2.2 times as fast as 2.2.0 on the benchmarks, with `plum new`
 to start a project. The next milestone is
-[2.4: Batteries](https://github.com/plumlang/plumlang/milestone/9). Changes are
+[2.4: Language polish](https://github.com/plumlang/plumlang/milestone/11). Changes are
 recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap
