@@ -2,9 +2,10 @@
 /*
  * The TF-PSA-Crypto options plum builds with: the defaults of
  * vendor/mbedtls/tf-psa-crypto/include/psa/crypto_config.h, less what the
- * usual TLS 1.2/1.3 cipher suites don't need. Read after the default
- * configuration (TF_PSA_CRYPTO_USER_CONFIG_FILE), so it only takes options
- * away. What stays: AES-GCM, AES-CCM, AES-CBC, ChaCha20-Poly1305, SHA-1/2,
+ * usual TLS 1.2/1.3 cipher suites and the crypto module don't need. Read
+ * after the default configuration (TF_PSA_CRYPTO_USER_CONFIG_FILE), so it
+ * only takes options away. What stays: AES-GCM, AES-CCM, AES-CBC,
+ * ChaCha20-Poly1305, SHA-1/2, SHA-3 and PBKDF2-HMAC (the crypto module),
  * HMAC, HKDF, the TLS 1.2 PRF, ECDH/ECDSA on P-256/384/521 and X25519/X448,
  * and RSA (PKCS#1 v1.5 and PSS signatures).
  */
@@ -31,12 +32,7 @@
 #undef PSA_WANT_ALG_TLS12_ECJPAKE_TO_PMS
 #undef PSA_WANT_ALG_MD5
 #undef PSA_WANT_ALG_RIPEMD160
-#undef PSA_WANT_ALG_PBKDF2_HMAC
 #undef PSA_WANT_ALG_PBKDF2_AES_CMAC_PRF_128
-#undef PSA_WANT_ALG_SHA3_224
-#undef PSA_WANT_ALG_SHA3_256
-#undef PSA_WANT_ALG_SHA3_384
-#undef PSA_WANT_ALG_SHA3_512
 #undef PSA_WANT_ALG_SHAKE128
 #undef PSA_WANT_ALG_SHAKE256
 #undef PSA_WANT_ALG_TLS12_PSK_TO_MS

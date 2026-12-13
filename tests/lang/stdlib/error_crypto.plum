@@ -1,0 +1,7 @@
+# crypto: a sealed message opened with other associated data is an error
+# the program sees, never a wrong message.
+seed crypto
+
+plant key = crypto.new_key()
+plant sealed = crypto.seal(key, "pay 10", associated: "order 1")
+drop(crypto.open(key, sealed, associated: "order 2"))

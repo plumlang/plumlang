@@ -1,0 +1,76 @@
+ok   sha1 abc
+ok   sha1 448 bits
+ok   sha224 abc
+ok   sha256 abc
+ok   sha256 448 bits
+ok   sha384 abc
+ok   sha512 abc
+ok   sha3-224 abc
+ok   sha3-256 abc
+ok   sha3-384 abc
+ok   sha3-512 abc
+ok   sha1 empty
+ok   sha256 empty
+ok   sha3-256 empty
+good
+ok   hmac-sha224 4231.1
+ok   hmac-sha256 4231.1
+ok   hmac-sha384 4231.1
+ok   hmac-sha512 4231.1
+ok   hmac-sha256 4231.2
+ok   hmac-sha256 4231.6
+ok   hmac-sha1 2202.1
+ok   hmac-sha3-256 nist
+ok   hmac empty key
+good
+ok   hmac 10000-byte key
+good good bad bad good
+ok   pbkdf2-sha1 c=1
+ok   pbkdf2-sha1 c=2
+ok   pbkdf2-sha1 c=4096
+ok   pbkdf2-sha1 dkLen=25
+ok   pbkdf2-sha1 nul
+ok   pbkdf2-sha256 7914
+32
+ok   hkdf 5869.1
+ok   hkdf 5869.3
+32 1024
+ok   aes-128-gcm case 3
+ok   aes-128-gcm case 4
+ok   aes-256-gcm case 13
+ok   aes-256-gcm case 16
+ok   chacha20-poly1305 8439
+32 good
+aes-gcm 47 good attack at dawn 🍑 attack at dawn 🍑
+28 []
+chacha20-poly1305 47 good attack at dawn 🍑 attack at dawn 🍑
+28 []
+short key 24-byte key
+0 1 1048576
+good
+43 good 2 3 4 1366 good
+crypto.digest: "md5" isn't a hash this module has; use sha256, sha384, sha512, sha224, sha3-256, sha3-384, sha3-512, sha3-224 or sha1
+crypto.digest: "SHA256" isn't a hash this module has; use sha256, sha384, sha512, sha224, sha3-256, sha3-384, sha3-512, sha3-224 or sha1
+crypto.hmac: "blake2b" isn't a hash this module has; use sha256, sha384, sha512, sha224, sha3-256, sha3-384, sha3-512, sha3-224 or sha1
+crypto.pbkdf2: iterations must be 1 to 4294967295, not 0
+crypto.pbkdf2: iterations must be 1 to 4294967295, not 4294967296
+crypto.pbkdf2: length must be 1 to 1024, not 0
+crypto.pbkdf2: length must be 1 to 1024, not 1025
+crypto.pbkdf2: "sha3" isn't a hash this module has; use sha256, sha384, sha512, sha224, sha3-256, sha3-384, sha3-512, sha3-224 or sha1
+crypto.hkdf: length must be 1 to 1024, not 0
+crypto.hkdf: length must be 1 to 1024, not 1025
+crypto.random_bytes: count must be 0 to 1048576, not -1
+crypto.random_bytes: count must be 0 to 1048576, not 1048577
+crypto.token: size must be 1 to 1024, not 0
+crypto.token: size must be 1 to 1024, not 1025
+crypto.seal: the key is 5 bytes; aes-gcm takes 16, 24 or 32 (make one with crypto.new_key())
+crypto.seal: the key is 16 bytes; chacha20-poly1305 takes 32 (make one with crypto.new_key())
+crypto.seal: "aes-cbc" isn't a cipher this module has; use "aes-gcm" or "chacha20-poly1305"
+crypto.open: a sealed message is at least 28 bytes (a 12-byte nonce and a 16-byte tag); this one is 27
+crypto.open: the key is 0 bytes; aes-gcm takes 16, 24 or 32 (make one with crypto.new_key())
+crypto.open: the message doesn't authenticate: it was changed, or the key, the associated data or the cipher is wrong
+crypto.open: the message doesn't authenticate: it was changed, or the key, the associated data or the cipher is wrong
+crypto.open: the message doesn't authenticate: it was changed, or the key, the associated data or the cipher is wrong
+crypto.open: the message doesn't authenticate: it was changed, or the key, the associated data or the cipher is wrong
+crypto.open: the message doesn't authenticate: it was changed, or the key, the associated data or the cipher is wrong
+secret

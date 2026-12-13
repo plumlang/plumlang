@@ -55,7 +55,8 @@ are read after it:
 - `src/stdlib/tls/crypto_user_config.h` (`TF_PSA_CRYPTO_USER_CONFIG_FILE`):
   no key store on disk, no self-tests, and only the algorithms the usual
   TLS 1.2/1.3 cipher suites need (AES-GCM/CCM/CBC, ChaCha20-Poly1305,
-  SHA-1/2, ECDHE/ECDSA on P-256/384/521 and X25519/X448, RSA).
+  SHA-1/2, ECDHE/ECDSA on P-256/384/521 and X25519/X448, RSA), and
+  SHA-3 and PBKDF2-HMAC for the `crypto` module.
 
 On Windows the library needs `bcrypt` (random numbers), and plum's TLS
 code `crypt32` (the system's trusted certificates).

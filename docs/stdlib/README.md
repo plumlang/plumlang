@@ -32,6 +32,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`url`](url.md) | parse, build and resolve URLs; percent-encoding and query strings |
 | [`toml`](toml.md) | read and write TOML 1.0 configuration files |
 | [`test`](test.md) | helpers for the tests `plum test` runs, written in Plumlang |
+| [`crypto`](crypto.md) | hashes (SHA-2, SHA-3), HMAC, PBKDF2 and HKDF, secure random bytes, authenticated encryption |
 
 `plum stdlib` lists every module's functions with their signatures, and
 `plum stdlib math` one module's (`plum stdlib list` the methods of lists). The reference table on each page is
