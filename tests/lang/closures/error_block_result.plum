@@ -1,0 +1,32 @@
+# command: check
+# The returns of a block lambda must agree on one type (#326).
+plant a = (n: int) => {
+    if n > 1 {
+        return "big"
+    }
+    return n
+}
+plant b = (n: int) => {
+    if n > 1 {
+        return
+    }
+    return n
+}
+plant c = [1].map((n) => {
+    if n > 1 {
+        return 1.5
+    }
+    return [n]
+})
+# Without a context, a parameter needs its type.
+plant d = (x) => x + 1
+drop(d("a"))
+# A match used as a value: its arms must agree.
+plant v = match 1 {
+    1 => "a"
+    else => 2
+}
+# A lambda calling its own variable, whose type isn't known yet.
+plant fib = (n: int) => {
+    return if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+}

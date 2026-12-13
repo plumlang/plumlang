@@ -1,0 +1,13 @@
+# command: check
+# A block lambda whose returns give a value must return it on every path.
+plant f = (n: int) => {
+    if n > 0 {
+        return "positive"
+    }
+}
+branch call(g: (int) -> str) -> str => g(0)
+drop(call((n) => {
+    if n > 0 {
+        return "a"
+    }
+}) + "!")

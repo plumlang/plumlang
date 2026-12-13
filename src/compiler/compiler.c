@@ -379,6 +379,23 @@ static bool int_like(const PlumTy *t) {
     return ty_is(t, PLUM_TY_INT) || ty_is(t, PLUM_TY_BYTE);
 }
 
+/*
+ * Typed instructions (ADD_INT, LT_FLOAT, ...) trust their operands' types:
+ * that is what lets them skip the checks. The checker gives every value a
+ * type; one it left open would reach such an instruction as whatever it
+ * happens to be (#326). Rather than guess, stop: true (with E0603) when `t`
+ * isn't known. A never value (throw) is fine: it doesn't arrive.
+ */
+static bool untyped(Compiler *c, const PlumTy *t, PlumSpan span) {
+    if (t != NULL && t->kind != PLUM_TY_ERROR && t->kind != PLUM_TY_UNKNOWN) {
+        return false;
+    }
+    plum_diag_error(c->diags, span, "E0603",
+                    "the type of this value isn't known here, so it can't be compiled; this is "
+                    "a bug in Plumlang, please report it with the program");
+    return true;
+}
+
 /* The checker allowed `from` where `to` is expected; convert if needed. */
 static bool widens(const PlumTy *from, const PlumTy *to) {
     if (to != NULL && to->kind == PLUM_TY_OPTIONAL) {
@@ -592,6 +609,10 @@ static bool fused_locals(Compiler *c, PlumTokenKind tok, bool fl, const PlumExpr
  */
 static void arithmetic(Compiler *c, PlumTokenKind tok, const PlumExpr *left, const PlumTy *lty,
                        const PlumExpr *right, uint32_t line) {
+    if (untyped(c, lty, left != NULL ? left->span : right->span) ||
+        untyped(c, right->ty, right->span)) {
+        return;
+    }
     const char *name = plum_operator_method(tok);
     const PlumTy *param = name != NULL ? operator_param(lty, name, right->ty) : NULL;
     if (param != NULL) {
@@ -899,6 +920,9 @@ static void compile_binary(Compiler *c, const PlumExpr *e) {
     case PLUM_TOK_LESS_EQ:
     case PLUM_TOK_GREATER:
     case PLUM_TOK_GREATER_EQ: {
+        if (untyped(c, l->ty, l->span) || untyped(c, r->ty, r->span)) {
+            return;
+        }
         const PlumTy *param = operator_param(l->ty, "compare", r->ty);
         if (param != NULL) {
             /* a < b on objects is a.compare(b) < 0 */
@@ -3001,6 +3025,9 @@ static void compile_expr(Compiler *c, const PlumExpr *e) {
         return;
     }
     case PLUM_EXPR_UNARY:
+        if (e->as.unary.op != PLUM_TOK_NOT && untyped(c, e->as.unary.operand->ty, e->span)) {
+            return;
+        }
         compile_expr(c, e->as.unary.operand);
         if (e->as.unary.op == PLUM_TOK_MINUS && object_decl(e->as.unary.operand->ty) != NULL) {
             op2(c, PLUM_OP_INVOKE, method_id(c, "negate"), 0, line); /* -v is v.negate() */
