@@ -31,6 +31,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`semver`](semver.md) | semantic versions and the version ranges of `plum.toml` |
 | [`url`](url.md) | parse, build and resolve URLs; percent-encoding and query strings |
 | [`toml`](toml.md) | read and write TOML 1.0 configuration files |
+| [`random`](random.md) | random numbers, choices and shuffles, and secure random numbers |
 | [`test`](test.md) | helpers for the tests `plum test` runs, written in Plumlang |
 | [`crypto`](crypto.md) | hashes (SHA-2, SHA-3), HMAC, PBKDF2 and HKDF, secure random bytes, authenticated encryption |
 | [`diff`](diff.md) | line diffs (Myers), unified diffs and a similarity ratio |
@@ -40,6 +41,8 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`compress`](compress.md) | gzip, zlib and DEFLATE compression, in memory and file to file, with a limit against decompression bombs |
 | [`archive`](archive.md) | tar, tar.gz and zip archives in memory and as files, unpacked only after every entry is checked as safe |
 | [`bigint`](bigint.md) | integers of any size: arithmetic, `pow`, `mod_pow`, `gcd`, text in bases 2 to 36; written in Plumlang |
+| [`log`](log.md) | levelled messages on standard error, written in Plumlang |
+| [`cli`](cli.md) | command-line flags, options, positionals, subcommands and `--help`, written in Plumlang |
 
 `plum stdlib` lists every module's functions with their signatures, and
 `plum stdlib math` one module's (`plum stdlib list` the methods of lists). The reference table on each page is

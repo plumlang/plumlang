@@ -1,0 +1,6 @@
+greet: error: unknown option '--nmae'
+  hint: did you mean '--name'?
+
+Usage: greet [options]
+
+For more, try 'greet --help'.

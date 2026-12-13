@@ -1,0 +1,8 @@
+# cli: parse() prints the help of the command --help was given to, and exits 0.
+seed cli
+
+plant notes = cli.App("notes", "Keep notes", version: "0.3.0")
+plant add = notes.command("add", "add a note")
+add.positional("text", "what to write down")
+plant args = notes.parse(["add", "-h"])
+drop("not reached", args)

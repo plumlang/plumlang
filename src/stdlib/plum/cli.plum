@@ -1,0 +1,575 @@
+# module: cli, command-line arguments: flags, options, positionals, subcommands and --help (docs/stdlib/cli.md).
+#
+#     plant app = cli.App("greet", "Say hello", version: "1.0.0")
+#     app.flag("loud", "shout it", short: "l")
+#     app.option("name", "who to greet", short: "n", default: "world")
+#     plant args = app.parse(os.args())
+#     drop(args.str("name"))
+#
+# parse() prints the help for --help and the version for --version, and
+# a mistake with the usage on standard error, then exits (0, or 2 for a
+# mistake); try_parse() throws a UsageError instead. Written in Plumlang;
+# the source is src/stdlib/plum/cli.plum, and `make stdlib-embed` builds
+# it into the binary.
+
+seed io
+
+# A mistake in the arguments a program was given. `hint` suggests a fix
+# ("did you mean '--name'?") and `usage` is the usage line of the
+# command it happened in.
+tree UsageError : Error {
+    hint: str = ""
+    usage: str = ""
+    program: str = ""
+}
+
+# What the program takes, one each: a flag, an option, a positional or the rest.
+tree _Spec {
+    name: str
+    help: str
+    short: str
+    role: str  # "flag", "option", "positional" or "rest"
+    default: str? = none
+    required: bool = bad
+    many: bool = bad
+
+    branch long() -> str => "--{self.name}"
+    branch placeholder() -> str => "<{self.name.upper().replace("-", "_")}>"
+    branch shown() -> str {
+        if self.role == "positional" {
+            return if self.required { "<{self.name}>" } else { "[{self.name}]" }
+        }
+        return if self.role == "rest" { "[{self.name}...]" } else { self.long() }
+    }
+}
+
+# The arguments as parsed, read by name.
+tree Args {
+    command: str? = none  # the subcommand given, if the program has them
+    sub: Args? = none     # its arguments
+    _values: map[str, list[str]] = {:}
+    _kinds: map[str, str] = {:}
+    _defaults: map[str, str] = {:}
+    _program: str = ""
+    _usage: str = ""
+    _exits: bool = bad  # made by parse(): a bad number exits like any mistake
+
+    # Was the flag given?
+    branch flag(name: str) -> bool {
+        self._expect(name, "flag")
+        return name in self._values
+    }
+
+    # The value of an option or positional: the last one given, else its
+    # default, else none.
+    branch get(name: str) -> str? {
+        self._expect(name, "")
+        if plant given = self._values.get(name) {
+            return given.last()
+        }
+        return self._defaults.get(name)
+    }
+
+    # The value, which must be there: given, or a default.
+    branch str(name: str) -> str {
+        if plant v = self.get(name) {
+            return v
+        }
+        throw ValueError("cli: '{name}' wasn't given and has no default; use get() for a value that may be missing")
+    }
+
+    # The value as an int; text that isn't one is a mistake in the arguments.
+    branch int(name: str) -> int {
+        plant text = self.str(name)
+        if plant n = try int(text) {
+            return n
+        }
+        throw self._bad_number(name, text, "a whole number")
+    }
+
+    # The value as a float; text that isn't one is a mistake in the arguments.
+    branch float(name: str) -> float {
+        plant text = self.str(name)
+        if plant n = try float(text) {
+            return n
+        }
+        throw self._bad_number(name, text, "a number")
+    }
+
+    # Every value of a `many` option or of the rest, in order.
+    branch list(name: str) -> list[str] {
+        self._expect(name, "")
+        return self._values.get(name) ?? []
+    }
+
+    branch to_str() -> str {
+        plant parts: list[str] = []
+        for name, values in self._values {
+            if self._kinds[name] == "flag" {
+                parts.push(name)
+            } else {
+                parts.push("{name}={values}")
+            }
+        }
+        if plant c = self.command {
+            parts.push("command={c}")
+        }
+        return "Args(" + parts.join(", ") + ")"
+    }
+
+    branch _expect(name: str, role: str) {
+        plant actual = self._kinds.get(name) ?? throw ValueError("cli: the program declared nothing named '{name}'")
+        if role == "flag" and actual != "flag" {
+            throw ValueError("cli: '{name}' is not a flag; use get() or str()")
+        }
+        if role == "" and actual == "flag" {
+            throw ValueError("cli: '{name}' is a flag; use flag()")
+        }
+    }
+
+    # The error for a value that isn't a number; from parse(), it is reported and the program exits.
+    branch _bad_number(name: str, text: str, what: str) -> UsageError {
+        plant shown = if self._kinds[name] == "option" { "--{name}" } else { "<{name}>" }
+        plant e = UsageError("{shown} must be {what}, not '{text}'", usage: self._usage, program: self._program)
+        if self._exits {
+            _report(e)
+            exit(2)
+        }
+        return e
+    }
+}
+
+# A program, or one of its subcommands, and what it takes.
+tree App {
+    name: str
+    about: str = ""
+    version: str = ""
+    _specs: list[_Spec] = []
+    _commands: list[App] = []
+    _path: str = ""  # the full name in messages, "notes add" for a subcommand
+
+    # A switch that is given or not: --name, or -s with a short name.
+    branch flag(name: str, help: str = "", short: str = "") -> App {
+        self._declare(_Spec(name, help, short, "flag"))
+        return self
+    }
+
+    # A named value: --name VALUE, --name=VALUE, -s VALUE or -sVALUE. With
+    # many, every value given is kept (list()); else the last one is.
+    branch option(name: str, help: str = "", short: str = "", default: str? = none, required: bool = bad, many: bool = bad) -> App {
+        if required and default != none {
+            throw ValueError("cli: option '{name}' can't be required and have a default")
+        }
+        self._declare(_Spec(name, help, short, "option", default, required, many))
+        return self
+    }
+
+    # The next argument that isn't an option. A required one can't follow
+    # an optional one.
+    branch positional(name: str, help: str = "", required: bool = good, default: str? = none) -> App {
+        for s in self._specs {
+            if s.role == "rest" {
+                throw ValueError("cli: positional '{name}' comes after the rest ('{s.name}')")
+            }
+            if required and s.role == "positional" and not s.required {
+                throw ValueError("cli: required positional '{name}' comes after optional '{s.name}'")
+            }
+        }
+        if required and default != none {
+            throw ValueError("cli: positional '{name}' can't be required and have a default")
+        }
+        self._declare(_Spec(name, help, "", "positional", default, required))
+        return self
+    }
+
+    # Every argument left over after the positionals (list()).
+    branch rest(name: str, help: str = "") -> App {
+        for s in self._specs {
+            if s.role == "rest" {
+                throw ValueError("cli: '{name}' is a second rest; there is already '{s.name}'")
+            }
+        }
+        self._declare(_Spec(name, help, "", "rest"))
+        return self
+    }
+
+    # A subcommand, git style: `notes add TEXT`. Give it flags and options
+    # of its own; its arguments are args.sub, and its name args.command.
+    branch command(name: str, about: str = "") -> App {
+        _check_name(name)
+        for s in self._specs {
+            if s.role == "positional" or s.role == "rest" {
+                throw ValueError("cli: a program with positionals ('{s.name}') can't have commands")
+            }
+        }
+        for c in self._commands {
+            if c.name == name {
+                throw ValueError("cli: there are two commands named '{name}'")
+            }
+        }
+        plant sub = App(name, about)
+        sub._path = self._full() + " " + name
+        self._commands.push(sub)
+        return sub
+    }
+
+    # Parse the arguments (os.args()). --help and --version print and exit
+    # with 0; a mistake prints why and the usage on standard error and
+    # exits with 2.
+    branch parse(argv: list[str]) -> Args {
+        try {
+            plant args = self._parse(argv, good)
+            self._show_info(args)
+            return args
+        } catch e: UsageError {
+            _report(e)
+            exit(2)
+        }
+    }
+
+    # Parse the arguments, throwing a UsageError for a mistake. --help and
+    # --version are flags like any other: args.flag("help").
+    branch try_parse(argv: list[str]) -> Args => self._parse(argv, bad)
+
+    # The usage line: "Usage: greet [options] <name> [files...]".
+    branch usage() -> str {
+        plant line = "Usage: {self._full()} [options]"
+        for s in self._specs {
+            if s.role == "positional" or s.role == "rest" {
+                line += " " + s.shown()
+            }
+        }
+        if len(self._commands) > 0 {
+            line += " <command>"
+        }
+        return line
+    }
+
+    # The text --help prints.
+    branch help() -> str {
+        plant out = ""
+        if self.about != "" {
+            out += self.about + "\n\n"
+        }
+        out += self.usage() + "\n"
+        plant rows: list[(str, str)] = []
+        for s in self._specs {
+            if s.role == "positional" or s.role == "rest" {
+                rows.push((s.shown(), _with_default(s)))
+            }
+        }
+        out += _table("Arguments", rows)
+        rows = []
+        for s in self._all_options() {
+            plant left = if s.short != "" { "-{s.short}, " } else { "    " }
+            left += s.long()
+            if s.role == "option" {
+                left += " " + s.placeholder()
+                if s.many {
+                    left += "..."
+                }
+            }
+            plant right = _with_default(s)
+            if s.required {
+                right = (right + " (required)").trim()
+            }
+            rows.push((left, right))
+        }
+        out += _table("Options", rows)
+        rows = []
+        for c in self._commands {
+            rows.push((c.name, c.about))
+        }
+        out += _table("Commands", rows)
+        return out
+    }
+
+    # --help or --version, at whichever command they were given.
+    branch _show_info(args: Args) {
+        if not self._declared("help") and args.flag("help") {
+            io.write(self.help())
+            exit(0)
+        }
+        if self.version != "" and not self._declared("version") and args.flag("version") {
+            io.write("{self._full()} {self.version}\n")
+            exit(0)
+        }
+        if plant sub = args.sub {
+            if plant c = self._find_command(args.command ?? "") {
+                c._show_info(sub)
+            }
+        }
+    }
+
+    branch _declared(name: str) -> bool => self._specs.any((s) => s.name == name)
+
+    branch _full() -> str => if self._path == "" { self.name } else { self._path }
+
+    branch _declare(spec: _Spec) {
+        _check_name(spec.name)
+        if len(spec.short) > 1 or spec.short == "-" {
+            throw ValueError("cli: the short name of '{spec.name}' must be one character, not '{spec.short}'")
+        }
+        for s in self._specs {
+            if s.name == spec.name {
+                throw ValueError("cli: '{spec.name}' is declared twice")
+            }
+            if spec.short != "" and s.short == spec.short {
+                throw ValueError("cli: '{spec.name}' and '{s.name}' both have the short name '-{s.short}'")
+            }
+        }
+        self._specs.push(spec)
+    }
+
+    # The flags and options, with --help and --version (unless declared).
+    branch _all_options() -> list[_Spec] {
+        plant out: list[_Spec] = []
+        plant none_yet: list[str] = []
+        plant names = set(none_yet)
+        plant shorts = set(none_yet)
+        for s in self._specs {
+            if s.role == "flag" or s.role == "option" {
+                out.push(s)
+                names.add(s.name)
+                shorts.add(s.short)
+            }
+        }
+        if not ("help" in names) {
+            out.push(_Spec("help", "show this help", if "h" in shorts { "" } else { "h" }, "flag"))
+        }
+        if self.version != "" and not ("version" in names) {
+            out.push(_Spec("version", "show the version", if "V" in shorts { "" } else { "V" }, "flag"))
+        }
+        return out
+    }
+
+    branch _find_command(name: str) -> App? {
+        for c in self._commands {
+            if c.name == name {
+                return c
+            }
+        }
+        return none
+    }
+
+    branch _fail(message: str, hint: str = "") -> UsageError => UsageError(message, hint, self.usage(), self._full())
+
+    branch _parse(argv: list[str], exits: bool) -> Args {
+        plant options = self._all_options()
+        plant values: map[str, list[str]] = {:}
+        plant kinds: map[str, str] = {:}
+        plant defaults: map[str, str] = {:}
+        plant command: str? = none
+        plant sub: Args? = none
+        for s in options {
+            kinds[s.name] = "flag"
+            if s.role == "option" {
+                kinds[s.name] = "option"
+                if plant d = s.default {
+                    defaults[s.name] = d
+                }
+            }
+        }
+        for s in self._specs {
+            if s.role == "positional" or s.role == "rest" {
+                kinds[s.name] = s.role
+                if plant d = s.default {
+                    defaults[s.name] = d
+                }
+            }
+        }
+        plant positionals: list[str] = []
+        plant only_positionals = bad
+        plant i = 0
+        while i < len(argv) {
+            plant a = argv[i]
+            i += 1
+            if only_positionals or a == "-" or not a.starts_with("-") {
+                if len(self._commands) > 0 {
+                    plant sub_app = self._find_command(a) ?? throw self._fail("unknown command '{a}'", _suggest(a, self._command_names(), ""))
+                    command = a
+                    sub = sub_app._parse(argv[i..len(argv)], exits)
+                    i = len(argv)
+                } else {
+                    positionals.push(a)
+                }
+            } else if a == "--" {
+                only_positionals = good
+            } else if a.starts_with("--") {
+                plant body = a[2..len(a)]
+                plant value: str? = none
+                if plant eq = body.find("=") {
+                    value = body[eq + 1..len(body)]
+                    body = body[0..eq]
+                }
+                plant spec = _find(options, body, "") ?? throw self._fail("unknown option '--{body}'", _suggest(body, _names(options), "--"))
+                if spec.role == "flag" {
+                    if value != none {
+                        throw self._fail("{spec.long()} takes no value")
+                    }
+                    values[spec.name] = ["true"]
+                } else {
+                    if value == none {
+                        if i >= len(argv) {
+                            throw self._fail("{spec.long()} needs a value: {spec.long()} {spec.placeholder()}")
+                        }
+                        value = argv[i]
+                        i += 1
+                    }
+                    values = _record(values, spec, value ?? "")
+                }
+            } else {
+                # -abc: short flags together, the last perhaps an option
+                # with its value after it (-n5) or in the next argument
+                plant chars = a[1..len(a)].chars()
+                plant k = 0
+                while k < len(chars) {
+                    plant c = chars[k]
+                    k += 1
+                    plant spec = _find(options, "", c) ?? throw self._fail("unknown option '-{c}'")
+                    if spec.role == "flag" {
+                        values[spec.name] = ["true"]
+                        continue
+                    }
+                    plant value = chars[k..len(chars)].join("")
+                    if value == "" {
+                        if i >= len(argv) {
+                            throw self._fail("-{c} needs a value: -{c} {spec.placeholder()}")
+                        }
+                        value = argv[i]
+                        i += 1
+                    }
+                    values = _record(values, spec, value)
+                    k = len(chars)
+                }
+            }
+        }
+        # --help and --version need nothing else
+        plant args = Args(command, sub, values, kinds, defaults, self._full(), self.usage(), exits)
+        if ("help" in values and not self._declared("help")) or (self.version != "" and "version" in values and not self._declared("version")) {
+            return args
+        }
+        plant next = 0
+        for s in self._specs {
+            if s.role == "positional" {
+                if next < len(positionals) {
+                    values[s.name] = [positionals[next]]
+                    next += 1
+                } else if s.required {
+                    throw self._fail("{s.shown()} is missing")
+                }
+            } else if s.role == "rest" {
+                values[s.name] = positionals[next..len(positionals)]
+                next = len(positionals)
+            }
+        }
+        if next < len(positionals) {
+            throw self._fail("unexpected argument '{positionals[next]}'")
+        }
+        for s in options {
+            if s.required and not (s.name in values) {
+                throw self._fail("{s.long()} is missing: {s.long()} {s.placeholder()}")
+            }
+        }
+        if len(self._commands) > 0 and command == none {
+            throw self._fail("a command is missing: one of " + self._command_names().join(", "))
+        }
+        return Args(command, sub, values, kinds, defaults, self._full(), self.usage(), exits)
+    }
+
+    branch _command_names() -> list[str] => self._commands.map((c) => c.name)
+}
+
+branch _check_name(name: str) {
+    if name == "" or name.starts_with("-") or name.contains("=") or name.contains(" ") {
+        throw ValueError("cli: '{name}' can't be a name: no spaces or =, and no - at the start")
+    }
+}
+
+branch _record(values: map[str, list[str]], spec: _Spec, value: str) -> map[str, list[str]] {
+    plant out = values
+    if spec.many {
+        plant given: list[str] = values.get(spec.name) ?? []
+        given.push(value)
+        out[spec.name] = given
+    } else {
+        out[spec.name] = [value]
+    }
+    return out
+}
+
+branch _find(options: list[_Spec], long: str, short: str) -> _Spec? {
+    for s in options {
+        if (long != "" and s.name == long) or (short != "" and s.short == short) {
+            return s
+        }
+    }
+    return none
+}
+
+branch _names(options: list[_Spec]) -> list[str] => options.map((s) => s.name)
+
+branch _with_default(s: _Spec) -> str {
+    if plant d = s.default {
+        return (s.help + " (default: {d})").trim()
+    }
+    return s.help
+}
+
+# "Title:" and its rows in two columns, after a blank line; "" if no rows.
+branch _table(title: str, rows: list[(str, str)]) -> str {
+    if len(rows) == 0 {
+        return ""
+    }
+    plant width = 0
+    for (left, _) in rows {
+        width = if len(left) > width { len(left) } else { width }
+    }
+    plant out = "\n{title}:\n"
+    for (left, right) in rows {
+        out += if right == "" { "  {left}\n" } else { "  {left.pad_end(width)}   {right}\n" }
+    }
+    return out
+}
+
+# "did you mean '--name'?" for a near miss, or "".
+branch _suggest(given: str, names: list[str], prefix: str) -> str {
+    plant best = ""
+    plant best_distance = 3
+    for name in names {
+        plant d = _distance(given, name)
+        if d < best_distance {
+            best = name
+            best_distance = d
+        }
+    }
+    return if best == "" { "" } else { "did you mean '{prefix}{best}'?" }
+}
+
+# How many characters to add, remove or change to turn a into b (Levenshtein).
+branch _distance(a: str, b: str) -> int {
+    plant x = a.chars()
+    plant y = b.chars()
+    plant row = list(0..=len(y))
+    for i in 1..=len(x) {
+        plant next = [i]
+        for j in 1..=len(y) {
+            plant cost = if x[i - 1] == y[j - 1] { 0 } else { 1 }
+            plant best = row[j - 1] + cost
+            best = if row[j] + 1 < best { row[j] + 1 } else { best }
+            best = if next[j - 1] + 1 < best { next[j - 1] + 1 } else { best }
+            next.push(best)
+        }
+        row = next
+    }
+    return row[len(y)]
+}
+
+# A mistake on standard error, for the caller to exit with 2.
+branch _report(e: UsageError) {
+    io.write_err("{e.program}: error: {e.message}\n")
+    if e.hint != "" {
+        io.write_err("  hint: {e.hint}\n")
+    }
+    io.write_err("\n{e.usage}\n\nFor more, try '{e.program} --help'.\n")
+}
