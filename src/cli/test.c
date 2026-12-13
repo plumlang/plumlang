@@ -390,16 +390,54 @@ typedef struct Outcome {
     int code;     /* its exit code */
 } Outcome;
 
+int plum_test_run_text(const char *path, char *text, size_t len, char **output, char **errors) {
+    *output = NULL;
+    *errors = NULL;
+    Capture out = {0};
+    Capture err = {0};
+    if (!capture_open(&out) || !capture_open(&err)) {
+        free(text);
+        capture_close(&out);
+        capture_close(&err);
+        *output = plum_strdup("");
+        *errors = plum_strdup("plum: cannot make a temporary file for the program's output\n");
+        return 1;
+    }
+
+    int code = 1;
+    PlumModules modules;
+    plum_modules_load_text(&modules, path, text, len);
+    bool ok = plum_cli_check(&modules);
+    PlumCompiled compiled = {0};
+    if (ok) {
+        compiled = plum_cli_compile(&modules);
+    }
+    if (compiled.main == NULL) {
+        plum_modules_print_diags(&modules, err.file, false);
+    } else {
+        PlumModule *program = modules.items[modules.count - 1];
+        char *argv[1] = {(char *)path};
+        PlumRunOptions options = {0};
+        options.argc = 1;
+        options.argv = argv;
+        code = plum_vm_run(&compiled, &program->source, &options, out.file, err.file);
+    }
+    plum_compiled_free(&compiled);
+    plum_modules_free(&modules);
+
+    *output = capture_text(&out);
+    *errors = capture_text(&err);
+    capture_close(&out);
+    capture_close(&err);
+    return code;
+}
+
 /* Run `test` from the file `path`, whose text is `text`. */
 static void run_test(TestRun *run, const char *path, const char *text, size_t len, const Test *test,
                      Outcome *result) {
-    result->passed = false;
-    result->output = NULL;
-    result->errors = NULL;
-    result->code = 1;
-
     /* The file as it is, then `\ntest_name()\n`: the lines above the call
-     * keep their numbers. */
+     * keep their numbers. (The file checked on its own, so an error here
+     * is rare: report it all.) */
     size_t name_len = strlen(test->name);
     size_t full_len = plum_add_size(plum_add_size(len, name_len), 4);
     char *full = malloc(full_len + 1); /* the loader frees it with free() */

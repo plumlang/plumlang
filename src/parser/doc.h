@@ -37,4 +37,19 @@ char *plum_doc_before(const PlumSource *source, const PlumCommentList *comments,
 char *plum_doc_module(const PlumSource *source, const PlumCommentList *comments,
                       const PlumProgram *program);
 
+/*
+ * The same, as the comments that make them up: true with the run's first
+ * and last comments' places in `comments`, false when there is none.
+ * `plum doc` uses these to find `##` lines that document nothing.
+ */
+bool plum_doc_run_before(const PlumSource *source, const PlumCommentList *comments, PlumSpan at,
+                         size_t *first, size_t *last);
+bool plum_doc_module_run(const PlumSource *source, const PlumCommentList *comments,
+                         const PlumProgram *program, size_t *first, size_t *last);
+
+/* The Markdown of comments[first..last], a run of `##` lines: each line
+ * without its `##` and one space after it, joined with '\n'. */
+char *plum_doc_text(const PlumSource *source, const PlumCommentList *comments, size_t first,
+                    size_t last);
+
 #endif /* PLUM_PARSER_DOC_H */
