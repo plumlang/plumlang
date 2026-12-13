@@ -24,6 +24,7 @@ typedef struct Checker {
     const PlumExpr *range_ok; /* the one range expression allowed right now */
     const PlumExpr *step_ok;  /* the one range that may have a step: a for loop's, list(...)'s */
     const PlumExpr *echoed;   /* the REPL prints this statement's value: it is used */
+    PlumTy *num_list;         /* list[num] in a native signature: a list of any numbers */
 } Checker;
 
 #define TYBUF 96
@@ -539,7 +540,10 @@ static bool sig_word(SigParser *s, const char *w) {
 static PlumTy *sig_type(Checker *c, SigParser *s) {
     sig_space(s);
     PlumTy *t = c->t.unknown;
-    if (sig_word(s, "list[") || sig_word(s, "set[")) {
+    if (sig_word(s, "list[num]")) {
+        /* a list[int], list[float] or list[byte]: see check_args */
+        t = c->num_list;
+    } else if (sig_word(s, "list[") || sig_word(s, "set[")) {
         bool list = s->p[-2] == 't';
         PlumTy *elem = sig_type(c, s);
         sig_word(s, "]");
@@ -900,7 +904,20 @@ static void check_args(Checker *c, const PlumExpr *call, const char *what,
             }
         }
         given[slot] = true;
-        PlumTy *t = check_expr(c, arg->value, params[slot].ty);
+        /* a list[num] keeps the literal's own type: [1, 2] is a list[int] */
+        PlumTy *t =
+            check_expr(c, arg->value, params[slot].ty == c->num_list ? NULL : params[slot].ty);
+        if (params[slot].ty == c->num_list && t->kind == PLUM_TY_LIST &&
+            (plum_ty_is_numeric(t->as.elem) || plum_ty_is_loose(t->as.elem))) {
+            continue; /* a native list[num] takes a list of any numbers */
+        }
+        if (params[slot].ty == c->num_list && !plum_ty_is_loose(t)) {
+            char b[TYBUF];
+            plum_diag_error(c->diags, arg->value->span, "E0402",
+                            "'%s' expects a list of numbers, found %s", params[slot].name,
+                            tx(t, b));
+            continue;
+        }
         if (!plum_ty_assignable(t, params[slot].ty)) {
             char a[TYBUF], b[TYBUF];
             if (params[slot].name != NULL && !plum_ty_is_loose(t)) {
@@ -1315,6 +1332,11 @@ static PlumTy *check_call(Checker *c, PlumExpr *e) {
             if (plum_native_param_is_num(native, k + (method ? 1 : 0)) && arg->value->ty != NULL &&
                 !is_int_like(arg->value->ty)) {
                 ints = false;
+            }
+            const PlumTy *at = arg->value->ty;
+            if (k < f->as.func.param_count && f->as.func.params[k].ty == c->num_list &&
+                at != NULL && at->kind == PLUM_TY_LIST && !is_int_like(at->as.elem)) {
+                ints = false; /* stats.mode([1.5]) is a float, stats.mode([1]) an int */
             }
         }
         return ints ? c->t.integer : c->t.floating;
@@ -3317,6 +3339,7 @@ static void typecheck(const PlumProgram *program, PlumArena *arena, PlumInterner
     Checker c;
     memset(&c, 0, sizeof c);
     plum_types_init(&c.t, arena);
+    c.num_list = plum_ty_wrap(&c.t, PLUM_TY_LIST, c.t.floating);
     c.arena = arena;
     c.names = names;
     c.diags = diags;
