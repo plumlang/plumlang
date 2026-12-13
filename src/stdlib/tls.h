@@ -55,6 +55,13 @@ long plum_tls_read(PlumTls *t, char *buf, size_t len, char *err);
 /* Bytes written (> 0), or one of the codes above. */
 long plum_tls_write(PlumTls *t, const char *buf, size_t len, char *err);
 
+/*
+ * The system's trusted CA certificates, as a connection would load them
+ * (for plum doctor): how many there are, with where they came from in
+ * `source` (a file, or the Windows store). -1 if this build has no TLS.
+ */
+int plum_tls_trusted_count(char *source, size_t size);
+
 /* Say goodbye (if the socket takes it at once) and free the session. The
  * socket itself stays open. */
 void plum_tls_free(PlumTls *t);

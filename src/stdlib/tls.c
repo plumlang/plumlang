@@ -56,6 +56,11 @@ PlumTls *plum_tls_accept(PlumTlsServer *s, intptr_t fd, char *err) {
     return NULL;
 }
 
+int plum_tls_trusted_count(char *source, size_t size) {
+    snprintf(source, size, "%s", NO_TLS);
+    return -1;
+}
+
 bool plum_tls_ready(const PlumTls *t) {
     (void)t;
     return false;
@@ -383,13 +388,16 @@ static int load_file(mbedtls_x509_crt *chain, const char *path) {
     return chain_length(chain);
 }
 
-static void load_system(Trust *t) {
+/* Load the system's trusted CAs into t, saying where from in `source`. */
+static void load_from_system(Trust *t, char *source, size_t size) {
     const char *file = getenv("SSL_CERT_FILE");
     if (file != NULL && file[0] != '\0') {
+        snprintf(source, size, "%s (SSL_CERT_FILE)", file);
         t->count = load_file(&t->cas, file);
         return;
     }
 #if defined(_WIN32)
+    snprintf(source, size, "the Windows certificate store (ROOT)");
     HCERTSTORE store = CertOpenSystemStoreW(0, L"ROOT");
     if (store != NULL) {
         PCCERT_CONTEXT c = NULL;
@@ -408,13 +416,39 @@ static void load_system(Trust *t) {
         "/etc/ssl/ca-bundle.pem",             /* openSUSE */
         "/etc/ssl/cert.pem",                  /* macOS, the BSDs, Alpine */
     };
+    snprintf(source, size, "the system's bundles (");
     for (size_t i = 0; i < sizeof bundles / sizeof bundles[0]; i++) {
         t->count = load_file(&t->cas, bundles[i]);
         if (t->count > 0) {
+            snprintf(source, size, "%s", bundles[i]);
             return;
         }
+        size_t used = strlen(source);
+        snprintf(source + used, size - used, "%s%s", i == 0 ? "" : ", ", bundles[i]);
     }
+    size_t used = strlen(source);
+    snprintf(source + used, size - used, ")");
 #endif
+}
+
+static void load_system(Trust *t) {
+    char source[512];
+    load_from_system(t, source, sizeof source);
+}
+
+static bool crypto_start(char *err);
+
+int plum_tls_trusted_count(char *source, size_t size) {
+    char err[PLUM_TLS_ERR_SIZE];
+    if (!crypto_start(err)) { /* parsing certificates needs PSA's hashes */
+        snprintf(source, size, "%s", err);
+        return 0;
+    }
+    Trust t = {0};
+    mbedtls_x509_crt_init(&t.cas);
+    load_from_system(&t, source, size);
+    mbedtls_x509_crt_free(&t.cas);
+    return t.count;
 }
 
 /* The key the program keeps its trusted CAs under: an address of our own. */
