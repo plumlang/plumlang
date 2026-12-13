@@ -95,6 +95,7 @@ typedef struct PlumVM {
     int to_str;                   /* the method number of to_str */
     int equals;                   /* of equals (lists of objects compare with it) */
     int compare;                  /* of compare (sorting objects calls it) */
+    int to_str_precision;         /* of to_str_precision ("{x:.2}" on an object) */
     PlumFunction *const *methods; /* the program's methods, for CALL_METHOD */
     int method_count;
     const PlumRunOptions *options;
@@ -1331,16 +1332,24 @@ static PlumFunction *method_of(const PlumTreeInfo *tree, int id) {
     return id >= 0 && id < tree->method_count ? tree->methods[id] : NULL;
 }
 
-/* An object's text: its to_str(), if its tree has one. */
-static bool object_text(void *ctx, PlumValue object, PlumString **out) {
+/* An object's text: its to_str(), if its tree has one, or with a precision
+ * its to_str_precision(precision), if it has that. */
+static bool object_text(void *ctx, PlumValue object, int precision, PlumString **out) {
     VM *vm = ctx;
     *out = NULL;
-    PlumFunction *fn = method_of(plum_as_object(object)->tree, vm->to_str);
+    const PlumTreeInfo *tree = plum_as_object(object)->tree;
+    PlumFunction *fn = precision >= 0 ? method_of(tree, vm->to_str_precision) : NULL;
+    PlumValue args[2] = {object, plum_int(precision)};
+    int argc = 2;
+    if (fn == NULL) {
+        fn = method_of(tree, vm->to_str);
+        argc = 1;
+    }
     if (fn == NULL) {
         return true;
     }
     PlumValue text;
-    if (!call_value(vm, plum_obj(&fn->obj), &object, 1, &text)) {
+    if (!call_value(vm, plum_obj(&fn->obj), args, argc, &text)) {
         return false;
     }
     *out = plum_as_string(text);
@@ -4757,6 +4766,7 @@ static void vm_load(VM *vm, const PlumCompiled *program, const PlumSource *sourc
     vm->to_str = program->to_str;
     vm->equals = program->equals;
     vm->compare = program->compare;
+    vm->to_str_precision = program->to_str_precision;
     if (program->methods != NULL) {
         vm->methods = program->methods;
         vm->method_count = program->method_count;

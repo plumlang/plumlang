@@ -177,6 +177,29 @@ static bool put_number(Buf *b, PlumValue v, const Spec *spec, char *error, size_
     return true;
 }
 
+/*
+ * An object's own text: its to_str() (trait Show), or with a precision
+ * its to_str_precision(precision), if its tree has the method; else NULL.
+ * False if the method threw.
+ */
+static bool object_text(const PlumTextHook *hook, PlumValue v, int precision, int depth,
+                        PlumString **text) {
+    *text = NULL;
+    if (hook == NULL) {
+        return true;
+    }
+    /* what the method prints is nested this deep */
+    int saved = hook->depth != NULL ? *hook->depth : 0;
+    if (hook->depth != NULL) {
+        *hook->depth = depth + 1;
+    }
+    bool ok = hook->object_text(hook->ctx, v, precision, text);
+    if (hook->depth != NULL) {
+        *hook->depth = saved;
+    }
+    return ok;
+}
+
 /* The plain text of a value; strings inside collections are quoted. */
 static bool put_plain(Buf *b, PlumValue v, bool quote_strings, const PlumTextHook *hook,
                       int depth) {
@@ -245,21 +268,9 @@ static bool put_plain(Buf *b, PlumValue v, bool quote_strings, const PlumTextHoo
     case PLUM_OBJ_CELL:
         return put_plain(b, plum_as_cell(v)->value, quote_strings, hook, depth); /* never seen */
     case PLUM_OBJ_OBJECT: {
-        /* to_str() (trait Show) if its tree has one, else the tree's name */
         PlumString *text = NULL;
-        if (hook != NULL) {
-            /* what to_str() prints is nested this deep */
-            int saved = hook->depth != NULL ? *hook->depth : 0;
-            if (hook->depth != NULL) {
-                *hook->depth = depth + 1;
-            }
-            bool ok = hook->object_text(hook->ctx, v, &text);
-            if (hook->depth != NULL) {
-                *hook->depth = saved;
-            }
-            if (!ok) {
-                return false;
-            }
+        if (!object_text(hook, v, -1, depth, &text)) {
+            return false;
         }
         if (text != NULL) {
             put(b, text->chars, text->len);
@@ -399,9 +410,22 @@ PlumString *plum_value_text_with(PlumValue v, const char *format, const PlumText
                                     : ',');
             return NULL;
         }
+        PlumString *own = NULL;
         if (plum_is_obj(v, PLUM_OBJ_STRING) && spec.precision >= 0) {
             PlumString *s = plum_as_string(v);
             put(&b, s->chars, utf8_prefix(s->chars, s->len, (size_t)spec.precision));
+        } else if (plum_is_obj(v, PLUM_OBJ_OBJECT) && spec.precision >= 0 &&
+                   !object_text(hook, v, (int)spec.precision,
+                                hook != NULL && hook->depth != NULL ? *hook->depth : 0, &own)) {
+            plum_array_free(&b);
+            if (error_size > 0) {
+                error[0] = '\0'; /* to_str_precision() threw */
+            }
+            return NULL;
+        } else if (own != NULL) {
+            /* "{x:.2}": the object's to_str_precision(2) */
+            put(&b, own->chars, own->len);
+            plum_release(plum_obj(&own->obj));
         } else if (!put_plain(&b, v, false, hook,
                               hook != NULL && hook->depth != NULL ? *hook->depth : 0)) {
             plum_array_free(&b);

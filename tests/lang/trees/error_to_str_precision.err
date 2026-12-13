@@ -1,0 +1,7 @@
+tests/lang/trees/error_to_str_precision.plum:2:52: error[E0424]: the method to_str_precision must be written to_str_precision(precision: int) -> str
+2 |     branch to_str_precision(digits: str) -> str => digits
+  |                                                    ^~~~~~
+tests/lang/trees/error_to_str_precision.plum:5:41: error[E0424]: the method to_str_precision must be written to_str_precision(precision: int) -> str
+5 |     branch to_str_precision() -> str => ""
+  |                                         ^~
+2 errors

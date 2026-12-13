@@ -788,6 +788,14 @@ common surprise. Before 2.5 the format used whatever the C library's
 `printf` does (halves to even on Linux and macOS), so the same program
 could print different digits on different systems; now it prints the same
 everywhere.
+The format is `[[fill] align] [width] ["." precision] [type]`: align is
+`<`, `>` (numbers' default) or `^`; the fill is any one character; the
+type is `d`, `f`, `e`, `x`, `X`, `o` or `b`. A precision fixes a float's
+decimals or cuts text to that many characters. On an object whose tree
+has `to_str_precision` (section 8.5), a precision calls it: `"{price:.2}"`
+is `price.to_str_precision(2)`, then padded to the width; without the
+method, the object prints with `to_str()` and the precision does
+nothing.
 
 The width and the precision can come from an expression, an `int`, written
 in braces where the number would go:
@@ -1338,6 +1346,11 @@ Some methods the language calls itself:
 - `to_str() -> str` is how an object prints: in `drop`, `str()` and
   interpolation, and inside a printed list or map. Without it, an object
   prints as `<TreeName>`.
+- `to_str_precision(precision: int) -> str` is how an object prints
+  with a precision in interpolation, `"{x:.2}"` (4.10): a number type
+  such as `decimal.Decimal` rounds to that many decimal places. Only the
+  object itself uses it, not a list it is in; without a precision, or
+  without this method, the object prints with `to_str()`.
 - `equals(other: T) -> bool`, where `T` is the tree or one it extends, is
   what `a == b` and `a != b` mean when `a`'s type is a tree with
   `equals` (trait `Equal`). Either side may be optional (`T?`, as

@@ -1,0 +1,6 @@
+tree Thing {
+    branch to_str_precision(digits: str) -> str => digits
+}
+tree Other {
+    branch to_str_precision() -> str => ""
+}

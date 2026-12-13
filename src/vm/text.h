@@ -26,11 +26,13 @@ PlumString *plum_value_text(PlumValue v, const char *format, char *error, size_t
 
 /*
  * How the VM turns an object into text: its to_str(), if its tree has
- * one. `object_text` stores the text (or NULL: use the default `<Name>`)
- * and returns false if to_str() failed, an error now being thrown.
+ * one, or, given a precision (0 or more; -1 for none), its
+ * to_str_precision(precision) if it has that. `object_text` stores the
+ * text (or NULL: use the default `<Name>`) and returns false if the
+ * method failed, an error now being thrown.
  */
 typedef struct PlumTextHook {
-    bool (*object_text)(void *ctx, PlumValue object, PlumString **out);
+    bool (*object_text)(void *ctx, PlumValue object, int precision, PlumString **out);
     void *ctx;
     /* How deep the value being printed is nested, counting through the
      * to_str() calls that print values inside values (NULL: from 0). Past

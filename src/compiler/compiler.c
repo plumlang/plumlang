@@ -4460,6 +4460,7 @@ static PlumFunction *compile_program(Compiler *c, const PlumCompileModule *modul
     method_id(c, "to_str");
     method_id(c, "equals");
     method_id(c, "compare");
+    method_id(c, "to_str_precision");
 
     if (error_count(modules, count) != errors_before) {
         plum_release(plum_obj(&main->obj));
@@ -4477,6 +4478,7 @@ static void describe(Compiler *c, PlumCompiled *out) {
     out->to_str = method_id(c, "to_str");
     out->equals = method_id(c, "equals");
     out->compare = method_id(c, "compare");
+    out->to_str_precision = method_id(c, "to_str_precision");
 }
 
 PlumCompiled plum_compile_modules(const PlumCompileModule *modules, size_t count,
