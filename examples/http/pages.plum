@@ -1,0 +1,58 @@
+# Web pages from templates: the templates in examples/http/templates are
+# loaded (and checked) once at start, and each route renders one with its
+# data. Text from the request is escaped, so a search for
+# "<script>" shows as text. Run it from the repository root, where
+# `make test` does; as a real server, end with app.listen(8080).
+seed net.http
+seed template
+
+plant pages = template.load("examples/http/templates")
+
+plant plants: list[Json] = [
+    {
+        "id": 1,
+        "name": "Plum tree",
+        "water_days": 7,
+        "tags": ["fruit", "tree"],
+        "notes": {"Sun": "full", "Harvest": "late summer"},
+    },
+    {"id": 2, "name": "Basil", "water_days": 2, "tags": ["herb"], "notes": {:}},
+    {"id": 3, "name": "Fern & moss", "water_days": 3, "tags": [], "notes": {"Shade": "yes"}},
+]
+
+plant app = http.server()
+
+app.get("/", (req) => {
+    plant query = req.query.get("q") ?? ""
+    plant shown: list[Json] = []
+    for p in plants {
+        if (p.get("name").str() ?? "").lower().contains(query.lower()) {
+            shown.push(p)
+        }
+    }
+    return http.html(template.render(
+        pages,
+        "index.html",
+        {"title": "Plants", "query": query, "plants": shown},
+    ))
+})
+
+app.get("/plants/:id", (req) => {
+    for p in plants {
+        if "{p.get("id")}" == req.params["id"] {
+            return http.html(template.render(
+                pages,
+                "plant.html",
+                {"title": p.get("name"), "plant": p},
+            ))
+        }
+    }
+    return http.text("no such plant", status: 404)
+})
+
+plant port = app.start(0, host: "127.0.0.1")
+plant base = "http://127.0.0.1:{port}"
+drop(http.get(base + "/").body)
+drop(http.get(base + "/?q=%3Cscript%3E").body)
+drop(http.get(base + "/plants/3").body)
+app.stop()

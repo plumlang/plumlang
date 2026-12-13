@@ -1,0 +1,13 @@
+{% include "layout_top.html" %}
+<h1>{{ title }}</h1>
+{% if query %}
+<p>Plants matching “{{ query }}”:</p>
+{% end %}
+<ul>
+{% for plant in plants %}
+  <li><a href="/plants/{{ plant.id }}">{{ plant.name }}</a>{% if plant.tags %} ({{ plant.tags | join(", ") }}){% end %}</li>
+{% else %}
+  <li>No plants.</li>
+{% end %}
+</ul>
+{% include "layout_bottom.html" %}

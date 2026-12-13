@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head><title>Plants - Plum Garden</title></head>
+<body>
+<nav><a href="/">All plants</a></nav>
+<h1>Plants</h1>
+<ul>
+  <li><a href="/plants/1">Plum tree</a> (fruit, tree)</li>
+  <li><a href="/plants/2">Basil</a> (herb)</li>
+  <li><a href="/plants/3">Fern &amp; moss</a></li>
+</ul>
+</body>
+</html>
+
+<!doctype html>
+<html>
+<head><title>Plants - Plum Garden</title></head>
+<body>
+<nav><a href="/">All plants</a></nav>
+<h1>Plants</h1>
+<p>Plants matching “&lt;script&gt;”:</p>
+<ul>
+  <li>No plants.</li>
+</ul>
+</body>
+</html>
+
+<!doctype html>
+<html>
+<head><title>Fern &amp; moss - Plum Garden</title></head>
+<body>
+<nav><a href="/">All plants</a></nav>
+<h1>Fern &amp; moss</h1>
+<dl>
+  <dt>Water</dt><dd>every 3 days</dd>
+  <dt>Shade</dt><dd>yes</dd>
+</dl>
+</body>
+</html>
+

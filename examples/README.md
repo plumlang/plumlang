@@ -14,6 +14,7 @@ current `plum`.
 | `config/` | a package that reads a JSON config file and reports every missing or wrong field: `json`, `try` / `catch`, a custom error, optionals |
 | `echo.plum` | an echo server and client: sockets and a task per connection |
 | `http/hello.plum` | a web server in a few lines: routes, query strings, JSON |
+| `http/pages.plum` | web pages from templates: `template.load` once, `template.render` in each route, text from the request escaped |
 | `http/rest_api.plum` | a REST API with JSON, file-backed storage and an API-key middleware |
 | `http/chat.plum` | a TCP chat server: a task per client, a hub task and channels between them |
 
