@@ -10,12 +10,16 @@ branch steps(n: int, acc: float) -> float {
         else => steps(n - 2, acc + 0.5)
     }
 }
+
 drop(steps(1_000_001, 0.0))
 
 # nested arms, and an arm that is not a call
 branch collatz(n: int, count: int) -> int => if n == 1 {
     count
+} else if n % 2 == 0 {
+    collatz(n // 2, count + 1)
 } else {
-    if n % 2 == 0 { collatz(n // 2, count + 1) } else { collatz(3 * n + 1, count + 1) }
+    collatz(3 * n + 1, count + 1)
 }
+
 drop(collatz(27, 0))
