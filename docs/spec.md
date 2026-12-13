@@ -683,12 +683,42 @@ drop("{price:.2}")        # 2 digits after the point
 drop("{count:5}")         # right-aligned in 5 columns
 drop("{name:<10}|")       # left-aligned
 drop("{n:x}  {n:b}")      # hex, binary
+drop("{day:02}")          # zeros: 07
+drop("{total:,}")         # thousands: 1,234,567
 ```
 
-The format is `[[fill] align] [width] ["." precision] [type]`: align is
-`<`, `>` (numbers' default) or `^`; the fill is any one character; the
-type is `d`, `f`, `e`, `x`, `X`, `o` or `b`. A precision fixes a float's
-decimals or cuts text to that many characters.
+The format is `[[fill] align] ["0"] [width] [","] ["." precision] [type]`:
+align is `<`, `>` (numbers' default) or `^`; the fill is any one
+character; the type is `d`, `f`, `e`, `x`, `X`, `o` or `b`. A precision
+fixes a float's decimals or cuts text to that many characters.
+
+A `0` before the width pads a number with zeros after its sign:
+`{7:03}` is `007`, `{-7:04}` is `-007` and `{255:08b}` is `11111111`. It
+takes no alignment (`{n:<05}` is an error); `{n:0>5}` is `0` as an ordinary
+fill instead, which goes before a sign. A `,` puts a comma between each
+three digits of a whole or decimal number's integer part: `{1234567:,}` is
+`1,234,567` and `{-1234.5:,.2}` is `-1,234.50`; with zeros, the zeros are
+grouped too (`{1234:08,}` is `0,001,234`). A `,` doesn't go with `x`, `X`,
+`o`, `b` or `e`. The separator is always `,` and the point always `.`,
+whatever the system's language.
+
+**Rounding.** A precision rounds to the nearest number with that many
+digits, judged on the float's exact value, and a value exactly halfway
+rounds away from zero: `{2.5:.0}` is `3`, `{-2.5:.0}` is `-3` and
+`{0.125:.2}` is `0.13`. `{2.675:.2}` is `2.67`, because the float nearest to
+2.675 is 2.67499999999999982236431605997495353221893310546875, a little
+below the half. `math.round(x, digits)` uses the same rule, so `"{x:.2}"`
+and `str(math.round(x, 2))` always show the same digits.
+
+*Why halves go away from zero.* It is the rule taught in school and the
+one a beginner checks a result against; it is what `math.round` already
+did, and what C's `round`, JavaScript's `toFixed`, Go's `math.Round`,
+Swift and Excel do. Python and Rust round halves to even, which avoids a
+drift in long sums of rounded values, but makes `{2.5:.0}` print `2`, a
+common surprise. Before 2.5 the format used whatever the C library's
+`printf` does (halves to even on Linux and macOS), so the same program
+could print different digits on different systems; now it prints the same
+everywhere.
 
 The width and the precision can come from an expression, an `int`, written
 in braces where the number would go:
@@ -702,9 +732,16 @@ drop("{label:*^{width + 2}}")
 
 A width must be from 0 to 4096 and a precision from 0 to 100; a value
 outside that is a `ValueError` when the string is made, as is a format
-that doesn't fit the value (`{name:x}`). Only the width and the precision
-may come from an expression (E0220), and the braces in a format always
-start one, so neither `{` nor `}` can be the fill character.
+that doesn't fit the value (`{name:x}`, `{name:05}`). A format the
+compiler can read in the source is checked there: text that isn't a format
+(`{n:q}`, `{n:<05}`, `{n:,x}`) is a compile error (E0129). Only the width
+and the precision may come from an expression (E0220), and the braces in a
+format always start one, so neither `{` nor `}` can be the fill character.
+
+A brace in a string is written `\{` or `\}` (2.6). Python's way, `{{` and
+`}}`, is a compile error with that fix (E0128) when no `:` comes between
+the `{{` and the next `}`, as in `"{{x}}"`; a map literal right inside an
+interpolation, `"{{"a": 1}["a"]}"`, has its `:` and stays one.
 
 ### 4.11 Ranges
 

@@ -208,6 +208,33 @@ drop("{price:}")      # error
 drop("{price:.2}")    # fix
 ```
 
+### E0128
+
+`{{` in a string. Python writes a literal brace as `{{`; in Plumlang it is
+`\{` (and `\}` for `}`). A `{` always starts an interpolation, so `{{x}}`
+would interpolate a set literal, which Plumlang doesn't have. A map literal
+inside an interpolation, `"{{"a": 1}["a"]}"`, isn't this error: it has a
+`:` before its `}`.
+
+```plum
+drop("{{x}}")         # error
+drop("\{x\}")         # fix: prints {x}
+```
+
+### E0129
+
+An interpolation format that isn't one (spec 4.10). The format is
+`[[fill] align] ["0"] [width] [","] ["." precision] [type]`.
+
+```plum
+drop("{n:q}")         # error: q is not a type
+drop("{n:<05}")       # error: zeros take no alignment
+drop("{n:05}")        # fix: 00042
+drop("{n:0>5}")       # fix: 0 as the fill, 00042
+drop("{n:,x}")        # error: ',' is for decimal numbers
+drop("{n:,}")         # fix: 1,234,567
+```
+
 ## Brackets
 
 ### E0130
