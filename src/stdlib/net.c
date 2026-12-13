@@ -16,6 +16,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include "stdlib/net.h"
 #include "stdlib/native.h"
 #include "stdlib/tls.h"
 
@@ -738,6 +739,10 @@ static bool fill(PlumNative *n, PlumHandle *h, size_t max, double timeout, size_
             return plum_native_throw(n, PLUM_ERROR_NET, "read: timed out");
         }
     }
+}
+
+bool plum_net_fill(PlumNative *n, PlumHandle *h, size_t max, double timeout, size_t *got) {
+    return fill(n, h, max, timeout, got);
 }
 
 /* Take the first `len` buffered bytes as a string. */
