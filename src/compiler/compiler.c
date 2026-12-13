@@ -1219,7 +1219,13 @@ static void compile_args_raw(Compiler *c, const PlumExpr *call, const PlumTy *ft
         } else if (by_param[k] != NULL) {
             compile_as(c, by_param[k], want);
         } else if (decl != NULL && decl->params[k].fallback != NULL) {
+            /* resolved inside the function it belongs to (#290) */
+            int depth = decl->params[k].symbol != NULL ? decl->params[k].symbol->function_depth
+                                                       : c->fs->depth;
+            int saved = c->fs->depth;
+            c->fs->depth = depth;
             compile_as(c, decl->params[k].fallback, want);
+            c->fs->depth = saved;
         } else {
             op(c, PLUM_OP_NONE, call->span.line); /* the checker reported it */
         }
@@ -1454,7 +1460,15 @@ static void compile_constructor(Compiler *c, const PlumExpr *e, PlumSymbol *tree
             emit_const(c, plum_obj(&plum_string_new("", 0)->obj), e->span);
             continue;
         }
+        /* A default was resolved at the top of the file, where the tree is:
+         * a lambda in it is one level down from there, wherever the object
+         * is made (#290). */
+        int saved = c->fs->depth;
+        if (v != given[k]) {
+            c->fs->depth = 0;
+        }
         compile_expr(c, v);
+        c->fs->depth = saved;
         if (fields[k].decl != NULL && declared_float(fields[k].decl->type) && int_like(v->ty)) {
             op(c, PLUM_OP_INT_TO_FLOAT, e->span.line);
         }

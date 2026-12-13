@@ -1,0 +1,12 @@
+# The reproduction from #290: a lambda field default, the object made
+# inside a function. It segfaulted.
+tree H {
+    before: (int, int) -> bool = (a, b) => a < b
+}
+
+branch f() -> bool {
+    plant h = H()
+    return h.before(1, 2)
+}
+
+drop(f())

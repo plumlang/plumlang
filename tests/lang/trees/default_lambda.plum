@@ -1,0 +1,23 @@
+# A lambda as a field's or a parameter's default, used where the object is
+# made or the function called inside another function: it crashed (#290).
+plant scale = 5
+
+tree Rule {
+    check: (int) -> bool = (n) => n > 0
+    describe: (int) -> str = (n) => {
+        plant scaled = n * scale
+        return "n={n} scaled={scaled}"
+    }
+}
+
+branch apply(n: int, f: (int) -> int = (x) => x * 2) -> int => f(n)
+
+branch inside() -> str {
+    plant r = Rule()
+    return "{r.check(3)} {r.check(-1)} {r.describe(2)} {apply(4)} {apply(4, (x) => x + 1)}"
+}
+
+drop(inside())
+drop(Rule().check(0), apply(10))
+plant made = [1, 2].map((k) => Rule().describe(k))
+drop(made)
