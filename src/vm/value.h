@@ -417,7 +417,7 @@ typedef struct PlumList {
 typedef struct PlumTuple {
     PlumObj obj;
     uint32_t len;
-    PlumValue items[]; /* just past the struct */
+    PlumValue *items; /* `len` values, just past the struct */
 } PlumTuple;
 
 static inline PlumTuple *plum_as_tuple(PlumValue v) {

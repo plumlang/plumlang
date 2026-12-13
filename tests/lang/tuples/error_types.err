@@ -34,4 +34,10 @@ tests/lang/tuples/error_types.plum:18:5: error[E0432]: only a tuple can be taken
 tests/lang/tuples/error_types.plum:22:30: error[E0402]: expected (float, int), found (int, int)
 22 | plant narrow: (float, int) = wide
    |                              ^~~~
-12 errors
+tests/lang/tuples/error_types.plum:23:6: error[E0410]: (int, int) can't be indexed with [ ]; read a tuple's items by number, like 'pair.0'
+23 | drop(t[0])
+   |      ^~~~
+tests/lang/tuples/error_types.plum:26:24: error[E0426]: a task can't be given (Box, int): tasks don't share objects; give it values, and send results back through a Channel
+26 | plant job = spawn keep((Box(), 1))
+   |                        ^~~~~~~~~~
+14 errors

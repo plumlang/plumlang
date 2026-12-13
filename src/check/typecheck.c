@@ -2010,6 +2010,12 @@ static PlumTy *check_index(Checker *c, PlumExpr *e) {
         plum_diag_error(c->diags, e->as.index.object->span, "E0408",
                         "this may be none; check it with 'if plant' before indexing");
         return c->t.error;
+    case PLUM_TY_TUPLE:
+        plum_diag_error(c->diags, e->span, "E0410",
+                        "%s can't be indexed with [ ]; read a tuple's items by number, like "
+                        "'pair.0'",
+                        tx(obj, a));
+        return c->t.error;
     default:
         plum_diag_error(c->diags, e->span, "E0410", "%s can't be indexed with [ ]", tx(obj, a));
         return c->t.error;
@@ -2193,6 +2199,13 @@ static bool holds_object(const PlumTy *t) {
         return holds_object(t->as.elem);
     case PLUM_TY_MAP:
         return holds_object(t->as.map.key) || holds_object(t->as.map.value);
+    case PLUM_TY_TUPLE:
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            if (holds_object(t->as.tuple.items[i])) {
+                return true;
+            }
+        }
+        return false;
     default:
         return false;
     }

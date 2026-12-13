@@ -20,3 +20,7 @@ for (m, n) in [1, 2] {
 }
 plant wide: (int, int) = (1, 2)
 plant narrow: (float, int) = wide
+drop(t[0])
+branch keep(p: (Box, int)) { }
+tree Box { }
+plant job = spawn keep((Box(), 1))

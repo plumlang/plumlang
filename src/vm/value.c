@@ -179,6 +179,7 @@ PlumTuple *plum_tuple_new(uint32_t len) {
     t->obj.flags = 0;
     plum_alloc_count(PLUM_MADE_TUPLE);
     t->len = len;
+    t->items = (PlumValue *)(t + 1);
     for (uint32_t i = 0; i < len; i++) {
         t->items[i] = plum_none();
     }
