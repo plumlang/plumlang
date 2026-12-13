@@ -595,6 +595,8 @@ static const char *type_name(PlumValue v) {
             return "Channel";
         case PLUM_OBJ_LIST:
             return "list";
+        case PLUM_OBJ_TUPLE:
+            return "tuple";
         case PLUM_OBJ_MAP:
             return plum_as_table(v)->is_set ? "set" : "map";
         }
@@ -3468,6 +3470,52 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             push(vm, plum_obj(&list->obj));
             break;
         }
+        case PLUM_OP_BUILD_TUPLE: {
+            uint16_t n = READ_U16();
+            PlumTuple *t = plum_tuple_new(n);
+            memcpy(t->items, &vm->stack[vm->top - n], n * sizeof(PlumValue)); /* refs move */
+            vm->top -= n;
+            push(vm, plum_obj(&t->obj));
+            break;
+        }
+        case PLUM_OP_TUPLE_ITEM: {
+            uint16_t i = READ_U16();
+            PlumValue v = pop(vm);
+            push(vm, plum_retain(plum_as_tuple(v)->items[i]));
+            drop_value(v);
+            break;
+        }
+        case PLUM_OP_UNPACK: {
+            /* A tuple with one owner (a function's result taken apart at
+             * once) gives its items away: nothing is counted for them, and
+             * only the tuple itself is freed. */
+            uint16_t n = READ_U16();
+            PlumValue v = pop(vm);
+            PlumTuple *t = plum_as_tuple(v);
+            grow(vm, vm->top + n);
+            if (plum_obj_unique(&t->obj)) {
+                memcpy(&vm->stack[vm->top], t->items, n * sizeof(PlumValue)); /* refs move */
+                t->len = 0;
+                plum_release(v);
+            } else {
+                for (uint16_t i = 0; i < n; i++) {
+                    vm->stack[vm->top + i] = plum_retain(t->items[i]);
+                }
+                drop_value(v);
+            }
+            vm->top += n;
+            break;
+        }
+        case PLUM_OP_ORDER_TUPLE: {
+            uint16_t how = READ_U16();
+            PlumValue b = pop(vm);
+            PlumValue a = pop(vm);
+            int c = plum_compare_values(a, b);
+            drop_value(a);
+            drop_value(b);
+            push(vm, plum_bool(how == 0 ? c < 0 : how == 1 ? c <= 0 : how == 2 ? c > 0 : c >= 0));
+            break;
+        }
         case PLUM_OP_INDEX_LIST: {
             int64_t i = pop_int(vm);
             PlumValue v = pop(vm);
@@ -4638,7 +4686,7 @@ static void print_mem_stats(FILE *err, const PlumAllocStats *s) {
     static const char *const kinds[PLUM_MADE_COUNT] = {
         "strings",         "lists",       "maps",     "sets",
         "tree objects",    "kind values", "closures", "captured variables",
-        "weak references", "tasks",       "channels",
+        "weak references", "tasks",       "channels", "tuples",
     };
     char buf[32];
     fprintf(err, "memory used by this run (--mem-stats):\n");

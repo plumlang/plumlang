@@ -39,6 +39,7 @@ typedef enum PlumObjType {
     PLUM_OBJ_CHANNEL,   /* a channel between tasks: defined in vm.c */
     PLUM_OBJ_HANDLE,    /* a resource of the operating system: a socket */
     PLUM_OBJ_INT,       /* an int too large to store inline (PLUM_NANBOX) */
+    PLUM_OBJ_TUPLE,     /* a tuple: a fixed row of values that never changes */
 } PlumObjType;
 
 /*
@@ -57,6 +58,7 @@ typedef enum PlumMadeKind {
     PLUM_MADE_WEAK,
     PLUM_MADE_TASK,
     PLUM_MADE_CHANNEL,
+    PLUM_MADE_TUPLE,
     PLUM_MADE_COUNT
 } PlumMadeKind;
 
@@ -408,6 +410,24 @@ typedef struct PlumList {
 } PlumList;
 
 /*
+ * A tuple (spec 3.8): `len` values, which never change once it is made, so
+ * sharing one is always safe and nothing is copied on write. `items` holds
+ * one reference per item.
+ */
+typedef struct PlumTuple {
+    PlumObj obj;
+    uint32_t len;
+    PlumValue items[]; /* just past the struct */
+} PlumTuple;
+
+static inline PlumTuple *plum_as_tuple(PlumValue v) {
+    return (PlumTuple *)(void *)plum_as_obj(v);
+}
+
+/* A tuple of `len` items, all none, for the caller to fill, with one reference. */
+PlumTuple *plum_tuple_new(uint32_t len);
+
+/*
  * A tree at run time. Its objects store every field in one array, the
  * parent's fields first, so a field's position is fixed at compile time.
  */
@@ -687,7 +707,7 @@ bool plum_values_equal(PlumValue a, PlumValue b);
  * collection are quoted. */
 void plum_print_value(FILE *out, PlumValue v);
 
-/* Order two numbers or two strings: <0, 0, >0. */
+/* Order two numbers, two strings, or two tuples of them item by item: <0, 0, >0. */
 int plum_compare_values(PlumValue a, PlumValue b);
 
 #endif /* PLUM_VM_VALUE_H */

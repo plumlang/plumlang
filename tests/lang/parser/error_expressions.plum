@@ -5,7 +5,7 @@ plant m = {}
 plant v = if ready { 1 }
 spawn 42
 f(name: 1, 2)
-(1, 2)
+(1,)
 0..1..2
 x as int??
 items[1

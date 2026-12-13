@@ -169,6 +169,11 @@
     X(FOR_EACH, 3,                                                                                 \
       "next item of local [a] (position in [a+1]) into local [b], or jump forward [c]")            \
     X(FOR_EACH2, 3, "next position and item of local [a] into locals [b], [b+1], or jump [c]")     \
+    /* Tuples: they never change, so nothing is copied on write */                                 \
+    X(BUILD_TUPLE, 1, "a tuple of the top [a] values")                                             \
+    X(TUPLE_ITEM, 1, "item [a] of the tuple on top")                                               \
+    X(UNPACK, 1, "replace the tuple on top with its [a] items, the first deepest")                 \
+    X(ORDER_TUPLE, 1, "order two tuples item by item: a < b, <=, >, >= for [a] 0 to 3")            \
     /* Trees */                                                                                    \
     X(NEW_OBJECT, 2, "an object of tree constant [a] from its [b] fields on the stack")            \
     X(GET_FIELD, 1, "field [a] of the object on top")                                              \

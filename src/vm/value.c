@@ -172,6 +172,19 @@ PlumList *plum_list_unique(PlumValue *slot) {
     return copy;
 }
 
+PlumTuple *plum_tuple_new(uint32_t len) {
+    PlumTuple *t = plum_alloc(plum_add_size(sizeof *t, plum_mul_size(len, sizeof(PlumValue))));
+    t->obj.refcount = 1;
+    t->obj.type = PLUM_OBJ_TUPLE;
+    t->obj.flags = 0;
+    plum_alloc_count(PLUM_MADE_TUPLE);
+    t->len = len;
+    for (uint32_t i = 0; i < len; i++) {
+        t->items[i] = plum_none();
+    }
+    return t;
+}
+
 PlumTreeInfo *plum_tree_info_new(const char *name, PlumTreeInfo *parent, int field_count,
                                  const char *const *field_names) {
     PlumTreeInfo *info = plum_alloc_zeroed(1, sizeof *info);
@@ -398,6 +411,14 @@ static void free_object(PlumObj *obj, Pending *p) {
         plum_free(list);
         return;
     }
+    case PLUM_OBJ_TUPLE: {
+        PlumTuple *t = (PlumTuple *)(void *)obj;
+        for (uint32_t i = 0; i < t->len; i++) {
+            drop_ref(p, t->items[i]);
+        }
+        plum_free(t);
+        return;
+    }
     case PLUM_OBJ_MAP: {
         PlumTable *t = (PlumTable *)obj;
         for (size_t i = 0; i < t->used; i++) {
@@ -495,6 +516,16 @@ static bool equal_here(PlumValue a, PlumValue b, Pairs *todo) {
             }
             return true;
         }
+        if (plum_as_obj(a)->type == PLUM_OBJ_TUPLE && plum_as_obj(b)->type == PLUM_OBJ_TUPLE) {
+            const PlumTuple *x = plum_as_tuple(a), *y = plum_as_tuple(b);
+            if (x->len != y->len) {
+                return false;
+            }
+            for (uint32_t i = 0; i < x->len; i++) {
+                pairs_push(todo, x->items[i], y->items[i]);
+            }
+            return true;
+        }
         if (plum_as_obj(a)->type == PLUM_OBJ_MAP && plum_as_obj(b)->type == PLUM_OBJ_MAP) {
             const PlumTable *x = plum_as_table(a), *y = plum_as_table(b);
             if (x->count != y->count || x->is_set != y->is_set) {
@@ -549,6 +580,18 @@ bool plum_values_equal(PlumValue a, PlumValue b) {
 
 int plum_compare_values(PlumValue a, PlumValue b) {
     PlumValueType ta = plum_value_type(a), tb = plum_value_type(b);
+    if (ta == PLUM_VAL_OBJ && plum_as_obj(a)->type == PLUM_OBJ_TUPLE) {
+        /* item by item; the checker allows only numbers, strings and tuples
+         * of them, so this nests no deeper than the tuple's type is written */
+        const PlumTuple *x = plum_as_tuple(a), *y = plum_as_tuple(b);
+        for (uint32_t i = 0; i < x->len && i < y->len; i++) {
+            int c = plum_compare_values(x->items[i], y->items[i]);
+            if (c != 0) {
+                return c < 0 ? -1 : 1;
+            }
+        }
+        return x->len < y->len ? -1 : x->len > y->len;
+    }
     if (ta == PLUM_VAL_OBJ && tb == PLUM_VAL_OBJ) {
         PlumString *x = plum_as_string(a), *y = plum_as_string(b);
         size_t n = x->len < y->len ? x->len : y->len;

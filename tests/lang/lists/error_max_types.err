@@ -1,10 +1,10 @@
-tests/lang/lists/error_max_types.plum:5:6: error[E0415]: max() orders numbers, strings or objects with compare(), but this list holds bool
+tests/lang/lists/error_max_types.plum:5:6: error[E0415]: max() orders numbers, strings, tuples of them or objects with compare(), but this list holds bool
  5 | drop([good, bad].max())
    |      ^~~~~~~~~~~~~~~
 tests/lang/lists/error_max_types.plum:6:6: error[E0415]: sum() adds numbers, but this list holds str
  6 | drop(["a"].sum())
    |      ^~~~~~~~~
-tests/lang/lists/error_max_types.plum:7:6: error[E0415]: min() orders numbers, strings or objects with compare(), but this list holds Plain
+tests/lang/lists/error_max_types.plum:7:6: error[E0415]: min() orders numbers, strings, tuples of them or objects with compare(), but this list holds Plain
  7 | drop([Plain(1)].min())
    |      ^~~~~~~~~~~~~~
 tests/lang/lists/error_max_types.plum:8:20: error[E0415]: max_by() orders by numbers or strings, but this key gives bool

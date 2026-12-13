@@ -11,7 +11,9 @@
 #include "util/map.h"
 #include "vm/methods.h"
 
+#include <ctype.h>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define NO_FORMAT 0xFFFF
@@ -205,6 +207,13 @@ static bool freed_unseen(const PlumTy *t) {
         return freed_unseen(t->as.elem);
     case PLUM_TY_MAP:
         return freed_unseen(t->as.map.key) && freed_unseen(t->as.map.value);
+    case PLUM_TY_TUPLE:
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            if (!freed_unseen(t->as.tuple.items[i])) {
+                return false;
+            }
+        }
+        return true;
     default:
         return false;
     }
@@ -384,8 +393,14 @@ static void widen(Compiler *c, const PlumTy *from, const PlumTy *to, uint32_t li
     }
 }
 
+static void compile_tuple(Compiler *c, const PlumExpr *e, const PlumTy *to);
+
 /* Compile `e` as a value of type `to`. */
 static void compile_as(Compiler *c, const PlumExpr *e, const PlumTy *to) {
+    if (e->kind == PLUM_EXPR_TUPLE) {
+        compile_tuple(c, e, to); /* (1, 2) as a (float, int): item by item */
+        return;
+    }
     compile_expr(c, e);
     widen(c, e->ty, to, e->span.line);
 }
@@ -892,6 +907,18 @@ static void compile_binary(Compiler *c, const PlumExpr *e) {
             op2(c, PLUM_OP_INVOKE, method_id(c, "compare"), 1, line);
             emit_const(c, plum_int(0), e->span);
             op(c, compare_op(tok, 0), line);
+            return;
+        }
+        if (ty_is(l->ty, PLUM_TY_TUPLE)) {
+            /* tuples item by item */
+            compile_expr(c, l);
+            compile_expr(c, r);
+            op1(c, PLUM_OP_ORDER_TUPLE,
+                tok == PLUM_TOK_LESS      ? 0
+                : tok == PLUM_TOK_LESS_EQ ? 1
+                : tok == PLUM_TOK_GREATER ? 2
+                                          : 3,
+                line);
             return;
         }
         int kind = ty_is(l->ty, PLUM_TY_STR)                                    ? 2
@@ -1524,6 +1551,19 @@ static void compile_field(Compiler *c, const PlumExpr *e) {
         }
         return;
     }
+    if (isdigit((unsigned char)e->as.field.name[0])) {
+        /* t.0, t?.1: a tuple's item */
+        compile_expr(c, obj);
+        size_t skip = 0;
+        if (e->as.field.optional) {
+            skip = emit_jump(c, PLUM_OP_JUMP_IF_NONE_KEEP, e->span.line);
+        }
+        op1(c, PLUM_OP_TUPLE_ITEM, (uint16_t)strtoul(e->as.field.name, NULL, 10), e->span.line);
+        if (e->as.field.optional) {
+            patch_jump(c, skip, e->span);
+        }
+        return;
+    }
     PlumSymbol *tree = tree_of(obj->ty);
     int index = tree != NULL ? field_index(tree, e->as.field.name) : -1;
     PlumSymbol *kind = NULL;
@@ -1988,6 +2028,40 @@ static bool compile_pattern(Compiler *c, const PlumExpr *p, uint16_t subject, si
     if (p->kind == PLUM_EXPR_WILDCARD) {
         return false;
     }
+    if (p->kind == PLUM_EXPR_TUPLE) {
+        /* each item against its own pattern, in its own hidden local; a
+         * name binds the item */
+        Jumps fails = {0};
+        for (size_t i = 0; i < p->as.list.count; i++) {
+            const PlumExpr *q = p->as.list.items[i];
+            if (q->kind == PLUM_EXPR_WILDCARD) {
+                continue;
+            }
+            op1(c, PLUM_OP_GET_LOCAL, subject, line);
+            op1(c, PLUM_OP_TUPLE_ITEM, (uint16_t)i, line);
+            if (q->kind == PLUM_EXPR_NAME && q->symbol != NULL &&
+                q->symbol->kind == PLUM_SYM_BINDING) {
+                op1(c, PLUM_OP_SET_LOCAL, new_local(c, q->symbol, q->span), line);
+                box_if_captured(c, q->symbol, q->span);
+                continue;
+            }
+            uint16_t item = new_local(c, NULL, q->span);
+            op1(c, PLUM_OP_SET_LOCAL, item, line);
+            size_t item_fail = 0;
+            if (compile_pattern(c, q, item, &item_fail)) {
+                plum_array_push(&fails, item_fail);
+            }
+        }
+        if (fails.len == 0) {
+            plum_array_free(&fails);
+            return false; /* names and `_` only: it always fits */
+        }
+        size_t fits = emit_jump(c, PLUM_OP_JUMP, line);
+        patch_jumps(c, &fails, p->span); /* an item that didn't fit: on to the next */
+        *fail = emit_jump(c, PLUM_OP_JUMP, line);
+        patch_jump(c, fits, p->span);
+        return true;
+    }
     PlumSymbol *kind = NULL;
     const PlumCase *cs = pattern_case(p, &kind);
     if (cs != NULL) {
@@ -2169,6 +2243,110 @@ static void compile_map(Compiler *c, const PlumExpr *e) {
         compile_as(c, e->as.map.entries[i].value, v);
     }
     op1(c, PLUM_OP_BUILD_MAP, (uint16_t)e->as.map.count, e->span.line);
+}
+
+/* (a, b): each item as the type it has in `to` (or in the tuple's own
+ * type), then BUILD_TUPLE. */
+static void compile_tuple(Compiler *c, const PlumExpr *e, const PlumTy *to) {
+    if (ty_is(to, PLUM_TY_OPTIONAL)) {
+        to = to->as.elem;
+    }
+    if (!ty_is(to, PLUM_TY_TUPLE) || to->as.tuple.count != e->as.list.count) {
+        to = ty_is(e->ty, PLUM_TY_TUPLE) ? e->ty : NULL;
+    }
+    for (size_t i = 0; i < e->as.list.count; i++) {
+        compile_as(c, e->as.list.items[i], to != NULL ? to->as.tuple.items[i] : NULL);
+    }
+    op1(c, PLUM_OP_BUILD_TUPLE, (uint16_t)e->as.list.count, e->span.line);
+}
+
+/*
+ * Taking a tuple apart into names: `plant (a, b) = v`, `(a, b) = (b, a)`,
+ * `for (k, v) in pairs`. The values are pushed first, all of them, and
+ * only then stored, last first, so `(a, b) = (b, a)` swaps. A tuple
+ * written out, `(x, y)`, is pushed item by item and never made; any other
+ * value is pushed whole and taken apart with UNPACK when its turn comes.
+ */
+typedef struct Unpacked {
+    const PlumExpr *pattern; /* a name, `_`, or a TUPLE of them */
+    bool whole;              /* a tuple on the stack, for UNPACK (else one item) */
+} Unpacked;
+
+typedef PLUM_ARRAY(Unpacked) UnpackPlan;
+
+/* Push what `value` (of type `ty`) gives the items of `pattern`. */
+static void push_unpacked(Compiler *c, const PlumExpr *pattern, const PlumExpr *value,
+                          const PlumTy *ty, UnpackPlan *plan) {
+    size_t n = pattern->as.list.count;
+    if (ty_is(ty, PLUM_TY_OPTIONAL)) {
+        ty = ty->as.elem;
+    }
+    if (value->kind == PLUM_EXPR_TUPLE && value->as.list.count == n) {
+        for (size_t i = 0; i < n; i++) {
+            const PlumExpr *p = pattern->as.list.items[i];
+            const PlumExpr *v = value->as.list.items[i];
+            const PlumTy *t =
+                ty_is(ty, PLUM_TY_TUPLE) && ty->as.tuple.count == n ? ty->as.tuple.items[i] : v->ty;
+            if (p->kind == PLUM_EXPR_TUPLE) {
+                push_unpacked(c, p, v, t, plan);
+            } else {
+                compile_as(c, v, t);
+                plum_array_push(plan, ((Unpacked){p, false}));
+            }
+        }
+        return;
+    }
+    compile_as(c, value, ty);
+    plum_array_push(plan, ((Unpacked){pattern, true}));
+}
+
+/* Pop the value on top into the name `p` (or drop it for `_`): a new
+ * variable when `declare`, else an existing one. */
+static void store_unpacked(Compiler *c, const PlumExpr *p, bool declare) {
+    uint32_t line = p->span.line;
+    PlumSymbol *sym = p->kind == PLUM_EXPR_NAME ? p->symbol : NULL;
+    if (sym == NULL) {
+        op(c, PLUM_OP_POP, line); /* _ */
+    } else if (declare && !sym->global) {
+        op1(c, PLUM_OP_SET_LOCAL, new_local(c, sym, p->span), line);
+        box_if_captured(c, sym, p->span);
+    } else {
+        store_symbol(c, sym, p->span);
+    }
+}
+
+/* Take the tuple on top apart into the names of `pattern`, last first. */
+static void store_tuple(Compiler *c, const PlumExpr *pattern, bool declare) {
+    size_t n = pattern->as.list.count;
+    op1(c, PLUM_OP_UNPACK, (uint16_t)n, pattern->span.line);
+    for (size_t i = n; i-- > 0;) {
+        const PlumExpr *p = pattern->as.list.items[i];
+        if (p->kind == PLUM_EXPR_TUPLE) {
+            store_tuple(c, p, declare);
+        } else {
+            store_unpacked(c, p, declare);
+        }
+    }
+}
+
+/* Store what push_unpacked pushed, last first. */
+static void store_plan(Compiler *c, UnpackPlan *plan, bool declare) {
+    for (size_t i = plan->len; i-- > 0;) {
+        if (plan->items[i].whole) {
+            store_tuple(c, plan->items[i].pattern, declare);
+        } else {
+            store_unpacked(c, plan->items[i].pattern, declare);
+        }
+    }
+    plum_array_free(plan);
+}
+
+/* `plant (a, b) = value` (declare) or `(a, b) = value`. */
+static void compile_unpack(Compiler *c, const PlumExpr *pattern, const PlumExpr *value,
+                           const PlumTy *ty, bool declare) {
+    UnpackPlan plan = {0};
+    push_unpacked(c, pattern, value, ty, &plan);
+    store_plan(c, &plan, declare);
 }
 
 static void compile_index(Compiler *c, const PlumExpr *e) {
@@ -2898,6 +3076,9 @@ static void compile_expr(Compiler *c, const PlumExpr *e) {
     case PLUM_EXPR_MAP:
         compile_map(c, e);
         return;
+    case PLUM_EXPR_TUPLE:
+        compile_tuple(c, e, e->ty);
+        return;
     case PLUM_EXPR_RANGE:
         return; /* not a value: the checker allows it only where it is used */
     case PLUM_EXPR_LAMBDA:
@@ -3171,6 +3352,18 @@ static void compile_while(Compiler *c, const PlumStmt *s) {
  *   done:  POP (the none)
  *   end:   (break lands here)
  */
+/* `for (k, v) in`, `for i, (a, b) in`: take the item in `var` (and the
+ * second one in var + 1) apart into the pattern's names, each time round. */
+static void unpack_loop_names(Compiler *c, const PlumStmt *s, uint16_t var) {
+    const PlumExpr *patterns[2] = {s->as.for_.first_pattern, s->as.for_.second_pattern};
+    for (int i = 0; i < 2; i++) {
+        if (patterns[i] != NULL) {
+            op1(c, PLUM_OP_GET_LOCAL, (uint16_t)(var + i), patterns[i]->span.line);
+            store_tuple(c, patterns[i], true);
+        }
+    }
+}
+
 static void compile_for_channel(Compiler *c, const PlumStmt *s) {
     uint32_t line = s->span.line;
     int saved = c->fs->next_slot;
@@ -3186,6 +3379,7 @@ static void compile_for_channel(Compiler *c, const PlumStmt *s) {
     size_t done = emit_jump(c, PLUM_OP_JUMP_IF_NONE_KEEP, line);
     op1(c, PLUM_OP_SET_LOCAL, var, line);
     box_if_captured(c, s->symbol, s->span);
+    unpack_loop_names(c, s, var);
     compile_block(c, s->as.for_.body);
     emit_loop(c, loop.start, s->span);
     patch_jump(c, done, s->span);
@@ -3208,7 +3402,8 @@ static void compile_for_each(Compiler *c, const PlumStmt *s) {
         unsupported(c, it->span, "loops over this", 36);
         return;
     }
-    bool two = enumerate || s->as.for_.second != NULL; /* i, x or key, value */
+    bool two = enumerate || s->as.for_.second != NULL ||
+               s->as.for_.second_pattern != NULL; /* i, x or key, value */
     uint32_t line = s->span.line;
     int saved = c->fs->next_slot;
     uint16_t list = new_local(c, NULL, s->span);
@@ -3231,6 +3426,7 @@ static void compile_for_each(Compiler *c, const PlumStmt *s) {
     if (two) {
         box_if_captured(c, s->symbol2, s->span);
     }
+    unpack_loop_names(c, s, var);
     compile_block(c, s->as.for_.body);
     emit_loop(c, loop.start, s->span);
     patch_jump(c, exit_at, s->span);
@@ -3645,6 +3841,10 @@ static void compile_assign(Compiler *c, const PlumStmt *s) {
         compile_field_assign(c, s);
         return;
     }
+    if (target->kind == PLUM_EXPR_TUPLE) {
+        compile_unpack(c, target, s->as.assign.value, target->ty, false); /* (a, b) = (b, a) */
+        return;
+    }
     if (target->kind != PLUM_EXPR_NAME) {
         unsupported(c, target->span, "assigning to this", 36);
         return;
@@ -3690,6 +3890,10 @@ static void compile_stmt(Compiler *c, const PlumStmt *s) {
         op(c, PLUM_OP_POP, line);
         return;
     case PLUM_STMT_DECL: {
+        if (s->as.decl.pattern != NULL) {
+            compile_unpack(c, s->as.decl.pattern, s->as.decl.value, s->as.decl.pattern->ty, true);
+            return;
+        }
         PlumSymbol *sym = s->symbol;
         compile_as(c, s->as.decl.value, sym != NULL ? sym->ty : NULL);
         if (sym != NULL && !sym->global) {
@@ -4012,6 +4216,24 @@ static void compile_echo(Compiler *c, const PlumStmt *s) {
  * With `echo`, a last module that is one expression prints its value.
  * Returns the new <main>, or NULL after errors.
  */
+/* A global slot for each name of a module-level `plant (a, b) = ...`. */
+static void global_pattern(Compiler *c, const PlumExpr *p, PlumDiagList *diags) {
+    for (size_t i = 0; i < p->as.list.count; i++) {
+        const PlumExpr *item = p->as.list.items[i];
+        if (item->kind == PLUM_EXPR_TUPLE) {
+            global_pattern(c, item, diags);
+        } else if (item->kind == PLUM_EXPR_NAME && item->symbol != NULL) {
+            if (c->global_count >= MAX_SLOTS) {
+                plum_diag_error(diags, item->span, "E0602",
+                                "the program has more than 65535 module variables and functions");
+                return;
+            }
+            item->symbol->slot = c->global_count++;
+            item->symbol->has_slot = true;
+        }
+    }
+}
+
 static PlumFunction *compile_program(Compiler *c, const PlumCompileModule *modules, size_t count,
                                      bool echo) {
     size_t errors_before = error_count(modules, count);
@@ -4028,6 +4250,10 @@ static PlumFunction *compile_program(Compiler *c, const PlumCompileModule *modul
         for (size_t i = 0; i < program->count; i++) {
             PlumSymbol *sym = program->stmts[i]->symbol;
             PlumStmtKind k = program->stmts[i]->kind;
+            if (k == PLUM_STMT_DECL && program->stmts[i]->as.decl.pattern != NULL) {
+                /* plant (a, b) = ...: a slot for each name */
+                global_pattern(c, program->stmts[i]->as.decl.pattern, modules[m].diags);
+            }
             if (sym != NULL && (k == PLUM_STMT_DECL || k == PLUM_STMT_BRANCH)) {
                 if (c->global_count >= MAX_SLOTS) {
                     plum_diag_error(modules[m].diags, program->stmts[i]->span, "E0602",

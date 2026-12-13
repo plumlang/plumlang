@@ -412,6 +412,21 @@ drop("{x:{fill}<5}")        # error: the fill can't come from an expression
 drop("{x:<{width}.{p}f}")  # fix: width and precision from variables
 ```
 
+### E0221
+
+A tuple written the wrong way. A tuple has two or more items (spec 3.8):
+`(x)` is just `x` in brackets, so `(x,)` with one item, and `()` with
+none, are mistakes, as a value or as a type. Taking a tuple apart needs
+names, `_` or brackets of them, two or more: `plant (a, 1) = ...` is
+an error. A tuple holds at most 255 items.
+
+```plum
+plant one = (5,)              # error
+plant one = 5                 # fix
+plant (name, 0) = pair        # error: a pattern of names only
+plant (name, _) = pair        # fix
+```
+
 ## Names
 
 ### E0301
@@ -797,6 +812,20 @@ for i in 0..10 step 0 { }         # error
 for i in 0..10 step 2 { }         # fix
 drop(xs[0..10 step 2])            # error
 drop(list(0..10 step 2).map((i) => xs[i]))  # fix
+```
+
+### E0432
+
+A tuple taken apart into the wrong names, or a numbered item that isn't
+there. `plant (a, b) = value` and `for (k, v) in items` need a tuple with
+as many items as there are names (use `_` for an item you don't need),
+and `t.0`, `t.1` work only on a tuple, up to its last item.
+
+```plum
+plant (q, r) = divmod(17, 5, 1)   # error if it gives 3 items
+plant (q, r, _) = divmod3(17, 5)  # fix: '_' for the third
+drop(pair.2)                      # error: a pair has items 0 and 1
+drop(xs.0)                        # error: a list is indexed, xs[0]
 ```
 
 ## Control flow

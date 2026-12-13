@@ -36,6 +36,7 @@ typedef enum PlumTyKind {
     PLUM_TY_KIND,   /* a value of a kind */
     PLUM_TY_JSON,   /* any JSON value: none, bool, numbers, str, lists and maps of them */
     PLUM_TY_HANDLE, /* a resource from the runtime: Listener, Connection, UdpSocket */
+    PLUM_TY_TUPLE,  /* (A, B): two or more values of their own types */
 } PlumTyKind;
 
 typedef struct PlumTyParam {
@@ -59,6 +60,10 @@ struct PlumTy {
         } func;
         PlumSymbol *decl;   /* TREE, TRAIT, KIND */
         const char *handle; /* HANDLE: its name, interned */
+        struct {
+            PlumTy **items;
+            size_t count;
+        } tuple;
     } as;
 };
 
@@ -75,6 +80,8 @@ PlumTy *plum_ty_new(PlumTypes *types, PlumTyKind kind);
 PlumTy *plum_ty_wrap(PlumTypes *types, PlumTyKind kind, PlumTy *elem); /* list[T], T?, ... */
 PlumTy *plum_ty_map(PlumTypes *types, PlumTy *key, PlumTy *value);
 PlumTy *plum_ty_named(PlumTypes *types, PlumTyKind kind, PlumSymbol *decl);
+/* (A, B, ...): the items are copied into the arena. */
+PlumTy *plum_ty_tuple(PlumTypes *types, PlumTy *const *items, size_t count);
 
 /* ERROR, UNKNOWN or NEVER: accepted anywhere, and nothing about it is
  * reported (a never value doesn't arrive, so nothing can go wrong with it). */
@@ -85,7 +92,8 @@ bool plum_ty_equal(const PlumTy *a, const PlumTy *b);
 /*
  * Can a value of type `from` be used where `to` is expected? Equal types,
  * int (or byte) to float, T and none to T?, a tree to its parent trees and
- * traits, and anything loose.
+ * traits, a tuple to a tuple whose items each take its items without a
+ * conversion, and anything loose.
  */
 bool plum_ty_assignable(const PlumTy *from, const PlumTy *to);
 
@@ -101,6 +109,14 @@ bool plum_tree_extends(const PlumSymbol *decl, const PlumSymbol *ancestor);
  */
 typedef PLUM_ARRAY(const PlumSymbol *) PlumLineage;
 void plum_lineage(const PlumSymbol *decl, bool traits_only, PlumLineage *out);
+
+/* Can a value of type `t` be a map key or in a set: int, str, bool, byte,
+ * a kind, or a tuple of them? */
+bool plum_ty_hashable(const PlumTy *t);
+
+/* Can values of type `t` be ordered with < by the VM alone: numbers,
+ * strings, and tuples of them? */
+bool plum_ty_ordered(const PlumTy *t);
 
 /* Write a type as it is spelled in source ("list[str]", "int?") into buf. */
 const char *plum_ty_text(const PlumTy *t, char *buf, size_t size);

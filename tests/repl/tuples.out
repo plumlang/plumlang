@@ -1,0 +1,7 @@
+= (1, "a") : (int, str)
+= (3, 2) : (int, int)
+= 5 : int
+= [1, 2] : list[int]
+= 2 3 : str
+1=x
+2=y

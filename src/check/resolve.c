@@ -277,6 +277,11 @@ static void resolve_type(Resolver *r, PlumType *type) {
         }
         resolve_type(r, type->as.func.result);
         break;
+    case PLUM_TYPE_TUPLE:
+        for (size_t i = 0; i < type->as.tuple.count; i++) {
+            resolve_type(r, type->as.tuple.items[i]);
+        }
+        break;
     case PLUM_TYPE_ERROR:
         break;
     }
@@ -408,6 +413,8 @@ static void bind_pattern_name(Resolver *r, PlumExpr *e) {
     e->symbol = sym;
 }
 
+static void resolve_tuple_item(Resolver *r, PlumExpr *e);
+
 static PlumSymbol *find_case(const Resolver *r, const char *name) {
     void *found = NULL;
     if (plum_map_get(&r->cases, name, strlen(name), &found)) {
@@ -451,6 +458,9 @@ static void resolve_pattern(Resolver *r, PlumExpr *e) {
                         e->as.name);
         return;
     }
+    case PLUM_EXPR_TUPLE:
+        resolve_tuple_item(r, e);
+        return;
     case PLUM_EXPR_CALL: {
         PlumExpr *callee = e->as.call.callee;
         PlumSymbol *c = callee->kind == PLUM_EXPR_NAME ? find_case(r, callee->as.name) : NULL;
@@ -468,6 +478,65 @@ static void resolve_pattern(Resolver *r, PlumExpr *e) {
     default:
         pattern_error(r, e);
         return;
+    }
+}
+
+static void resolve_pattern(Resolver *r, PlumExpr *e);
+
+/*
+ * An item of a tuple pattern, `(0, name) =>`: a name binds the item,
+ * unless it is a kind case or a root constant, which match by value as
+ * they do on their own; anything else is a pattern.
+ */
+static void resolve_tuple_item(Resolver *r, PlumExpr *e) {
+    if (e->kind == PLUM_EXPR_TUPLE) {
+        for (size_t i = 0; i < e->as.list.count; i++) {
+            resolve_tuple_item(r, e->as.list.items[i]);
+        }
+        return;
+    }
+    if (e->kind == PLUM_EXPR_NAME) {
+        PlumSymbol *sym = lookup(r, e->as.name);
+        if (find_case(r, e->as.name) == NULL && (sym == NULL || sym->kind != PLUM_SYM_CONST)) {
+            bind_pattern_name(r, e);
+            return;
+        }
+    }
+    resolve_pattern(r, e);
+}
+
+/* Declare the names of a pattern that takes a tuple apart: `plant (a, b)`
+ * (kind VAR or CONST) or `for (k, v) in` (LOOP). Names a module declared
+ * ahead are only marked as reached. */
+static void declare_pattern(Resolver *r, PlumExpr *e, PlumSymbolKind kind, PlumStmt *s) {
+    for (size_t i = 0; i < e->as.list.count; i++) {
+        PlumExpr *item = e->as.list.items[i];
+        if (item->kind == PLUM_EXPR_TUPLE) {
+            declare_pattern(r, item, kind, s);
+        } else if (item->kind == PLUM_EXPR_NAME) {
+            if (item->symbol != NULL) {
+                item->symbol->defined = true;
+                continue;
+            }
+            PlumSymbol *sym = new_symbol(r, kind, item->as.name, item->span, s);
+            declare(r, sym);
+            item->symbol = sym;
+        }
+    }
+}
+
+static void check_assignable(Resolver *r, const PlumExpr *target);
+
+/* (a, b) = value: each name must be one that can change. */
+static void resolve_tuple_target(Resolver *r, PlumExpr *e) {
+    for (size_t i = 0; i < e->as.list.count; i++) {
+        PlumExpr *item = e->as.list.items[i];
+        if (item->kind == PLUM_EXPR_TUPLE) {
+            resolve_tuple_target(r, item);
+        } else if (item->kind == PLUM_EXPR_NAME) {
+            resolve_name(r, item);
+            check_assignable(r, item);
+        }
     }
 }
 
@@ -525,6 +594,7 @@ static void resolve_expr(Resolver *r, PlumExpr *e) {
         }
         break;
     case PLUM_EXPR_LIST:
+    case PLUM_EXPR_TUPLE:
         for (size_t i = 0; i < e->as.list.count; i++) {
             resolve_expr(r, e->as.list.items[i]);
         }
@@ -772,7 +842,10 @@ static void resolve_stmt(Resolver *r, PlumStmt *s) {
     case PLUM_STMT_DECL: {
         resolve_type(r, s->as.decl.type);
         resolve_expr(r, s->as.decl.value); /* before the name exists: plant x = x + 1 */
-        if (s->symbol != NULL) {
+        if (s->as.decl.pattern != NULL) {
+            declare_pattern(r, s->as.decl.pattern,
+                            s->as.decl.constant ? PLUM_SYM_CONST : PLUM_SYM_VAR, s);
+        } else if (s->symbol != NULL) {
             s->symbol->defined = true; /* declared ahead at module level */
         } else {
             PlumSymbol *sym = new_symbol(r, s->as.decl.constant ? PLUM_SYM_CONST : PLUM_SYM_VAR,
@@ -784,6 +857,10 @@ static void resolve_stmt(Resolver *r, PlumStmt *s) {
     }
     case PLUM_STMT_ASSIGN:
         resolve_expr(r, s->as.assign.value);
+        if (s->as.assign.target->kind == PLUM_EXPR_TUPLE) {
+            resolve_tuple_target(r, s->as.assign.target); /* (a, b) = (b, a) */
+            break;
+        }
         resolve_expr(r, s->as.assign.target);
         check_assignable(r, s->as.assign.target);
         check_task_assign(r, s->as.assign.target);
@@ -828,6 +905,12 @@ static void resolve_stmt(Resolver *r, PlumStmt *s) {
                 declare(r, sym);
                 *slots[i] = sym;
             }
+        }
+        if (s->as.for_.first_pattern != NULL) {
+            declare_pattern(r, s->as.for_.first_pattern, PLUM_SYM_LOOP, s);
+        }
+        if (s->as.for_.second_pattern != NULL) {
+            declare_pattern(r, s->as.for_.second_pattern, PLUM_SYM_LOOP, s);
         }
         resolve_block(r, s->as.for_.body);
         pop(r);
@@ -1097,6 +1180,22 @@ static void add_builtins(Resolver *r) {
     }
 }
 
+/* The names of `plant (a, b) = ...` at module level, declared ahead. */
+static void declare_module_pattern(Resolver *r, PlumExpr *e, PlumStmt *s) {
+    for (size_t i = 0; i < e->as.list.count; i++) {
+        PlumExpr *item = e->as.list.items[i];
+        if (item->kind == PLUM_EXPR_TUPLE) {
+            declare_module_pattern(r, item, s);
+        } else if (item->kind == PLUM_EXPR_NAME) {
+            PlumSymbol *sym = new_symbol(r, s->as.decl.constant ? PLUM_SYM_CONST : PLUM_SYM_VAR,
+                                         item->as.name, item->span, s);
+            sym->defined = false; /* until its line is reached */
+            declare(r, sym);
+            item->symbol = sym;
+        }
+    }
+}
+
 /*
  * Declare every module-level name before resolving anything, so functions,
  * trees, traits and kinds can be used anywhere in the file, and variables
@@ -1108,6 +1207,10 @@ static void declare_module(Resolver *r, const PlumProgram *program) {
         PlumSymbol *sym = NULL;
         switch (s->kind) {
         case PLUM_STMT_DECL:
+            if (s->as.decl.pattern != NULL) {
+                declare_module_pattern(r, s->as.decl.pattern, s);
+                break;
+            }
             sym = new_symbol(r, s->as.decl.constant ? PLUM_SYM_CONST : PLUM_SYM_VAR,
                              s->as.decl.name, s->span, s);
             sym->defined = false; /* until its line is reached */

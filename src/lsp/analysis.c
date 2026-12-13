@@ -490,6 +490,11 @@ static void walk_type(Walk *w, const PlumType *t) {
         }
         walk_type(w, t->as.func.result);
         break;
+    case PLUM_TYPE_TUPLE:
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            walk_type(w, t->as.tuple.items[i]);
+        }
+        break;
     case PLUM_TYPE_ERROR:
         break;
     }
@@ -557,6 +562,7 @@ static void walk_expr(Walk *w, const PlumExpr *e) {
         }
         break;
     case PLUM_EXPR_LIST:
+    case PLUM_EXPR_TUPLE:
         for (size_t i = 0; i < e->as.list.count; i++) {
             walk_expr(w, e->as.list.items[i]);
         }
@@ -716,6 +722,7 @@ static void walk_stmt(Walk *w, const PlumStmt *s) {
         break;
     case PLUM_STMT_DECL:
         visit_name(w, OCC_SYMBOL, s->as.decl.name, start, end, s->symbol, NULL, NULL);
+        walk_expr(w, s->as.decl.pattern); /* plant (a, b): each name has its symbol */
         walk_type(w, s->as.decl.type);
         walk_expr(w, s->as.decl.value);
         break;
@@ -751,7 +758,12 @@ static void walk_stmt(Walk *w, const PlumStmt *s) {
         if (s->as.for_.second != NULL && first >= 0) {
             visit_name(w, OCC_SYMBOL, s->as.for_.second, (size_t)first + 1, end, s->symbol2, NULL,
                        NULL);
+        } else if (s->as.for_.second != NULL && s->as.for_.first_pattern != NULL) {
+            size_t after = span_end(s->as.for_.first_pattern->span, w->m->len);
+            visit_name(w, OCC_SYMBOL, s->as.for_.second, after, end, s->symbol2, NULL, NULL);
         }
+        walk_expr(w, s->as.for_.first_pattern);
+        walk_expr(w, s->as.for_.second_pattern);
         walk_expr(w, s->as.for_.iterable);
         walk_stmt(w, s->as.for_.body);
         break;
@@ -1862,6 +1874,23 @@ static void write_leaf_symbol(PlumJsonWriter *w, const PlumLspLines *lines, cons
     plum_jw_object_end(w);
 }
 
+/* The names of `plant (a, b) = ...`, each a symbol of its own. */
+static void pattern_symbols(PlumJsonWriter *w, PlumLspLines *lines, const PlumModule *m,
+                            const PlumExpr *p, bool constant) {
+    for (size_t i = 0; i < p->as.list.count; i++) {
+        const PlumExpr *item = p->as.list.items[i];
+        if (item->kind == PLUM_EXPR_TUPLE) {
+            pattern_symbols(w, lines, m, item, constant);
+        } else if (item->kind == PLUM_EXPR_NAME) {
+            char tb[256];
+            const char *t =
+                item->symbol != NULL ? type_text(item->symbol->ty, tb, sizeof tb) : NULL;
+            write_leaf_symbol(w, lines, m, item->as.name, constant ? SK_CONSTANT : SK_VARIABLE,
+                              item->span, t);
+        }
+    }
+}
+
 void plum_lsp_document_symbols(PlumJsonWriter *w, const PlumLspAnalysis *a) {
     const PlumModule *m = a->main;
     PlumLspLines lines;
@@ -1872,6 +1901,10 @@ void plum_lsp_document_symbols(PlumJsonWriter *w, const PlumLspAnalysis *a) {
         Buf detail = {0};
         switch (s->kind) {
         case PLUM_STMT_DECL: {
+            if (s->as.decl.pattern != NULL) {
+                pattern_symbols(w, &lines, m, s->as.decl.pattern, s->as.decl.constant);
+                break;
+            }
             char tb[256];
             const char *t = s->symbol != NULL ? type_text(s->symbol->ty, tb, sizeof tb) : NULL;
             write_leaf_symbol(w, &lines, m, s->as.decl.name,
@@ -2157,6 +2190,18 @@ static void scope_function(Items *items, const PlumLspAnalysis *a, const PlumBra
 }
 
 /* The local names visible at `offset` inside `s`. */
+/* The names a pattern declares: `plant (a, b)`, `for (k, v) in`. */
+static void add_pattern(Items *items, const PlumLspAnalysis *a, const PlumExpr *p) {
+    for (size_t i = 0; p != NULL && i < p->as.list.count; i++) {
+        const PlumExpr *item = p->as.list.items[i];
+        if (item->kind == PLUM_EXPR_TUPLE) {
+            add_pattern(items, a, item);
+        } else if (item->kind == PLUM_EXPR_NAME) {
+            add_symbol(items, a, item->symbol);
+        }
+    }
+}
+
 static void scope_stmt(Items *items, const PlumLspAnalysis *a, const PlumStmt *s, size_t offset,
                        int depth) {
     if (s == NULL || depth > 200) {
@@ -2171,6 +2216,7 @@ static void scope_stmt(Items *items, const PlumLspAnalysis *a, const PlumStmt *s
             }
             if (inner->kind == PLUM_STMT_DECL && !contains(inner->span, offset)) {
                 add_symbol(items, a, inner->symbol);
+                add_pattern(items, a, inner->as.decl.pattern);
             }
             if (contains(inner->span, offset)) {
                 scope_stmt(items, a, inner, offset, depth + 1);
@@ -2206,6 +2252,8 @@ static void scope_stmt(Items *items, const PlumLspAnalysis *a, const PlumStmt *s
         if (s->as.for_.body != NULL && contains(s->as.for_.body->span, offset)) {
             add_symbol(items, a, s->symbol);
             add_symbol(items, a, s->symbol2);
+            add_pattern(items, a, s->as.for_.first_pattern);
+            add_pattern(items, a, s->as.for_.second_pattern);
             scope_stmt(items, a, s->as.for_.body, offset, depth + 1);
         }
         break;
@@ -2246,6 +2294,9 @@ static void add_scope(Items *items, const PlumLspAnalysis *a, size_t offset) {
                    s->kind == PLUM_STMT_TREE || s->kind == PLUM_STMT_TRAIT ||
                    s->kind == PLUM_STMT_KIND) {
             add_symbol(items, a, s->symbol);
+            if (s->kind == PLUM_STMT_DECL) {
+                add_pattern(items, a, s->as.decl.pattern);
+            }
         }
     }
     for (size_t i = 0; i < p->count; i++) {
@@ -2405,6 +2456,16 @@ static void add_type_members(Items *items, const PlumLspAnalysis *a, const PlumT
         add_item(items, "send", CK_METHOD, NULL, NULL);
         add_item(items, "receive", CK_METHOD, NULL, NULL);
         add_item(items, "close", CK_METHOD, NULL, NULL);
+        break;
+    case PLUM_TY_TUPLE:
+        /* its items by number: pair.0, pair.1 */
+        for (size_t i = 0; i < t->as.tuple.count && i < 32; i++) {
+            char number[8], tb[256], detail[300];
+            snprintf(number, sizeof number, "%zu", i);
+            snprintf(detail, sizeof detail, "%s: %s", number,
+                     plum_ty_text(t->as.tuple.items[i], tb, sizeof tb));
+            add_item(items, number, CK_FIELD, detail, NULL);
+        }
         break;
     default:
         break;

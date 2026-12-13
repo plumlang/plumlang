@@ -9,7 +9,9 @@
 #include "util/array.h"
 #include "vm/methods.h"
 
+#include <ctype.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct Checker {
@@ -173,6 +175,14 @@ static PlumTy *from_syntax(Checker *c, const PlumType *type) {
         f->as.func.param_count = n;
         f->as.func.result = from_syntax(c, type->as.func.result);
         return f;
+    }
+    case PLUM_TYPE_TUPLE: {
+        size_t n = type->as.tuple.count;
+        PlumTy **items = plum_arena_alloc_zeroed(c->arena, (n ? n : 1) * sizeof(PlumTy *));
+        for (size_t i = 0; i < n; i++) {
+            items[i] = from_syntax(c, type->as.tuple.items[i]);
+        }
+        return plum_ty_tuple(&c->t, items, n);
     }
     case PLUM_TYPE_ERROR:
         break;
@@ -403,11 +413,10 @@ static PlumTy *list_method(Checker *c, PlumExpr *e, PlumTy *list, const char *na
     case PLUM_METHOD_LIST_SORTED:
     case PLUM_METHOD_LIST_MAX:
     case PLUM_METHOD_LIST_MIN:
-        if (!plum_ty_is_loose(elem) && !plum_ty_is_numeric(elem) && elem->kind != PLUM_TY_STR &&
-            !orderable_object(c, elem)) {
+        if (!plum_ty_ordered(elem) && !orderable_object(c, elem)) {
             plum_diag_error(c->diags, e->span, "E0415",
-                            "%s() orders numbers, strings or objects with compare(), but "
-                            "this list holds %s",
+                            "%s() orders numbers, strings, tuples of them or objects with "
+                            "compare(), but this list holds %s",
                             name, tx(elem, a));
             return NULL;
         }
@@ -742,7 +751,24 @@ static PlumTy *check_field(Checker *c, PlumExpr *e) {
     }
 
     PlumTy *result = NULL;
-    if (t->kind == PLUM_TY_TREE || t->kind == PLUM_TY_TRAIT) {
+    if (isdigit((unsigned char)name[0])) {
+        /* t.0: a tuple's item, by its number */
+        if (t->kind != PLUM_TY_TUPLE) {
+            plum_diag_error(c->diags, e->span, "E0432",
+                            "only a tuple has numbered items, like 'pair.0'; %s has none",
+                            tx(t, a));
+            return c->t.error;
+        }
+        char *end = NULL;
+        unsigned long long i = strtoull(name, &end, 10);
+        if (i >= t->as.tuple.count) {
+            plum_diag_error(c->diags, e->span, "E0432",
+                            "%s has %zu items, numbered from 0; there is no item %s", tx(t, a),
+                            t->as.tuple.count, name);
+            return c->t.error;
+        }
+        result = t->as.tuple.items[i];
+    } else if (t->kind == PLUM_TY_TREE || t->kind == PLUM_TY_TRAIT) {
         if (t->kind == PLUM_TY_TREE && is_builtin_error(t->as.decl) &&
             strcmp(name, "message") == 0) {
             result = c->t.str;
@@ -1400,6 +1426,47 @@ static PlumTy *object_operator(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *
  * The type of `left op right`, or an error at `span`. Shared by binary
  * expressions and compound assignment.
  */
+/* Can `==` compare an l and an r? Numbers with numbers, a value with one
+ * of a type it fits, and tuples item by item. */
+static bool comparable(const PlumTy *l, const PlumTy *r) {
+    if (plum_ty_is_loose(l) || plum_ty_is_loose(r)) {
+        return true;
+    }
+    if (l->kind == PLUM_TY_TUPLE && r->kind == PLUM_TY_TUPLE) {
+        if (l->as.tuple.count != r->as.tuple.count) {
+            return false;
+        }
+        for (size_t i = 0; i < l->as.tuple.count; i++) {
+            if (!comparable(l->as.tuple.items[i], r->as.tuple.items[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return (plum_ty_is_numeric(l) && plum_ty_is_numeric(r)) || plum_ty_equal(l, r) ||
+           plum_ty_assignable(l, r) || plum_ty_assignable(r, l);
+}
+
+/* Can `<` order an l and an r: numbers, strings, tuples of them item by item? */
+static bool in_order(const PlumTy *l, const PlumTy *r) {
+    if (plum_ty_is_loose(l) || plum_ty_is_loose(r)) {
+        return true;
+    }
+    if (l->kind == PLUM_TY_TUPLE && r->kind == PLUM_TY_TUPLE) {
+        if (l->as.tuple.count != r->as.tuple.count) {
+            return false;
+        }
+        for (size_t i = 0; i < l->as.tuple.count; i++) {
+            if (!in_order(l->as.tuple.items[i], r->as.tuple.items[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return (plum_ty_is_numeric(l) && plum_ty_is_numeric(r)) ||
+           (l->kind == PLUM_TY_STR && r->kind == PLUM_TY_STR);
+}
+
 static PlumTy *binary_type(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, PlumSpan span) {
     if (plum_ty_is_loose(l) || plum_ty_is_loose(r)) {
         switch (op) {
@@ -1511,8 +1578,7 @@ static PlumTy *binary_type(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, P
         return c->t.error;
     case PLUM_TOK_EQ_EQ:
     case PLUM_TOK_BANG_EQ:
-        if ((plum_ty_is_numeric(l) && plum_ty_is_numeric(r)) || plum_ty_equal(l, r) ||
-            plum_ty_assignable(l, r) || plum_ty_assignable(r, l)) {
+        if (comparable(l, r)) {
             return c->t.boolean;
         }
         plum_diag_error(c->diags, span, "E0403",
@@ -1523,9 +1589,15 @@ static PlumTy *binary_type(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, P
     case PLUM_TOK_LESS_EQ:
     case PLUM_TOK_GREATER:
     case PLUM_TOK_GREATER_EQ:
-        if ((plum_ty_is_numeric(l) && plum_ty_is_numeric(r)) ||
-            (l->kind == PLUM_TY_STR && r->kind == PLUM_TY_STR)) {
+        if (in_order(l, r)) {
             return c->t.boolean;
+        }
+        if (l->kind == PLUM_TY_TUPLE || r->kind == PLUM_TY_TUPLE) {
+            plum_diag_error(c->diags, span, "E0403",
+                            "can't order %s and %s with '%s'; tuples are ordered item by item, "
+                            "and each pair of items must be numbers or strings",
+                            tx(l, a), tx(r, b), opt);
+            return c->t.error;
         }
         plum_diag_error(c->diags, span, "E0403",
                         "can't order %s and %s with '%s'; both sides must be numbers or both "
@@ -1657,6 +1729,20 @@ static PlumTy *unify(Checker *c, PlumTy *a, PlumTy *b) {
     if (plum_ty_assignable(a, b)) {
         return b;
     }
+    if (a->kind == PLUM_TY_TUPLE && b->kind == PLUM_TY_TUPLE &&
+        a->as.tuple.count == b->as.tuple.count) {
+        /* (1, none) and (none, 2): (int?, int?), when neither needs changing */
+        size_t n = a->as.tuple.count;
+        PlumTy **items = plum_arena_alloc_zeroed(c->arena, n * sizeof(PlumTy *));
+        for (size_t i = 0; i < n; i++) {
+            items[i] = unify(c, a->as.tuple.items[i], b->as.tuple.items[i]);
+            if (items[i] == NULL) {
+                return NULL;
+            }
+        }
+        PlumTy *u = plum_ty_tuple(&c->t, items, n);
+        return plum_ty_assignable(a, u) && plum_ty_assignable(b, u) ? u : NULL;
+    }
     if (a->kind == PLUM_TY_NONE) {
         return plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, b);
     }
@@ -1709,6 +1795,26 @@ static PlumTy *check_list(Checker *c, PlumExpr *e, PlumTy *expected) {
     return plum_ty_wrap(&c->t, PLUM_TY_LIST, elem);
 }
 
+/* (a, b): with an expected tuple type of as many items, each item is
+ * checked against its own, so (1, "a") can be a (float, str?). */
+static PlumTy *check_tuple(Checker *c, PlumExpr *e, PlumTy *expected) {
+    size_t n = e->as.list.count;
+    if (expected != NULL && expected->kind == PLUM_TY_OPTIONAL) {
+        expected = expected->as.elem;
+    }
+    const PlumTy *want =
+        expected != NULL && expected->kind == PLUM_TY_TUPLE && expected->as.tuple.count == n
+            ? expected
+            : NULL;
+    PlumTy **items = plum_arena_alloc_zeroed(c->arena, (n ? n : 1) * sizeof(PlumTy *));
+    for (size_t i = 0; i < n; i++) {
+        PlumTy *w = want != NULL ? want->as.tuple.items[i] : NULL;
+        PlumTy *t = check_expr(c, e->as.list.items[i], w);
+        items[i] = w != NULL && plum_ty_assignable(t, w) ? w : t;
+    }
+    return plum_ty_tuple(&c->t, items, n);
+}
+
 static PlumTy *check_map(Checker *c, PlumExpr *e, PlumTy *expected) {
     if (expected != NULL && expected->kind == PLUM_TY_JSON) {
         expected = plum_ty_map(&c->t, c->t.str, c->t.json); /* a JSON object */
@@ -1734,11 +1840,11 @@ static PlumTy *check_map(Checker *c, PlumExpr *e, PlumTy *expected) {
         if (key == NULL) {
             key = k;
             value = v;
-            if (!plum_ty_is_loose(k) && k->kind != PLUM_TY_INT && k->kind != PLUM_TY_STR &&
-                k->kind != PLUM_TY_BOOL && k->kind != PLUM_TY_BYTE && k->kind != PLUM_TY_KIND) {
+            if (!plum_ty_hashable(k)) {
                 char a[TYBUF];
                 plum_diag_error(c->diags, entry->key->span, "E0402",
-                                "map keys must be int, str, bool, byte or a kind, not %s",
+                                "map keys must be int, str, bool, byte, a kind or a tuple of "
+                                "them, not %s",
                                 tx(k, a));
             }
             continue;
@@ -1970,6 +2076,25 @@ static void check_pattern(Checker *c, PlumExpr *p, PlumTy *subject) {
     if (p->kind == PLUM_EXPR_WILDCARD) {
         return;
     }
+    if (p->kind == PLUM_EXPR_NAME && p->symbol != NULL && p->symbol->kind == PLUM_SYM_BINDING) {
+        p->symbol->ty = subject; /* a name in a tuple pattern: (0, y) => */
+        p->ty = subject;
+        return;
+    }
+    if (p->kind == PLUM_EXPR_TUPLE) {
+        size_t n = p->as.list.count;
+        bool fits = subject->kind == PLUM_TY_TUPLE && subject->as.tuple.count == n;
+        if (!fits && !plum_ty_is_loose(subject)) {
+            plum_diag_error(c->diags, p->span, "E0417",
+                            "this pattern is a tuple of %zu items, but the match is on %s", n,
+                            tx(subject, a));
+        }
+        for (size_t i = 0; i < n; i++) {
+            check_pattern(c, p->as.list.items[i], fits ? subject->as.tuple.items[i] : c->t.error);
+        }
+        p->ty = subject;
+        return;
+    }
     PlumSymbol *cs_sym = p->kind == PLUM_EXPR_NAME   ? p->symbol
                          : p->kind == PLUM_EXPR_CALL ? p->as.call.callee->symbol
                                                      : NULL;
@@ -2176,6 +2301,9 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
     case PLUM_EXPR_MAP:
         t = check_map(c, e, expected);
         break;
+    case PLUM_EXPR_TUPLE:
+        t = check_tuple(c, e, expected);
+        break;
     case PLUM_EXPR_UNARY:
         t = check_unary(c, e);
         break;
@@ -2306,8 +2434,88 @@ static void check_unused(Checker *c, const PlumExpr *e) {
                     "function like drop(...)");
 }
 
+/* The names of a pattern that takes a tuple apart, all of type `t`
+ * (after an error). */
+static void bind_loose(PlumExpr *p, PlumTy *t) {
+    for (size_t i = 0; i < p->as.list.count; i++) {
+        PlumExpr *item = p->as.list.items[i];
+        if (item->kind == PLUM_EXPR_TUPLE) {
+            bind_loose(item, t);
+        } else if (item->kind == PLUM_EXPR_NAME && item->symbol != NULL) {
+            item->symbol->ty = t;
+        }
+    }
+}
+
+/*
+ * Give the names of a pattern that takes a tuple of type `t` apart their
+ * types: `plant (a, b) = pair`, `for (k, v) in pairs`. The value must be
+ * a tuple of as many items, and each nested pattern a tuple in its turn.
+ */
+static void bind_tuple(Checker *c, PlumExpr *p, PlumTy *t) {
+    char a[TYBUF];
+    size_t n = p->as.list.count;
+    p->ty = t;
+    if (plum_ty_is_loose(t)) {
+        bind_loose(p, c->t.error);
+        return;
+    }
+    if (t->kind == PLUM_TY_OPTIONAL && t->as.elem->kind == PLUM_TY_TUPLE) {
+        plum_diag_error(c->diags, p->span, "E0408",
+                        "this may be none (it is %s); check it with 'if plant' before taking "
+                        "it apart",
+                        tx(t, a));
+        bind_loose(p, c->t.error);
+        return;
+    }
+    if (t->kind != PLUM_TY_TUPLE) {
+        plum_diag_error(c->diags, p->span, "E0432",
+                        "only a tuple can be taken apart into names, but this is %s", tx(t, a));
+        bind_loose(p, c->t.error);
+        return;
+    }
+    if (t->as.tuple.count != n) {
+        plum_diag_error(c->diags, p->span, "E0432",
+                        "%s has %zu items, but %zu names take it apart%s", tx(t, a),
+                        t->as.tuple.count, n,
+                        n < t->as.tuple.count ? "; write '_' for an item you don't need" : "");
+        bind_loose(p, c->t.error);
+        return;
+    }
+    for (size_t i = 0; i < n; i++) {
+        PlumExpr *item = p->as.list.items[i];
+        PlumTy *it = t->as.tuple.items[i];
+        item->ty = it;
+        if (item->kind == PLUM_EXPR_TUPLE) {
+            bind_tuple(c, item, it);
+        } else if (item->kind == PLUM_EXPR_NAME && item->symbol != NULL) {
+            if (it->kind == PLUM_TY_NONE) {
+                plum_diag_error(c->diags, item->span, "E0409",
+                                "can't tell the type of '%s' from none; give the tuple's type, "
+                                "like ': (str?, int)'",
+                                item->as.name);
+                it = c->t.error;
+            }
+            item->symbol->ty = it;
+        }
+    }
+}
+
 static void check_decl(Checker *c, PlumStmt *s) {
     PlumSymbol *sym = s->symbol;
+    if (s->as.decl.pattern != NULL) {
+        /* plant (a, b) = pair */
+        PlumTy *declared = s->as.decl.type != NULL ? from_syntax(c, s->as.decl.type) : NULL;
+        PlumTy *value = c->t.error;
+        if (s->as.decl.value != NULL) {
+            value = check_expr(c, s->as.decl.value, declared);
+        }
+        if (declared != NULL && !plum_ty_assignable(value, declared)) {
+            mismatch(c, s->as.decl.value->span, declared, value);
+        }
+        bind_tuple(c, s->as.decl.pattern, declared != NULL ? declared : value);
+        return;
+    }
     PlumTy *declared = s->as.decl.type != NULL ? from_syntax(c, s->as.decl.type) : NULL;
     PlumTy *value = c->t.error;
     if (s->as.decl.value != NULL) {
@@ -2342,8 +2550,22 @@ static void check_decl(Checker *c, PlumStmt *s) {
 
 static void check_assign(Checker *c, PlumStmt *s) {
     PlumExpr *target = s->as.assign.target;
-    PlumTy *tt = check_expr(c, target, NULL);
     PlumTokenKind op = s->as.assign.op;
+    if (target->kind == PLUM_EXPR_TUPLE) {
+        /* (a, b) = (b, a): the value must fit the names' types, item by item */
+        PlumTy *want = check_expr(c, target, NULL);
+        PlumTy *vt = check_expr(c, s->as.assign.value, want);
+        if (!plum_ty_is_loose(vt) && vt->kind != PLUM_TY_TUPLE) {
+            char a[TYBUF];
+            plum_diag_error(c->diags, s->as.assign.value->span, "E0432",
+                            "only a tuple can be taken apart into names, but this is %s",
+                            tx(vt, a));
+        } else if (!plum_ty_assignable(vt, want)) {
+            mismatch(c, s->as.assign.value->span, want, vt);
+        }
+        return;
+    }
+    PlumTy *tt = check_expr(c, target, NULL);
     if (target->kind == PLUM_EXPR_INDEX && target->as.index.object->ty != NULL &&
         target->as.index.object->ty->kind == PLUM_TY_STR) {
         /* s[i] = ...: a str is a value that never changes (3.1) */
@@ -2446,13 +2668,20 @@ static void check_for(Checker *c, PlumStmt *s) {
         }
         callee->ty = c->t.unknown;
         iterable->ty = list;
+        bool pair = s->as.for_.second != NULL || s->as.for_.second_pattern != NULL;
         if (s->symbol != NULL) {
-            s->symbol->ty = s->as.for_.second != NULL ? c->t.integer : elem;
+            s->symbol->ty = pair ? c->t.integer : elem;
         }
         if (s->symbol2 != NULL) {
             s->symbol2->ty = elem;
         }
-        if (s->as.for_.second == NULL) {
+        if (s->as.for_.first_pattern != NULL) {
+            bind_tuple(c, s->as.for_.first_pattern, pair ? c->t.integer : elem);
+        }
+        if (s->as.for_.second_pattern != NULL) {
+            bind_tuple(c, s->as.for_.second_pattern, elem);
+        }
+        if (!pair) {
             plum_diag_error(c->diags, s->span, "E0412",
                             "enumerate() gives a position and an item: write 'for i, x in "
                             "items.enumerate()', or 'for x in items' for the items alone");
@@ -2464,7 +2693,7 @@ static void check_for(Checker *c, PlumStmt *s) {
     c->step_ok = iterable;
     PlumTy *it = check_expr(c, iterable, NULL);
     PlumTy *first = c->t.unknown, *second = NULL;
-    bool two = s->as.for_.second != NULL;
+    bool two = s->as.for_.second != NULL || s->as.for_.second_pattern != NULL;
     char a[TYBUF];
     switch (it->kind) {
     case PLUM_TY_RANGE:
@@ -2510,6 +2739,12 @@ static void check_for(Checker *c, PlumStmt *s) {
     }
     if (s->symbol2 != NULL) {
         s->symbol2->ty = second;
+    }
+    if (s->as.for_.first_pattern != NULL) {
+        bind_tuple(c, s->as.for_.first_pattern, first);
+    }
+    if (s->as.for_.second_pattern != NULL) {
+        bind_tuple(c, s->as.for_.second_pattern, second);
     }
     check_stmt(c, s->as.for_.body);
 }

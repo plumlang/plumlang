@@ -27,6 +27,22 @@ static uint64_t hash_key(const PlumTable *t, PlumValue key) {
             const PlumString *s = plum_as_string(key);
             return plum_siphash(t->seed, s->chars, s->len);
         }
+        if (plum_as_obj(key)->type == PLUM_OBJ_TUPLE) {
+            /* the items' hashes, mixed in order; a key's tuples nest no
+             * deeper than its type is written */
+            const PlumTuple *tuple = plum_as_tuple(key);
+            unsigned char mix[16];
+            uint64_t h = tuple->len;
+            for (uint32_t i = 0; i < tuple->len; i++) {
+                uint64_t item = hash_key(t, tuple->items[i]);
+                for (int k = 0; k < 8; k++) {
+                    mix[k] = (unsigned char)(h >> (8 * k));
+                    mix[8 + k] = (unsigned char)(item >> (8 * k));
+                }
+                h = plum_siphash(t->seed, mix, sizeof mix);
+            }
+            return h;
+        }
         break;
     default:
         break;

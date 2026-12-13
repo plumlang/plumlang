@@ -317,6 +317,20 @@ static bool put_plain(Buf *b, PlumValue v, bool quote_strings, const PlumTextHoo
         put(b, "]", 1);
         return true;
     }
+    case PLUM_OBJ_TUPLE: {
+        const PlumTuple *t = plum_as_tuple(v);
+        put(b, "(", 1);
+        for (uint32_t i = 0; i < t->len; i++) {
+            if (i > 0) {
+                put(b, ", ", 2);
+            }
+            if (!put_plain(b, t->items[i], true, hook, depth + 1)) {
+                return false;
+            }
+        }
+        put(b, ")", 1);
+        return true;
+    }
     case PLUM_OBJ_MAP: {
         /* {"a": 1} and {:} for maps, set([1, 2]) for sets, in insertion order */
         PlumTable *t = plum_as_table(v);
