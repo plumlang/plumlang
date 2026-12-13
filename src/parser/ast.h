@@ -79,6 +79,7 @@ typedef enum PlumExprKind {
     PLUM_EXPR_IF,       /* if c { a } else { b } */
     PLUM_EXPR_TRY,      /* try expr */
     PLUM_EXPR_SPAWN,    /* spawn call */
+    PLUM_EXPR_THROW,    /* throw expr, used as a value: its type is never */
     PLUM_EXPR_MATCH,    /* match x { pattern => ... } */
     PLUM_EXPR_WILDCARD, /* _ in a pattern */
     PLUM_EXPR_ERROR,    /* stands in for an expression that failed to parse */
@@ -192,7 +193,7 @@ struct PlumExpr {
             PlumExpr *then;
             PlumExpr *otherwise; /* NULL without else */
         } if_;
-        PlumExpr *inner; /* TRY, SPAWN */
+        PlumExpr *inner; /* TRY, SPAWN, THROW */
         struct {
             PlumExpr *subject;
             PlumMatchArm *arms;

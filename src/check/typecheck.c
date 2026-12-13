@@ -977,7 +977,7 @@ static PlumTy *call_builtin_func(Checker *c, PlumExpr *call, const char *name) {
     /* exit */
     p[0] = (PlumTyParam){plum_intern_cstr(c->names, "code"), c->t.integer, true};
     check_args(c, call, "exit()", p, 1);
-    return c->t.none;
+    return c->t.never; /* the program ends here */
 }
 
 /* int(x), float(x), str(x), byte(x), set(list) */
@@ -2027,6 +2027,9 @@ static PlumTy *check_match(Checker *c, PlumExpr *e, PlumTy *expected) {
         PlumTy *t;
         if (arm->body->kind == PLUM_STMT_EXPR) {
             t = check_expr(c, arm->body->as.expr, expected);
+        } else if (arm->body->kind == PLUM_STMT_THROW) {
+            check_stmt(c, arm->body); /* `else => throw E()`: fits any arm's type */
+            t = c->t.never;
         } else {
             check_stmt(c, arm->body);
             is_value = false;
@@ -2040,6 +2043,17 @@ static PlumTy *check_match(Checker *c, PlumExpr *e, PlumTy *expected) {
         }
     }
     return is_value && result != NULL ? result : c->t.none;
+}
+
+/* What `throw` (a statement or a value) throws must be an error. */
+static void check_thrown(Checker *c, PlumExpr *e) {
+    PlumTy *t = check_expr(c, e, NULL);
+    if (!plum_ty_is_loose(t) && !is_error_tree(t)) {
+        char a[TYBUF];
+        plum_diag_error(c->diags, e->span, "E0413",
+                        "only errors can be thrown, like ValueError(\"...\"); this is %s",
+                        tx(t, a));
+    }
 }
 
 /* Does a value of this type hold a tree object (which tasks can't share)? */
@@ -2236,6 +2250,10 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
                 : plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, inner);
         break;
     }
+    case PLUM_EXPR_THROW:
+        check_thrown(c, e->as.inner);
+        t = c->t.never;
+        break;
     case PLUM_EXPR_SPAWN:
         t = plum_ty_wrap(&c->t, PLUM_TY_TASK, check_expr(c, e->as.inner, NULL));
         check_spawn_args(c, e->as.inner);
@@ -2583,16 +2601,9 @@ static void check_stmt(Checker *c, PlumStmt *s) {
     case PLUM_STMT_RETURN:
         check_return(c, s);
         break;
-    case PLUM_STMT_THROW: {
-        PlumTy *t = check_expr(c, s->as.expr, NULL);
-        if (!plum_ty_is_loose(t) && !is_error_tree(t)) {
-            char a[TYBUF];
-            plum_diag_error(c->diags, s->as.expr->span, "E0413",
-                            "only errors can be thrown, like ValueError(\"...\"); this is %s",
-                            tx(t, a));
-        }
+    case PLUM_STMT_THROW:
+        check_thrown(c, s->as.expr);
         break;
-    }
     case PLUM_STMT_TRY:
         check_stmt(c, s->as.try_.body);
         for (size_t i = 0; i < s->as.try_.catch_count; i++) {
@@ -2818,6 +2829,7 @@ static bool uses_self(const PlumExpr *e) {
                uses_self(e->as.if_.otherwise);
     case PLUM_EXPR_TRY:
     case PLUM_EXPR_SPAWN:
+    case PLUM_EXPR_THROW:
         return uses_self(e->as.inner);
     default:
         return false;

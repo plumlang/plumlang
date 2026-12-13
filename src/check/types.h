@@ -16,6 +16,7 @@
 typedef enum PlumTyKind {
     PLUM_TY_ERROR,   /* an expression that already failed: accepted everywhere, never reported */
     PLUM_TY_UNKNOWN, /* not checked yet (Stage 5 features): accepted everywhere */
+    PLUM_TY_NEVER,   /* throw and exit(): no value ever arrives, so it fits any type */
     PLUM_TY_NONE,
     PLUM_TY_BOOL,
     PLUM_TY_INT,
@@ -64,7 +65,8 @@ struct PlumTy {
 /* The shared basic types. */
 typedef struct PlumTypes {
     PlumArena *arena;
-    PlumTy *error, *unknown, *none, *boolean, *integer, *floating, *str, *byte, *range, *json;
+    PlumTy *error, *unknown, *never, *none, *boolean, *integer, *floating, *str, *byte, *range,
+        *json;
 } PlumTypes;
 
 void plum_types_init(PlumTypes *types, PlumArena *arena);
@@ -74,7 +76,8 @@ PlumTy *plum_ty_wrap(PlumTypes *types, PlumTyKind kind, PlumTy *elem); /* list[T
 PlumTy *plum_ty_map(PlumTypes *types, PlumTy *key, PlumTy *value);
 PlumTy *plum_ty_named(PlumTypes *types, PlumTyKind kind, PlumSymbol *decl);
 
-/* ERROR or UNKNOWN: accepted anywhere, and nothing about it is reported. */
+/* ERROR, UNKNOWN or NEVER: accepted anywhere, and nothing about it is
+ * reported (a never value doesn't arrive, so nothing can go wrong with it). */
 bool plum_ty_is_loose(const PlumTy *t);
 bool plum_ty_is_numeric(const PlumTy *t); /* int, float, byte */
 bool plum_ty_equal(const PlumTy *a, const PlumTy *b);

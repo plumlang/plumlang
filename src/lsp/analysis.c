@@ -638,6 +638,7 @@ static void walk_expr(Walk *w, const PlumExpr *e) {
         break;
     case PLUM_EXPR_TRY:
     case PLUM_EXPR_SPAWN:
+    case PLUM_EXPR_THROW:
         walk_expr(w, e->as.inner);
         break;
     case PLUM_EXPR_MATCH:
@@ -2135,6 +2136,7 @@ static void scope_expr(Items *items, const PlumLspAnalysis *a, const PlumExpr *e
         break;
     case PLUM_EXPR_SPAWN:
     case PLUM_EXPR_TRY:
+    case PLUM_EXPR_THROW:
         scope_expr(items, a, e->as.inner, offset, depth + 1);
         break;
     default:

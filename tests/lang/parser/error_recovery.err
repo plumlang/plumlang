@@ -1,6 +1,6 @@
-tests/lang/parser/error_recovery.plum:6:21: error[E0201]: expected an expression, found 'throw'
- 6 |         "+" => a ?? throw ValueError("no value")
-   |                     ^~~~~
+tests/lang/parser/error_recovery.plum:6:21: error[E0201]: expected an expression, found 'return'
+ 6 |         "+" => a ?? return 1
+   |                     ^~~~~~
 tests/lang/parser/error_recovery.plum:12:9: error[E0210]: 'plant x' needs a value: plant x = ...
 12 | plant x 5
    |         ^

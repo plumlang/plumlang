@@ -309,6 +309,10 @@ so they rarely need writing.
 | `byte` | integers 0 to 255 | For binary data, in `list[byte]` |
 | `none` | the single value `none` | The type of functions that return nothing |
 
+`throw` used as a value and `exit()` have the type *never*: no value ever
+arrives, so it fits wherever any type is expected (section 10.2). It can't
+be written as an annotation.
+
 ### 3.2 Conversions
 
 There is exactly one implicit conversion: **an `int` becomes a `float`**
@@ -849,7 +853,7 @@ These are always available without `seed`:
 | `int`, `float`, `str`, `byte` | conversions (section 3.2) |
 | `type_of(x) -> str` | the type's name, for messages and debugging |
 | `assert(cond: bool, message: str = "")` | throw an `AssertError` if `cond` is `bad` |
-| `exit(code: int = 0)` | end the program |
+| `exit(code: int = 0) -> never` | end the program; usable as a value of any type (10.2) |
 | `freeze(x)` | a frozen copy of `x`, which every worker can read at once (planned for 3.0, section 12.7) |
 
 `drop` is an ordinary function, not a statement: it is always called with
@@ -1190,6 +1194,28 @@ running `finally` blocks.
 
 Rethrowing a caught error with `throw e` keeps the place it was first
 thrown, so the stack trace still points at the real problem.
+
+`throw` is also an expression, of the type *never* (3.1): it never gives
+a value, so it is accepted wherever a value of any type is expected:
+after `??`, as an `if` branch or a `match` arm, as the body of a `=>`
+function or lambda, and as an argument. `exit(code)` is the same.
+
+```plum
+plant t = tokens.peek() ?? throw CalcError("unexpected end")
+
+branch apply(op: str, a: float, b: float) -> float => match op {
+    "+" => a + b
+    else => throw CalcError("unknown operator {op}")
+}
+
+plant port = given ?? exit(2)
+```
+
+A `throw` expression takes everything after it: `a ?? throw E("x") + y`
+throws `E("x") + y`. The error and its stack trace name the line of the
+`throw`. A statement whose value has the type never, like
+`plant x = throw E()`, ends the path as a `throw` statement does: code
+after it never runs (W0501), and a function needs no `return` after it.
 
 `try` is also an expression that turns an error into `none`:
 

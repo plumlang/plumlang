@@ -398,12 +398,19 @@ try {
 } catch e: IndexError {
     drop("caught {type_of(e)}")
 }
+
+# throw (and exit()) is also a value that fits any type
+branch half(n: int) -> int => if n % 2 == 0 { n // 2 } else { throw ValueError("{n} is odd") }
+plant ages = {"ada": 36}
+plant age = ages.get("ada") ?? throw KeyError("no ada")
+drop(half(age))
 ```
 
 ```output
 missing: config.txt
 done
 caught IndexError
+18
 ```
 
 Built-in error trees: `Error` (the base, with `message`), `ValueError`,

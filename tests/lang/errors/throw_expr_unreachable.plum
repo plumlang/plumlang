@@ -1,0 +1,20 @@
+# command: check
+# exit: 0
+# A value of type never (a throw, exit()) ends the path: what follows it
+# never runs.
+branch first(xs: list[int]) -> int {
+    plant v: int = throw ValueError("no")
+    drop("after")
+    return v
+}
+
+branch code(x: int?) -> int {
+    plant v = x ?? exit(2)
+    return v
+}
+
+branch stop() -> int {
+    exit(1)
+}
+
+drop(first([]), code(1), stop())

@@ -819,6 +819,15 @@ static PlumExpr *parse_prefix(PlumParser *p) {
         e->as.inner = inner;
         return e;
     }
+    case PLUM_TOK_THROW: {
+        /* throw as a value: `x ?? throw E()`, `else => throw E()`. It takes
+         * the whole expression after it, as a statement throw does. */
+        advance(p);
+        PlumExpr *inner = plum_parse_expr(p);
+        PlumExpr *e = new_expr(p, PLUM_EXPR_THROW, join(tok->span, inner->span));
+        e->as.inner = inner;
+        return e;
+    }
     case PLUM_TOK_SPAWN: {
         advance(p);
         PlumExpr *inner = parse_prec(p, PREC_POSTFIX);
