@@ -1,0 +1,4 @@
+tests/lang/modules/lib/limits.plum:6:5: warning[W0502]: 'spare' is never used; remove it, or start its name with '_' to keep it
+6 |     plant spare = 0
+  |     ^~~~~~~~~~~~~~~
+1 warning

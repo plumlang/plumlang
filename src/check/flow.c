@@ -344,9 +344,12 @@ static void walk_expr(Flow *f, const PlumExpr *e) {
     }
 }
 
+/* A local variable never used. Not a module's own variables and
+ * constants: other modules may import them (spec 9), and a name starting
+ * with '_' is private and would break them (#284). */
 static void warn_unused(Flow *f, const PlumStmt *s) {
     const PlumSymbol *sym = s->symbol;
-    if (sym != NULL && !sym->used && sym->name[0] != '_') {
+    if (sym != NULL && !sym->used && !sym->global && sym->name[0] != '_') {
         plum_diag_warning(f->diags, s->span, "W0502",
                           "'%s' is never used; remove it, or start its name with '_' to keep it",
                           sym->name);

@@ -1,0 +1,8 @@
+# module: public constants and variables that only importers use (#284)
+root MAX_ITEMS = 10
+plant default_name = "plum"
+
+branch clamp(n: int) -> int {
+    plant spare = 0
+    return if n > MAX_ITEMS { MAX_ITEMS } else { n }
+}

@@ -869,8 +869,10 @@ or after a statement whose value has the type never (spec 10.2), like
 
 ### W0502
 
-A variable that is declared but never used. Remove it, or start its name
-with `_` to say it is unused on purpose.
+A local variable that is declared but never used. Remove it, or start its
+name with `_` to say it is unused on purpose. A module's own variables and
+`root` constants (at the top of a file) aren't reported: other modules may
+import them, and a leading `_` would make them private (spec 9).
 
 ## Compiling
 
