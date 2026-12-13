@@ -1457,7 +1457,9 @@ static int start_item(Md *p, Node *container) {
     } else {
         size_t d = 0;
         while (d < len && d < 10 && s[d] >= '0' && s[d] <= '9') {
-            start = start * 10 + (s[d] - '0');
+            if (d < 9) { /* a tenth digit makes it no list item */
+                start = start * 10 + (s[d] - '0');
+            }
             d++;
         }
         if (d == 0 || d > 9 || d >= len || (s[d] != '.' && s[d] != ')') ||
