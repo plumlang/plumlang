@@ -118,6 +118,7 @@ plum run --mem-stats program.plum   # report how much memory the program used
 | [Packages](docs/orchard.md) | Orchard: `plum add`, `plum.toml`, `plum.lock`, publishing, and the registry's formats. |
 | [Testing](docs/test.md) | `plum test`: writing tests, running them, and reading the report. |
 | [Language server](docs/lsp.md) | `plum lsp`: what editors get, and how to set it up in each. |
+| [pre-commit](docs/pre-commit.md) | The `plum-fmt` and `plum-check` hooks, and a sample `.pre-commit-config.yaml`. |
 | [Playground](docs/playground.md) | Plumlang in the browser: `make wasm`, the npm package [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang), and the JavaScript API for embedding it. |
 
 The same documentation, with a guided tour, is published at [plum.elixpo.com](https://plum.elixpo.com/docs/).
@@ -179,6 +180,7 @@ calling Plumlang ready for production; the whole roadmap is
 | **Highlighting on the web** | [highlightjs-plum](https://github.com/plumlang/highlightjs-plum) for highlight.js (npm `@plumlang/highlightjs-plum`, listed in highlight.js's [supported languages](https://github.com/highlightjs/highlight.js/blob/main/SUPPORTED_LANGUAGES.md)) and [pygments-plum](https://github.com/plumlang/pygments-plum) for Pygments, Sphinx and MkDocs (PyPI `pygments-plum`). |
 | **In JavaScript** | [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang) on npm: run, check and format Plumlang in Node or the browser (WebAssembly). |
 | **CI** | [setup-plum](https://github.com/plumlang/setup-plum): `uses: plumlang/setup-plum@v1` installs a verified `plum` in GitHub Actions. |
+| **pre-commit** | `plum-fmt` and `plum-check` hooks for [pre-commit](https://pre-commit.com), from the release after 2.3.0; see [docs/pre-commit.md](docs/pre-commit.md). |
 | **Packages** | [Orchard](https://plum.elixpo.com/packages/), the package index: `plum add`, `plum publish`. |
 | **Examples** | Plumlang on [Rosetta Code](https://rosettacode.org/wiki/Category:Plumlang), starting with [Hello world](https://rosettacode.org/wiki/Hello_world/Text#Plumlang) and [FizzBuzz](https://rosettacode.org/wiki/FizzBuzz#Plumlang); listed on [PLDB](https://pldb.io/concepts/plumlang.html). |
 

@@ -17,6 +17,7 @@ Format for a new entry:
 ## Unreleased
 
 - **Packaging**: the Docker Hub image is `elixpo/plumlang` (it was to be `plumlang/plum`); `ghcr.io/plumlang/plum` is unchanged.
+- **Tools**: pre-commit hooks `plum-fmt` and `plum-check` (`.pre-commit-hooks.yaml`, docs/pre-commit.md).
 ## v2.3.0 — 2026-11-26
 
 Plumlang 2.3.0 is the fast-VM release. The type checker already knows every
