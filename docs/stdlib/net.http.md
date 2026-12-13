@@ -138,6 +138,16 @@ name, a cookie) can't add headers of its own or split a response in two
 
 Encode text before it goes in a header, for example with `url.encode`.
 
+### Switching protocols
+
+A `Response` with status 101 and a function in its `upgrade` field
+(`((Connection) -> none)?`) switches the connection to another protocol:
+the server sends the response's headers (checked as above, with no
+`content-length`), then calls `upgrade(conn)` in the connection's task
+and stops reading HTTP requests on it; the connection is closed when the
+function returns, and its error is logged like a handler's.
+[`websocket.handler`](websocket.md#the-server) is built on it.
+
 ## The client
 
 | Call | |

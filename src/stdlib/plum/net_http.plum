@@ -46,6 +46,9 @@ tree Response {
     headers: map[str, str] = {:}                 # a repeated header: its last value
     error: Error? = none                         # a 500's error that a handler didn't catch; never sent
     repeated_headers: map[str, list[str]] = {:}  # the earlier values of repeated headers
+    # A 101 Switching Protocols response's new protocol: the server sends
+    # the response, then hands the connection to it (websocket.handler).
+    upgrade: ((Connection) -> none)? = none
 
     branch header(name: str) -> str? => self.headers.get(name.lower())
     # Every value of a header, in order (several set-cookie lines); [] if there is none.
@@ -79,6 +82,7 @@ tree Response {
 }
 
 branch reason(status: int) -> str => match status {
+    101 => "Switching Protocols"
     200 => "OK"
     201 => "Created"
     204 => "No Content"
@@ -91,6 +95,7 @@ branch reason(status: int) -> str => match status {
     404 => "Not Found"
     405 => "Method Not Allowed"
     413 => "Payload Too Large"
+    426 => "Upgrade Required"
     500 => "Internal Server Error"
     501 => "Not Implemented"
     503 => "Service Unavailable"
@@ -319,13 +324,15 @@ branch read_body(conn: Connection, headers: map[str, str], timeout: float, to_en
 }
 
 # Each header a line, a repeated one a line per value; a ValueError (and
-# nothing sent) if a name or value could split the message.
+# nothing sent) if a name or value could split the message. A message
+# without a body (a 101) can leave out its content-length.
 branch write_message(
     conn: Connection,
     first_line: str,
     headers: map[str, str],
     body: str,
     repeated: map[str, list[str]] = {:},
+    with_length: bool = good,
 ) {
     check_headers(headers, repeated)
     plant lines = [first_line]
@@ -337,7 +344,9 @@ branch write_message(
             lines.push("{name}: {value}")
         }
     }
-    lines.push("content-length: {body.byte_len()}")
+    if with_length {
+        lines.push("content-length: {body.byte_len()}")
+    }
     conn.write(lines.join("\r\n") + "\r\n\r\n" + body)
 }
 
@@ -556,6 +565,12 @@ tree Server {
                 )
                 req.body = read_body(conn, headers, IDLE_SECONDS, bad)
                 plant res = self.handle(req)
+                if plant takeover = res.upgrade {
+                    if res.status == 101 {
+                        self.switch(conn, req, res, takeover)
+                        break
+                    }
+                }
                 plant keep = words[2] == "HTTP/1.1" and (headers.get("connection") ?? "").lower() != "close"
                 plant out = res.headers
                 out["connection"] = if keep { "keep-alive" } else { "close" }
@@ -577,6 +592,23 @@ tree Server {
             # a client that went away, sent nonsense or took too long: done with it
         }
         conn.close()
+    }
+
+    # Send a 101 response, then give the connection to the new protocol,
+    # which has it until it returns; its error is logged like a handler's.
+    branch switch(conn: Connection, req: Request, res: Response, takeover: (Connection) -> none) {
+        plant out = res.headers
+        if not ("server" in out) {
+            out["server"] = "plum"
+        }
+        write_message(conn, "HTTP/1.1 101 Switching Protocols", out, "", res.repeated_headers, bad)
+        try {
+            takeover(conn)
+        } catch e {
+            if self.log_errors {
+                io_log("http: {req}: {type_of(e)}: {e.message}")
+            }
+        }
     }
 
     # Take connections on l, each served by a task of its own. (Over TLS,
