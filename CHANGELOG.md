@@ -16,7 +16,6 @@ Format for a new entry:
 
 ## Unreleased
 
-- **Changed**: `==` and `!=` between an optional object and an object (`T?` and `T`, or `T?` and `T?`) of a tree with `equals` call `equals`, as `T == T` does; `none` equals only `none`. They compared identity, so `find(1) == C(1)` was `bad` when `equals` said the two were equal (spec 8, #283).
 - **Changed**: assigning to a part of a string (`s[0] = "P"`, `s[0..2] += "x"`, `names[0][0] = "A"`) is error E0304 from `plum check` as well as `plum run`, with a hint to build a new string; `plum check` accepted it and `plum run` reported it as E0601, not supported yet (#268).
 - **Orchard**: `plum publish` in a package below the top of its git repository puts the package's directory in the publish link and suggests the tag `NAME-vVERSION`, so one repository can hold many packages (`--directory DIR` and `--tag TAG` choose others; docs/orchard.md, "Several packages in one repository").
 - **Packaging**: the Docker Hub image is `elixpo/plumlang` (it was to be `plumlang/plum`); `ghcr.io/plumlang/plum` is unchanged.
@@ -28,6 +27,7 @@ Format for a new entry:
 - **Language**: `max()` and `min()` give a list's largest and smallest item as `T?` (numbers, strings, or objects by `compare()`), `max_by(key)` / `min_by(key)` the item with the largest or smallest key, and `sum()` the total of an `int`, `byte` or `float` list; int overflow in `sum()` is an `OverflowError` (#200).
 - **Stdlib**: `str.is_upper()`, `is_lower()` and `is_alnum()` (ASCII, like `is_alpha`), `"A".code()` for a character's code point, and `str.from_code(65)`, called on the type, for the character of one, without `seed utf8` (#201).
 - **Changed**: `join` making a text longer than a `str` can hold throws `ValueError`, as spec 11.4 says; it threw `IndexError` (#198).
+- **Changed**: `==` and `!=` between an optional object and an object (`T?` and `T`, or `T?` and `T?`) of a tree with `equals` call `equals`, as `T == T` does; `none` equals only `none`. They compared identity, so `find(1) == C(1)` was `bad` when `equals` said the two were equal (spec 8, #283).
 - **Changed**: `Json.at(-1)` gives null like any index out of range; it gave the last item before. Write `j.at(j.len() - 1)` (#199).
 - **Language**: raw strings `r"..."` and `r"""..."""`: no escapes and no interpolation, for regular expressions, JSON and Windows paths (spec 2.6, with the alternatives considered) (#197).
 - **Language**: `match` arms may be separated by commas, so a short match fits on one line: `match t { Name(n) => n, else => "" }`; a trailing comma is allowed. `plum fmt` keeps a one-line match on one line when it fits in 100 characters and has no block arms, and otherwise puts one arm per line (#192).
