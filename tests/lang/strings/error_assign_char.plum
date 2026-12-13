@@ -1,0 +1,8 @@
+# command: check
+# Strings never change: check rejects assigning to a part of one, as run does.
+plant s = "plum"
+s[0] = "P"
+s[0..2] += "x"
+plant names = ["ada"]
+names[0][0] = "A"
+s = "P" + s[1..len(s)]

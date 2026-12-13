@@ -1,0 +1,10 @@
+tests/lang/strings/error_assign_char.plum:4:1: error[E0304]: can't change part of a string: strings don't change; build a new one, like s = s[0..i] + "x" + s[i + 1..len(s)]
+4 | s[0] = "P"
+  | ^~~~
+tests/lang/strings/error_assign_char.plum:5:1: error[E0304]: can't change part of a string: strings don't change; build a new one, like s = s[0..i] + "x" + s[i + 1..len(s)]
+5 | s[0..2] += "x"
+  | ^~~~~~~
+tests/lang/strings/error_assign_char.plum:7:1: error[E0304]: can't change part of a string: strings don't change; build a new one from slices and '+', and assign it in place of the old one
+7 | names[0][0] = "A"
+  | ^~~~~~~~~~~
+3 errors
