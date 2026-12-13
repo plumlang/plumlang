@@ -1,0 +1,81 @@
+# mime: types from names and back, building multipart/form-data and
+# parsing it (our own bodies, and ones as browsers and curl send them),
+# and every error.
+seed mime
+
+# ---- types and extensions
+for name in ["photo.JPG", "site/index.html", "C:\\docs\\report.pdf", "archive.tar.gz", ".png", "png", "PNG",
+             "app.wasm", "data.json", "style.css", "main.plum", "README", "dir/.bashrc", "file.", "", "x.unknownext"] {
+    drop(name, "->", mime.type_of(name) ?? "none")
+}
+for t in ["image/jpeg", "IMAGE/PNG", "text/html; charset=utf-8", " application/json ", "text/plain",
+          "application/octet-stream", "video/mp4", "font/woff2", "application/x-nothing", ""] {
+    drop(t, "->", mime.extension(t) ?? "none")
+}
+
+# ---- build
+plant parts: list[map[str, str]] = [
+    {"name": "title", "data": "Hello, world"},
+    {"name": "file", "filename": "notes.txt", "data": "line 1\r\nline 2\n"},
+    {"name": "avatar", "filename": "me.png", "content_type": "image/x-custom", "data": "\0PNG"},
+    {"name": "odd \"name\"\r\n", "filename": "blob", "data": ""},
+]
+plant body = mime.build_multipart(parts, "XyZ")
+drop(body.replace("\r\n", "⏎\n"))
+drop(mime.build_multipart([], "b") == "--b--\r\n")
+
+# ---- parse what was built
+plant back = mime.parse_multipart(body, "multipart/form-data; boundary=XyZ")
+drop(len(back))
+for p in back {
+    drop(p)
+}
+drop(back[1]["data"] == "line 1\r\nline 2\n", back[2]["data"] == "\0PNG")
+
+# ---- new_boundary: random, valid, round-trips
+plant b1 = mime.new_boundary()
+drop(len(b1), b1.starts_with("PlumFormBoundary"), b1 != mime.new_boundary())
+drop(mime.parse_multipart(mime.build_multipart(parts, b1), "multipart/form-data; boundary=" + b1) == back)
+
+# ---- parse bodies as browsers and curl send them: a preamble and an
+# epilogue, a quoted boundary, header case, filename* (RFC 8187), extra
+# headers, a part without a type
+plant browser = "This is the preamble.\r\n--abc 123\r\ncontent-disposition: form-data; name=\"a\"\r\n\r\nfirst\r\n--abc 123\r\nContent-Disposition: form-data; name=\"up\"; filename=\"x.txt\"; filename*=UTF-8''%C3%A9t%C3%A9.txt\r\nContent-Type: text/plain\r\nX-Extra: ignored\r\n\r\n--not the boundary\r\n--abc 123--\r\nepilogue"
+for p in mime.parse_multipart(browser, "Multipart/Form-Data; charset=utf-8; boundary=\"abc 123\"") {
+    drop(p)
+}
+plant curl = "--------------------------d74496d66958873e\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\nv\r\n--------------------------d74496d66958873e--\r\n"
+drop(mime.parse_multipart(curl, "multipart/form-data; boundary=------------------------d74496d66958873e"))
+drop(mime.parse_multipart("--b\r\nContent-Disposition: form-data; name=e\r\n\r\n\r\n--b--", "multipart/form-data;boundary=b"))
+drop(mime.parse_multipart("--b--", "multipart/form-data; boundary=b"))
+
+# ---- every error
+branch fails(what: () -> str) {
+    try {
+        drop("no error:", what())
+    } catch e: ValueError {
+        drop("ValueError:", e.message)
+    } catch e: ParseError {
+        drop("ParseError:", e.message)
+    }
+}
+fails(() => mime.build_multipart([{"name": "a"}], ""))
+fails(() => mime.build_multipart([{"name": "a"}], "x".repeat(71)))
+fails(() => mime.build_multipart([{"name": "a"}], "ends in space "))
+fails(() => mime.build_multipart([{"name": "a"}], "bad\nboundary"))
+fails(() => mime.build_multipart([{"data": "a"}], "b"))
+fails(() => mime.build_multipart([{"name": "a", "size": "3"}], "b"))
+fails(() => mime.build_multipart([{"name": "a", "data": "x--bx"}], "b"))
+fails(() => mime.build_multipart([{"name": "a", "content_type": "text/plain\r\nX: y"}], "b"))
+fails(() => str(mime.parse_multipart("", "text/plain")))
+fails(() => str(mime.parse_multipart("", "multipart/form-data")))
+fails(() => str(mime.parse_multipart("", "multipart/form-data; boundary=")))
+fails(() => str(mime.parse_multipart("no boundary here", "multipart/form-data; boundary=b")))
+fails(() => str(mime.parse_multipart("--b\r\nContent-Disposition: form-data; name=a\r\n\r\nno end", "multipart/form-data; boundary=b")))
+fails(() => str(mime.parse_multipart("--b\r\nContent-Disposition: form-data; name=a\r\n", "multipart/form-data; boundary=b")))
+fails(() => str(mime.parse_multipart("--b\r\nno colon here\r\n\r\nx\r\n--b--", "multipart/form-data; boundary=b")))
+fails(() => str(mime.parse_multipart("--b\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--", "multipart/form-data; boundary=b")))
+fails(() => str(mime.parse_multipart("--b\r\nContent-Disposition: attachment; name=a\r\n\r\nx\r\n--b--", "multipart/form-data; boundary=b")))
+fails(() => str(mime.parse_multipart("--b\nContent-Disposition: form-data; name=a\n\nx\n--b--", "multipart/form-data; boundary=b")))
+fails(() => str(mime.parse_multipart("--b\r\nContent-Disposition: form-data; name=a\r\n\r\nx\r\n--b", "multipart/form-data; boundary=b")))
+fails(() => str(mime.parse_multipart("--bX\r\n", "multipart/form-data; boundary=b")))

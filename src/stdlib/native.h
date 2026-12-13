@@ -213,5 +213,6 @@ extern const PlumNativeModule plum_module_decimal_core; /* plum.decimal, interna
 extern const PlumNativeModule plum_module_html;
 extern const PlumNativeModule plum_module_zone; /* plum.zone, internal: under datetime */
 extern const PlumNativeModule plum_module_process; /* plum.process, internal: under process */
+extern const PlumNativeModule plum_module_mime;
 
 #endif /* PLUM_STDLIB_NATIVE_H */
