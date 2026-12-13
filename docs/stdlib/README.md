@@ -52,6 +52,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`html`](html.md) | escape text for HTML; unescape every named and numeric character reference |
 | [`mime`](mime.md) | media types and file extensions; multipart/form-data bodies |
 | [`yaml`](yaml.md) | read and write YAML: a safe subset of YAML 1.2 into maps and lists |
+| [`xml`](xml.md) | read and write XML 1.0 with namespaces, safely: no DTDs, no entity expansion |
 
 `plum stdlib` lists every module's functions with their signatures, and
 `plum stdlib math` one module's (`plum stdlib list` the methods of lists). The reference table on each page is

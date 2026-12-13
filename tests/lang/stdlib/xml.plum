@@ -1,0 +1,120 @@
+# xml: documents read into trees (elements, attributes, text, CDATA,
+# namespaces), the helpers that find things in them, stringify with
+# escaping and indentation, round trips, and every error, including a
+# billion-laughs document.
+seed xml
+seed fs
+
+# an RSS feed
+plant feed = xml.parse(fs.read("tests/lang/stdlib/xml_files/feed.rss"))
+drop(feed.get("name"), xml.attr(feed, "version"), xml.attr(feed, "missing"))
+plant channel = xml.child(feed, "channel")
+drop(xml.text(xml.child(channel, "title")))
+for item in xml.children(channel, "item") {
+    drop("-", xml.text(xml.child(item, "title")), "by", xml.text(xml.child(item, "dc:creator")))
+    drop("  content:", xml.text(xml.child(item, "encoded")))
+    for cat in xml.children(item, "category") {
+        drop("  category:", xml.text(cat), xml.attr(cat, "domain"))
+    }
+    drop("  creator ns:", xml.child(item, "creator").get("ns"))
+}
+drop(len(xml.children(channel)), xml.child(channel, "nothing").is_null(), xml.text(xml.child(channel, "nothing")))
+
+# an Atom feed: a default namespace, and another inside it
+plant atom = xml.parse(fs.read("tests/lang/stdlib/xml_files/atom.xml"))
+drop(atom.get("name"), atom.get("ns"), xml.attr(atom, "xml:lang"))
+plant entry = xml.child(atom, "entry")
+plant div = xml.child(xml.child(entry, "summary"), "div")
+drop(div.get("ns"), xml.text(div), xml.stringify(div))
+drop(xml.attr(xml.child(entry, "link"), "href"))
+
+# the config itself
+drop(xml.parse("<a x='1' y=\"two\">text<b/>more<!-- gone --><?pi gone?><![CDATA[<raw>]]></a>"))
+drop(xml.parse("<a>  <b> x </b>  </a>"))
+drop(xml.parse("<a>  <b> x </b>  </a>", keep_space: good))
+drop(xml.parse("<a v='line\nbreak\ttab &#10; &#x9;'>&#65;&#x42;&#x1F351; &lt;&gt;&amp;&apos;&quot;</a>"))
+drop(xml.parse("\u{FEFF}<?xml version='1.0' standalone='yes'?>\r\n<!DOCTYPE note SYSTEM \"note.dtd\">\r\n<note>a\r\nb\rc</note>\r\n<!-- after -->\n"))
+drop(xml.parse("<x:a xmlns:x='urn:x' xmlns='urn:d'><b/><c xmlns=''/><x:d x:k='v'/><xml:e/></x:a>"))
+
+# writing
+plant doc: Json = {"name": "note", "attrs": {"lang": "en", "q": "say \"hi\" <now> & 'then'\n"}, "children": [
+    "Tom & Jerry <3 ]]>", {"name": "to", "children": ["Ada"]}, {"name": "empty"}, {"name": "nil", "attrs": none, "children": none}]}
+drop(xml.stringify(doc))
+drop(xml.stringify(xml.parse(xml.stringify(doc))) == xml.stringify(doc))
+plant config: Json = {"name": "config", "children": [{"name": "server", "attrs": {"port": "8080"}, "children": [{"name": "host", "children": ["example.com"]}, {"name": "tls"}]}, {"name": "mixed", "children": ["keep ", {"name": "b", "children": ["this"]}, " as is"]}]}
+drop(xml.stringify(config, 2))
+drop(xml.stringify(config, 4) == xml.stringify(xml.parse(xml.stringify(config, 4)), 4))
+drop(xml.stringify("just <text> & more"), xml.escape("<a href=\"x\">'&'</a>"), xml.escape(""))
+drop(xml.stringify(feed) == xml.stringify(xml.parse(xml.stringify(feed))))
+drop(xml.stringify(xml.parse(xml.stringify(feed, 2))) == xml.stringify(feed))
+
+# what stringify can't write
+plant unwritable: list[Json] = [
+    {"name": "bad name"}, {"name": "a:b:c"}, {"attrs": {:}}, {"name": 1}, {"name": "a", "attrs": {"1x": "v"}},
+    {"name": "a", "attrs": {"k": 1}}, {"name": "a", "attrs": []}, {"name": "a", "children": "text"},
+    {"name": "a", "children": [1]}, {"name": "a", "children": [none]}, {"name": "a", "children": ["bell\u{7}"]}, {"name": "a", "children": ["\u{FFFE}"]},
+    {"name": "a", "attrs": {"k": "\u{0}"}}, [1], none]
+for v in unwritable {
+    try {
+        drop(xml.stringify(v))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+try {
+    drop(xml.stringify(config, 17))
+} catch e: ValueError {
+    drop(e.message)
+}
+
+# every ParseError, with its line and column
+plant invalid = [
+    "", "   ", "text", "<a>", "<a></b>", "<a/><b/>", "<a/>trailing", "<a>&nbsp;</a>", "<a>& x</a>", "<a>&#;</a>",
+    "<a>&#0;</a>", "<a>&#xD800;</a>", "<a>&#x110000;</a>", "<a>&#xFFFE;</a>", "<a b='1' b='2'/>", "<a b=1/>",
+    "<a b/>", "<a b='1'c='2'/>", "<a b='<'/>", "<a b='open/>", "<a", "<1a/>", "<a:b:c/>", "<:a/>", "<a:/>",
+    "<x:a/>", "<a x:b='1'/>", "<a xmlns:p=''/>", "<a xmlns:xmlns='urn:x'/>", "<a xmlns:xml='urn:x'/>",
+    "<a xmlns:p='http://www.w3.org/XML/1998/namespace'/>", "<a><!-- -- --></a>", "<a><!-- open</a>",
+    "<a>]]></a>", "<a><![CDATA[open</a>", "<a>\u{1}</a>", "<a>\u{FFFF}</a>", "<a><?xml version='1.0'?></a>",
+    "<a/><?xml version='1.0'?>", "<a><?pi open</a>", "<a><?pi?></a ", "<?xml version='2.0'?><a/>", "<?xml encoding='UTF-8'?><a/>",
+    "<?xml version='1.0' encoding='latin-1'?><a/>", "<?xml version='1.0' standalone='maybe'?><a/>",
+    "<?xml version='1.0'><a/>", "<!DOCTYPE a [<!ELEMENT a ANY>]><a/>", "<!DOCTYPE a", "<a><!DOCTYPE a></a>",
+    "<a><!foo></a>", "<a></a >x", "<a>text</a><!-- ok --><b/>", "<a>\u{80}\u{9F}ok</a> <", "<a b=\"x\u{FFFF}\"/>",
+]
+for text in invalid {
+    try {
+        drop(xml.parse(text))
+    } catch e: ParseError {
+        drop(e.message)
+    }
+}
+
+# a billion laughs: entity declarations live in a DTD, which xml doesn't read
+plant laughs = """
+    <?xml version="1.0"?>
+    <!DOCTYPE lolz [
+      <!ENTITY lol "lol">
+      <!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">
+      <!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">
+    ]>
+    <lolz>&lol3;</lolz>
+    """
+try {
+    drop(xml.parse(laughs))
+} catch e: ParseError {
+    drop(e.message)
+}
+# nor external entities: there are none to load
+try {
+    drop(xml.parse("<!DOCTYPE a [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><a>&xxe;</a>"))
+} catch e: ParseError {
+    drop(e.message)
+}
+
+# depth: 500 levels are fine, 600 aren't
+plant deep = xml.parse("<a>".repeat(500) + "</a>".repeat(500))
+drop(deep.get("name"))
+try {
+    drop(xml.parse("<a>".repeat(600) + "</a>".repeat(600)))
+} catch e: ParseError {
+    drop(e.message)
+}

@@ -1,0 +1,107 @@
+rss 2.0 none
+Plumlang & friends
+- Plumlang 2.5: Batteries by Ada
+  content: <p>Four new modules & more.</p>
+  creator ns: http://purl.org/dc/elements/1.1/
+- Writing <tags> safely by Grace
+  content: 
+  category: xml tags
+  category: security tags
+  creator ns: http://purl.org/dc/elements/1.1/
+5 good 
+feed http://www.w3.org/2005/Atom en
+http://www.w3.org/1999/xhtml Some bold text. <div xmlns="http://www.w3.org/1999/xhtml">Some <b>bold</b> text.</div>
+http://example.org/2003/12/13/atom03
+{"name": "a", "ns": none, "attrs": {"x": "1", "y": "two"}, "children": ["text", {"name": "b", "ns": none, "attrs": {:}, "children": []}, "more<raw>"]}
+{"name": "a", "ns": none, "attrs": {:}, "children": [{"name": "b", "ns": none, "attrs": {:}, "children": [" x "]}]}
+{"name": "a", "ns": none, "attrs": {:}, "children": ["  ", {"name": "b", "ns": none, "attrs": {:}, "children": [" x "]}, "  "]}
+{"name": "a", "ns": none, "attrs": {"v": "line break tab \n \t"}, "children": ["AB🍑 <>&'\""]}
+{"name": "note", "ns": none, "attrs": {:}, "children": ["a\nb\nc"]}
+{"name": "x:a", "ns": "urn:x", "attrs": {"xmlns:x": "urn:x", "xmlns": "urn:d"}, "children": [{"name": "b", "ns": "urn:d", "attrs": {:}, "children": []}, {"name": "c", "ns": none, "attrs": {"xmlns": ""}, "children": []}, {"name": "x:d", "ns": "urn:x", "attrs": {"x:k": "v"}, "children": []}, {"name": "xml:e", "ns": "http://www.w3.org/XML/1998/namespace", "attrs": {:}, "children": []}]}
+<note lang="en" q="say &quot;hi&quot; &lt;now&gt; &amp; 'then'&#10;">Tom &amp; Jerry &lt;3 ]]&gt;<to>Ada</to><empty/><nil/></note>
+good
+<config>
+  <server port="8080">
+    <host>example.com</host>
+    <tls/>
+  </server>
+  <mixed>keep <b>this</b> as is</mixed>
+</config>
+good
+just &lt;text&gt; &amp; more &lt;a href=&quot;x&quot;&gt;&apos;&amp;&apos;&lt;/a&gt; 
+good
+good
+xml.stringify: 'bad name' isn't a name XML allows
+xml.stringify: 'a:b:c' isn't a name XML allows
+xml.stringify: an element needs a "name" that is a str
+xml.stringify: an element needs a "name" that is a str
+xml.stringify: '1x' isn't an attribute name XML allows
+xml.stringify: an element's "attrs" is a map of str
+xml.stringify: an element's "attrs" is a map of str
+xml.stringify: an element's "children" is a list
+xml.stringify: a node is an element (a map with a "name") or a str, not this
+xml.stringify: a node is an element (a map with a "name") or a str, not null
+xml.stringify: text holds a character XML 1.0 can't hold (a control character, U+FFFE or U+FFFF)
+xml.stringify: text holds a character XML 1.0 can't hold (a control character, U+FFFE or U+FFFF)
+xml.stringify: an attribute value holds a character XML 1.0 can't hold (a control character, U+FFFE or U+FFFF)
+xml.stringify: a node is an element (a map with a "name") or a str, not this
+xml.stringify: a node is an element (a map with a "name") or a str, not null
+xml.stringify: indent must be 0 to 16, not 17
+xml.parse: line 1, column 1: there is no root element
+xml.parse: line 1, column 4: there is no root element
+xml.parse: line 1, column 1: expected the root element
+xml.parse: line 1, column 1: the element <a> has no end tag </a>
+xml.parse: line 1, column 4: </b> doesn't close <a>
+xml.parse: line 1, column 5: a document has one root element; this is a second
+xml.parse: line 1, column 5: text can't come after the root element
+xml.parse: line 1, column 4: the entity '&nbsp;' isn't defined: xml knows only &lt; &gt; &amp; &apos; &quot; and character references (there are no DTDs)
+xml.parse: line 1, column 4: a '&' starts a reference like &amp; (write a lone & as &amp;)
+xml.parse: line 1, column 4: a character reference is &#digits; or &#xhex;
+xml.parse: line 1, column 4: '&#0;' isn't a character XML allows
+xml.parse: line 1, column 4: '&#xD800;' isn't a character XML allows
+xml.parse: line 1, column 4: '&#x110000;' isn't a character XML allows
+xml.parse: line 1, column 4: '&#xFFFE;' isn't a character XML allows
+xml.parse: line 1, column 10: the attribute 'b' is repeated
+xml.parse: line 1, column 6: an attribute's value must be in quotes
+xml.parse: line 1, column 5: expected '=' after the attribute 'b'
+xml.parse: line 1, column 9: expected a space before the attribute
+xml.parse: line 1, column 7: '<' can't be in an attribute value; write &lt;
+xml.parse: line 1, column 6: this attribute value has no closing quote
+xml.parse: line 1, column 1: the tag <a has no closing '>'
+xml.parse: line 1, column 1: expected the root element
+xml.parse: line 1, column 2: 'a:b:c' isn't a name XML namespaces allow (one ':' at most)
+xml.parse: line 1, column 2: ':a' isn't a name XML namespaces allow (one ':' at most)
+xml.parse: line 1, column 2: 'a:' isn't a name XML namespaces allow (one ':' at most)
+xml.parse: line 1, column 2: the namespace prefix 'x' isn't declared
+xml.parse: line 1, column 4: the namespace prefix 'x' isn't declared
+xml.parse: line 1, column 4: a namespace prefix can't be bound to ""
+xml.parse: line 1, column 4: the xmlns prefix and namespace are reserved
+xml.parse: line 1, column 4: the xml prefix belongs to http://www.w3.org/XML/1998/namespace, and only it does
+xml.parse: line 1, column 4: the xml prefix belongs to http://www.w3.org/XML/1998/namespace, and only it does
+xml.parse: line 1, column 9: '--' can't be inside a comment
+xml.parse: line 1, column 4: this comment has no closing '-->'
+xml.parse: line 1, column 4: ']]>' can't be in text; write ]]&gt;
+xml.parse: line 1, column 4: this CDATA section has no closing ']]>'
+xml.parse: line 1, column 4: a control character (byte 1) can't be in XML
+xml.parse: line 1, column 4: U+FFFE and U+FFFF aren't characters XML allows
+xml.parse: line 1, column 4: the XML declaration can only be at the very start
+xml.parse: line 1, column 5: the XML declaration can only be at the very start
+xml.parse: line 1, column 4: this processing instruction has no closing '?>'
+xml.parse: line 1, column 14: expected '>' to end </a>
+xml.parse: line 1, column 1: the XML declaration needs version="1.0"
+xml.parse: line 1, column 1: the XML declaration needs version="1.0"
+xml.parse: line 1, column 1: the encoding 'latin-1' isn't read: give xml.parse UTF-8 text (convert it first)
+xml.parse: line 1, column 1: standalone is "yes" or "no"
+xml.parse: line 1, column 20: expected '?>' to end the XML declaration
+xml.parse: line 1, column 13: DTDs aren't supported: xml doesn't read a DOCTYPE's internal subset (entity declarations and the like), so no entity can expand
+xml.parse: line 1, column 1: this DOCTYPE has no closing '>'
+xml.parse: line 1, column 4: a DOCTYPE can only come before the root element
+xml.parse: line 1, column 4: unexpected '<!'
+xml.parse: line 1, column 9: text can't come after the root element
+xml.parse: line 1, column 23: a document has one root element; this is a second
+xml.parse: line 1, column 13: a document has one root element; this is a second
+xml.parse: line 1, column 8: U+FFFE and U+FFFF aren't characters XML allows
+xml.parse: line 2, column 16: DTDs aren't supported: xml doesn't read a DOCTYPE's internal subset (entity declarations and the like), so no entity can expand
+xml.parse: line 1, column 13: DTDs aren't supported: xml doesn't read a DOCTYPE's internal subset (entity declarations and the like), so no entity can expand
+a
+xml.parse: line 1, column 1537: elements nest more than 512 deep

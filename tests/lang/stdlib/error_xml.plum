@@ -1,0 +1,3 @@
+seed xml
+plant doc = xml.parse("<config>\n  <port>8080</port>\n</confg>\n")
+drop(doc)
