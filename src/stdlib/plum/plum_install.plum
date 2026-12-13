@@ -91,7 +91,7 @@ branch by_install_script(path: str) -> bool {
         dirs.push(local + "/Plumlang")
     }
     for dir in dirs {
-        plant want = same_form(dir)
+        plant want = same_form(pkg.real_path(dir) ?? dir)  # /var is /private/var on macOS
         while want.ends_with("/") {
             want = want[0..len(want) - 1]
         }
