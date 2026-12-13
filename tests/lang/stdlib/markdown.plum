@@ -1,0 +1,61 @@
+# markdown: CommonMark to HTML. A README-like document in safe mode and
+# with raw HTML allowed, each kind of block and inline, what safe mode
+# escapes and drops, entities, line endings, and limits.
+seed markdown
+seed fs
+
+plant readme = fs.read("tests/lang/stdlib/markdown_files/readme.md")
+drop("== safe")
+drop(markdown.to_html(readme))
+drop("== html: good")
+drop(markdown.to_html(readme, html: good))
+
+# blocks
+plant blocks = [
+    "", "plain text", "# h1\n## h2\n###### h6\n####### seven", "Setext\n======\n\nTwo\n---",
+    "    indented code\n\n    more", "~~~\nfenced ~\n~~~", "```python  extra\nprint(1)\n```", "``` \nno info\n```",
+    "> quote\nlazy line\n> > nested", "- a\n- b\n\n- loose", "1. one\n2. two\n\n7) seven", "* [ ] not a task list",
+    "---\n***\n___", "a\n\n\n\nb", "- a\n  - b\n    - c", "1. a\n\n   para\n\n       code", "-\n  foo\n-\n- bar",
+    "| a | b |\n|---|---|\n| 1 | 2 |", "Term\n: not a definition list",
+]
+for text in blocks {
+    drop("--", text.replace("\n", "\\n"))
+    drop(markdown.to_html(text))
+}
+
+# inlines
+plant inlines = [
+    "*em* _em_ **strong** __strong__ ***both*** *a **b** c*", "snake_case_word and 2*3*4",
+    "`code` ``a ` b`` ` spaced `", "\\*not em\\* \\\\ \\` \\a", "[link](/url \"title\") [empty]() [rel](<a b>)",
+    "[ref] [Ref][] [text][ref]\n\n[ref]: /r 'Ref title'", "![alt *em*](/img.png \"t\")", "<https://x.org/a?b=1&c=2> <a@b.co> <not a link>",
+    "&copy; &amp; &#35; &#x1F351; &bogus; &nbsp;|", "line  \nbreak\\\nagain\nsoft", "a ~~strike~~ is an extension",
+    "url www.example.com isn't linked", "[a [nested](/n) b](/outer)", "*unclosed and _mixed*_",
+    "[l](/u\\)x) [m](/u(1)) [s](/ä ö)", "\u{0}zero byte",
+]
+for text in inlines {
+    drop("--", text.replace("\n", "\\n"))
+    drop(markdown.to_html(text))
+}
+
+# raw HTML and unsafe links: escaped and dropped unless html: good
+plant raw = [
+    "<script>alert(1)</script>", "<div>\n*not md*\n</div>", "a <span onclick=\"x()\">b</span> c", "<!-- comment -->",
+    "[x](javascript:alert(1)) [y](JAVASCRIPT:x) [z](vbscript:x) [f](file:///etc/passwd) [d](data:text/html,x)",
+    "![ok](data:image/png;base64,AAAA) ![bad](data:image/svg+xml,x)", "<a href=\"javascript:x\">raw link</a>",
+]
+for text in raw {
+    drop("--", text.replace("\n", "\\n"))
+    drop(markdown.to_html(text))
+    drop(markdown.to_html(text, html: good))
+}
+
+# line endings, tabs, Unicode
+drop(markdown.to_html("a\r\nb\r\n\r\n# c\rd"))
+drop(markdown.to_html("-\tone\n\n\tcode\ttab"))
+drop(markdown.to_html("*ünïcödé* **日本語** [ẞ]\n\n[SS]: /ss"))
+
+# containers nest at most 100 deep; deeper markers are text
+plant deep = markdown.to_html(">".repeat(150) + " deep")
+drop(deep.count("<blockquote>"), deep.contains(">>>"))
+plant brackets = markdown.to_html("[".repeat(10000) + "x" + "]".repeat(10000))
+drop(brackets.byte_len())

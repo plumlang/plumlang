@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0
+#
+# For tools/commonmark/run.py: the Markdown file named on the command line
+# as HTML, with raw HTML passed through (html: good), as the CommonMark
+# specification's examples expect.
+seed markdown
+seed fs
+seed os
+seed io
+
+io.write(markdown.to_html(fs.read(os.args()[0]), html: good))
