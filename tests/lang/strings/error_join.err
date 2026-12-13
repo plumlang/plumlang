@@ -1,0 +1,10 @@
+tests/lang/strings/error_join.plum:4:6: error[E0415]: str has no method 'join'; the list joins its items, so write words.join(", ")
+4 | drop(", ".join(words))
+  |      ^~~~~~~~~
+tests/lang/strings/error_join.plum:5:6: error[E0415]: str has no method 'join'; the list joins its items, so write words.join(sep)
+5 | drop(sep.join(words))
+  |      ^~~~~~~~
+tests/lang/strings/error_join.plum:6:6: error[E0415]: str has no method 'join'; the list joins its items, so write items.join("")
+6 | drop("".join(["x"]))
+  |      ^~~~~~~
+3 errors

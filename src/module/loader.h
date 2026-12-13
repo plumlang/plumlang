@@ -97,6 +97,8 @@ void plum_modules_free(PlumModules *m);
 
 /* The whole file at `path`, NUL-terminated (malloc'd); NULL with *err set. */
 char *plum_read_file(const char *path, size_t *len, int *err);
+/* The same for an open stream, read to its end (standard input). */
+char *plum_read_stream(FILE *f, size_t *len, int *err);
 
 /* `relative` (like "./models/user") from the directory of `from`, with
  * ".plum" added and "." / ".." folded away, into a new string. */

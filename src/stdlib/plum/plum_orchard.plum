@@ -512,10 +512,19 @@ branch lock_fits(direct: map[str, str], entries: list[Locked]) -> bool {
     return good
 }
 
+# "1 package", "2 packages": a count and its noun
+branch count(n: int, noun: str) -> str => if n == 1 { "1 {noun}" } else { "{n} {noun}s" }
+
 branch cmd_install(args: list[str]) {
     if len(args) > 0 {
         throw fail("", "`plum install` takes no arguments", "to add a package, run `plum add NAME`")
     }
+    drop(install_deps())
+}
+
+# Install what plum.toml asks for, from plum.lock when it still fits; the
+# line that says what happened.
+branch install_deps() -> str {
     plant manifest = pkg.manifest(".")
     plant direct = direct_deps(manifest)
     plant project = manifest.get("name").str() ?? "the project"
@@ -523,13 +532,12 @@ branch cmd_install(args: list[str]) {
     if plant locked = entries {
         if lock_fits(direct, locked) {
             plant fetched = install_locked(locked)
-            drop("{len(locked)} packages from plum.lock, {fetched} downloaded")
-            return
+            return "{count(len(locked), "package")} from plum.lock, {fetched} downloaded"
         }
         drop("plum.lock doesn't match plum.toml; resolving again")
     }
     plant chosen = lock_and_install(project, direct, entries)
-    drop("{len(chosen)} packages installed; plum.lock written")
+    return "{count(len(chosen), "package")} installed; plum.lock written"
 }
 
 branch cmd_add(args: list[str]) {
@@ -621,7 +629,7 @@ branch build_bundle(dir: str) -> Bundle {
     plant name = manifest.get("name").str() ?? ""
     plant version = manifest.get("version").str() ?? ""
     if len(direct_deps(manifest)) > 0 and dir == "." {
-        cmd_install([])  # its dependencies, so its files check
+        install_deps()  # its dependencies, so its files check; quietly
     }
     plant paths = package_files(dir, "", []).sorted()
     plant files: map[str, Json] = {:}
@@ -651,7 +659,7 @@ branch build_bundle(dir: str) -> Bundle {
         }
     }
     if errors > 0 {
-        throw fail("E0925", "{errors} errors in the package's files (above)", "fix them; `plum check FILE` shows them too")
+        throw fail("E0925", "{count(errors, "error")} in the package's files (above)", "fix them; `plum check FILE` shows them too")
     }
     # Every object's keys in order, no spaces: the same source, the same bytes.
     plant bundle: map[str, Json] = {"files": files, "format": 1, "name": name, "version": version}
@@ -672,7 +680,7 @@ branch cmd_package(args: list[str]) {
     plant b = build_bundle(".")
     plant file = "{b.name}-{b.version}.plumpkg"
     fs.write(out_dir + "/" + file, b.text)
-    drop("packaged {b.name} {b.version}: {len(b.files)} files, {b.text.byte_len()} bytes")
+    drop("packaged {b.name} {b.version}: {count(len(b.files), "file")}, {b.text.byte_len()} bytes")
     drop("  {out_dir}/{file}")
     drop("  sha256 {hash.sha256(b.text)}")
 }
@@ -733,7 +741,7 @@ branch cmd_publish(args: list[str]) {
     if dir != "" {
         link = link + "&directory=" + dir.url_encode()
     }
-    drop("{b.name} {b.version} is ready: {len(b.files)} files, {b.text.byte_len()} bytes, sha256 {hash.sha256(b.text)}")
+    drop("{b.name} {b.version} is ready: {count(len(b.files), "file")}, {b.text.byte_len()} bytes, sha256 {hash.sha256(b.text)}")
     if dir != "" {
         drop("It is in the directory {dir} of its repository.")
     }
@@ -890,7 +898,7 @@ branch cmd_new(args: list[str]) {
         }
         fs.write(name + "/" + path, text)
     }
-    drop("created {name}/ with {len(files)} files")
+    drop("created {name}/ with {count(len(files), "file")}")
     drop("")
     drop("  cd {name}")
     drop("  plum run .")

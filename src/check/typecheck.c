@@ -35,6 +35,7 @@ typedef struct Checker {
         PlumTy *declared;
     } narrowed[32];
     size_t narrowed_count;
+    const PlumExpr *calling;  /* the call whose callee is being checked, for hints */
 } Checker;
 
 /*
@@ -729,6 +730,34 @@ static bool changes_in_place(const PlumTy *t, const char *name) {
 }
 
 /* a.b: a field, a method, a kind case, or a built-in member. */
+/*
+ * `", ".join(xs)`, Python's way round: in Plumlang the list joins, so the
+ * hint is `xs.join(", ")`, with the program's own names when it can.
+ */
+static void join_hint(Checker *c, const PlumExpr *e) {
+    const PlumExpr *sep = e->as.field.object;
+    const PlumExpr *call = c->calling;
+    const PlumExpr *list = call != NULL && call->as.call.callee == e && call->as.call.arg_count == 1
+                               ? call->as.call.args[0].value
+                               : NULL;
+    const char *list_name = list != NULL ? name_of(list) : NULL;
+    char sep_text[64];
+    if (sep->kind == PLUM_EXPR_STRING && sep->as.str.len < 40 &&
+        memchr(sep->as.str.chars, '"', sep->as.str.len) == NULL &&
+        memchr(sep->as.str.chars, '\\', sep->as.str.len) == NULL &&
+        memchr(sep->as.str.chars, '\n', sep->as.str.len) == NULL) {
+        snprintf(sep_text, sizeof sep_text, "\"%.*s\"", (int)sep->as.str.len, sep->as.str.chars);
+    } else if (name_of(sep) != NULL && strlen(name_of(sep)) < 40) {
+        snprintf(sep_text, sizeof sep_text, "%s", name_of(sep));
+    } else {
+        snprintf(sep_text, sizeof sep_text, "separator");
+    }
+    plum_diag_error(c->diags, e->span, "E0415",
+                    "str has no method 'join'; the list joins its items, so write "
+                    "%s.join(%s)",
+                    list_name != NULL ? list_name : "items", sep_text);
+}
+
 static PlumTy *check_field(Checker *c, PlumExpr *e) {
     PlumExpr *obj = e->as.field.object;
     const char *name = e->as.field.name;
@@ -879,6 +908,10 @@ static PlumTy *check_field(Checker *c, PlumExpr *e) {
         if (fn != NULL && !plum_native_takes_self(fn)) {
             plum_diag_error(c->diags, e->span, "E0415",
                             "%s is called on the type, not on a value: str.%s(...)", name, name);
+            return c->t.error;
+        }
+        if (fn == NULL && strcmp(name, "join") == 0) {
+            join_hint(c, e);
             return c->t.error;
         }
         if (fn == NULL) {
@@ -1438,7 +1471,10 @@ static PlumTy *check_call(Checker *c, PlumExpr *e) {
         return plum_ty_wrap(&c->t, PLUM_TY_CHANNEL, elem);
     }
 
+    const PlumExpr *outer_call = c->calling;
+    c->calling = e;
     PlumTy *f = check_expr(c, callee, NULL);
+    c->calling = outer_call;
     if (plum_ty_is_loose(f)) {
         args_loose(c, e);
         return c->t.unknown;

@@ -13,6 +13,18 @@ drop(fs.exists(dir + "/a.txt"), fs.exists(dir + "/nope"), fs.is_dir(dir), fs.is_
 fs.rename(dir + "/a.txt", dir + "/c.txt")
 fs.make_dir(dir + "/sub")
 drop(fs.list(dir))
+# make_dirs makes the missing ones above, and is fine when they exist (#276)
+fs.make_dirs(dir + "/deep/er/est/")
+fs.make_dirs(dir + "/deep//er")
+drop(fs.is_dir(dir + "/deep/er/est"))
+try {
+    fs.make_dirs(dir + "/c.txt/below")
+} catch e: IOError {
+    drop("IOError: a file is in the way")
+}
+fs.remove(dir + "/deep/er/est")
+fs.remove(dir + "/deep/er")
+fs.remove(dir + "/deep")
 
 for path in [dir + "/missing.txt", dir, ""] {
     try {

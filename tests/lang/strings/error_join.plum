@@ -1,0 +1,6 @@
+# Python's ", ".join(xs): in Plumlang the list joins (E0415 with the hint).
+plant words = ["a", "b"]
+plant sep = "-"
+drop(", ".join(words))
+drop(sep.join(words))
+drop("".join(["x"]))

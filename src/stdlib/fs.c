@@ -4,6 +4,7 @@
 #include "stdlib/native.h"
 
 #include "stdlib/platform.h"
+#include "util/alloc.h"
 #include "util/array.h"
 
 #include <errno.h>
@@ -161,6 +162,46 @@ static bool fs_make_dir(ARGS) {
     return true;
 }
 
+static bool is_separator(char c) {
+#ifdef _WIN32
+    return c == '/' || c == '\\';
+#else
+    return c == '/';
+#endif
+}
+
+/* make_dirs(path): the directory and every missing one above it, like
+ * `mkdir -p`. */
+static bool fs_make_dirs(ARGS) {
+    (void)argc;
+    const char *path = path_of(n, "make_dirs", args[0]);
+    if (path == NULL) {
+        return false;
+    }
+    size_t len = strlen(path);
+    char *buf = plum_alloc(len + 1);
+    memcpy(buf, path, len + 1);
+    for (size_t i = 1; i <= len; i++) {
+        /* each prefix that ends before a separator, then the whole path;
+         * not a root (`/`, `C:\`) or an empty part (`a//b`) */
+        if (i < len && !(is_separator(buf[i]) && !is_separator(buf[i - 1]) && buf[i - 1] != ':')) {
+            continue;
+        }
+        char saved = buf[i];
+        buf[i] = '\0';
+        int err = plum_os_make_dir(buf);
+        if (err != 0 && !(err == EEXIST && plum_os_is_dir(buf))) {
+            bool ok = io_fail(n, "make_dirs", buf, err);
+            plum_free(buf);
+            return ok;
+        }
+        buf[i] = saved;
+    }
+    plum_free(buf);
+    *result = plum_none();
+    return true;
+}
+
 static void add_name(void *ctx, const char *name) {
     plum_list_push((PlumList *)ctx, plum_str_value(name, strlen(name)));
 }
@@ -212,6 +253,8 @@ static const PlumNativeFunction functions[] = {
     {"remove", "(path: str)", fs_remove, "delete a file, or an empty directory"},
     {"rename", "(from: str, to: str)", fs_rename, "move or rename a file or directory"},
     {"make_dir", "(path: str)", fs_make_dir, "make a directory (fine if it already exists)"},
+    {"make_dirs", "(path: str)", fs_make_dirs,
+     "make a directory and every missing one above it (fine if they exist)"},
     {"list", "(path: str) -> list[str]", fs_list, "the names in a directory, sorted"},
     {"temp_dir", "() -> str", fs_temp_dir, "a directory for temporary files"},
 };
