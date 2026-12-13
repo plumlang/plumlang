@@ -196,5 +196,6 @@ extern const PlumNativeModule plum_module_semver;
 extern const PlumNativeModule plum_module_url;
 extern const PlumNativeModule plum_module_toml;
 extern const PlumNativeModule plum_module_crypto;
+extern const PlumNativeModule plum_module_diff;
 
 #endif /* PLUM_STDLIB_NATIVE_H */

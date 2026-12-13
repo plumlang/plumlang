@@ -1,0 +1,4 @@
+# diff: a negative context is an error the program sees.
+seed diff
+
+drop(diff.unified("a\n", "b\n", context: -3))
