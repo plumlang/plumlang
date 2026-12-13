@@ -1,0 +1,147 @@
+# crypto: the published test vectors for every algorithm (each line says
+# where it is from), then seal/open round trips, random bytes, and every
+# error the module throws.
+seed crypto
+seed hash
+seed hex
+
+branch check(name: str, got: str, want: str) {
+    if got == want {
+        drop("ok  ", name)
+    } else {
+        drop("BAD ", name, got, "want", want)
+    }
+}
+
+branch bytes(text: str) -> str => hex.decode(text)
+
+# ---- Hashes: FIPS 180-4 (SHA-1, SHA-2) and FIPS 202 (SHA-3) examples, "abc"
+check("sha1 abc", crypto.digest("abc", "sha1"), "a9993e364706816aba3e25717850c26c9cd0d89d")
+check("sha1 448 bits", crypto.digest("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", "sha1"), "84983e441c3bd26ebaae4aa1f95129e5e54670f1")
+check("sha224 abc", crypto.digest("abc", "sha224"), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7")
+check("sha256 abc", crypto.digest("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+check("sha256 448 bits", crypto.digest("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", "sha256"), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
+check("sha384 abc", crypto.digest("abc", "sha384"), "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7")
+check("sha512 abc", crypto.digest("abc", "sha512"), "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f")
+check("sha3-224 abc", crypto.digest("abc", "sha3-224"), "e642824c3f8cf24ad09234ee7d3c766fc9a3a5168d0c94ad73b46fdf")
+check("sha3-256 abc", crypto.digest("abc", "sha3-256"), "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532")
+check("sha3-384 abc", crypto.digest("abc", "sha3-384"), "ec01498288516fc926459f58e2c6ad8df9b473cb0fc08c2596da7cf0e49be4b298d88cea927ac7f539f1edf228376d25")
+check("sha3-512 abc", crypto.digest("abc", "sha3-512"), "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0")
+# the empty message
+check("sha1 empty", crypto.digest("", "sha1"), "da39a3ee5e6b4b0d3255bfef95601890afd80709")
+check("sha256 empty", crypto.digest(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+check("sha3-256 empty", crypto.digest("", "sha3-256"), "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a")
+# the same as the hash module
+drop(crypto.digest("plum\0") == hash.sha256("plum\0"))
+
+# ---- HMAC: RFC 4231 (SHA-2), RFC 2202 (SHA-1), NIST CSRC example (SHA3-256)
+plant k20 = bytes("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b")
+check("hmac-sha224 4231.1", crypto.hmac(k20, "Hi There", "sha224"), "896fb1128abbdf196832107cd49df33f47b4b1169912ba4f53684b22")
+check("hmac-sha256 4231.1", crypto.hmac(k20, "Hi There"), "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7")
+check("hmac-sha384 4231.1", crypto.hmac(k20, "Hi There", "sha384"), "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6")
+check("hmac-sha512 4231.1", crypto.hmac(k20, "Hi There", "sha512"), "87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854")
+check("hmac-sha256 4231.2", crypto.hmac("Jefe", "what do ya want for nothing?"), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843")
+check("hmac-sha256 4231.6", crypto.hmac(bytes("aa").repeat(131), "Test Using Larger Than Block-Size Key - Hash Key First"), "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54")
+check("hmac-sha1 2202.1", crypto.hmac(k20, "Hi There", "sha1"), "b617318655057264e28bc0b6fb378c8ef146be00")
+plant k32 = bytes("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+check("hmac-sha3-256 nist", crypto.hmac(k32, "Sample message for keylen<blocklen", "sha3-256"), "4fe8e202c4f058e8dddc23d8c34e467343e23555e24fc2f025d598f558f67205")
+# an empty key is padded with zeros, like any short key; a key past PSA's limit is hashed first
+check("hmac empty key", crypto.hmac("", "x"), "4cbc96099a6467ce002461f10549b4898265ebe6188b45efacc44293516e62c4")
+drop(crypto.hmac("", "x") == crypto.hmac("\0", "x"))
+check("hmac 10000-byte key", crypto.hmac("k".repeat(10000), "x"), "2bf062e60f7dc7c70e06d4b2dc7f175cede60c28dc4c89adaac7c3c5139b270c")
+
+# ---- equal
+drop(crypto.equal("", ""), crypto.equal("abc", "abc"), crypto.equal("abc", "abd"), crypto.equal("abc", "ab"), crypto.equal("a\0", "a\0"))
+
+# ---- PBKDF2: RFC 6070 (HMAC-SHA1) and RFC 7914 section 11 (HMAC-SHA256)
+check("pbkdf2-sha1 c=1", hex.encode(crypto.pbkdf2("password", "salt", 1, length: 20, algorithm: "sha1")), "0c60c80f961f0e71f3a9b524af6012062fe037a6")
+check("pbkdf2-sha1 c=2", hex.encode(crypto.pbkdf2("password", "salt", 2, length: 20, algorithm: "sha1")), "ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957")
+check("pbkdf2-sha1 c=4096", hex.encode(crypto.pbkdf2("password", "salt", 4096, length: 20, algorithm: "sha1")), "4b007901b765489abead49d926f721d065a429c1")
+check("pbkdf2-sha1 dkLen=25", hex.encode(crypto.pbkdf2("passwordPASSWORDpassword", "saltSALTsaltSALTsaltSALTsaltSALTsalt", 4096, length: 25, algorithm: "sha1")), "3d2eec4fe41c849b80c8d83662c0e44a8b291a964cf2f07038")
+check("pbkdf2-sha1 nul", hex.encode(crypto.pbkdf2("pass\0word", "sa\0lt", 4096, length: 16, algorithm: "sha1")), "56fa6aa75548099dcc37d7f03425e0c3")
+check("pbkdf2-sha256 7914", hex.encode(crypto.pbkdf2("passwd", "salt", 1, length: 64)), "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783")
+drop(crypto.pbkdf2("pw", "salt", 10).byte_len())
+
+# ---- HKDF: RFC 5869 test cases 1 and 3
+check("hkdf 5869.1", hex.encode(crypto.hkdf(bytes("0b").repeat(22), salt: bytes("000102030405060708090a0b0c"), info: bytes("f0f1f2f3f4f5f6f7f8f9"), length: 42)), "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865")
+check("hkdf 5869.3", hex.encode(crypto.hkdf(bytes("0b").repeat(22), length: 42)), "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8")
+drop(crypto.hkdf("secret").byte_len(), crypto.hkdf("s", length: 1024, algorithm: "sha1").byte_len())
+
+# ---- AES-GCM: test cases from "The Galois/Counter Mode of Operation"
+# (McGrew and Viega), the spec NIST SP 800-38D builds on: open() takes
+# nonce || ciphertext || tag, so each vector is opened as published.
+plant gcm_iv = "cafebabefacedbaddecaf888"
+plant gcm_p = "d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b391aafd255"
+plant gcm_a = bytes("feedfacedeadbeeffeedfacedeadbeefabaddad2")
+plant k128 = bytes("feffe9928665731c6d6a8f9467308308")
+check("aes-128-gcm case 3", hex.encode(crypto.open(k128, bytes(gcm_iv + "42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e091473f5985" + "4d5c2af327cd64a62cf35abd2ba6fab4"))), gcm_p)
+check("aes-128-gcm case 4", hex.encode(crypto.open(k128, bytes(gcm_iv + "42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e091" + "5bc94fbc3221a5db94fae95ae7121a47"), associated: gcm_a)), gcm_p[0..120])
+check("aes-256-gcm case 13", crypto.open(bytes("00").repeat(32), bytes("000000000000000000000000" + "530f8afbc74536b9a963b4f1c4cb738b")), "")
+check("aes-256-gcm case 16", hex.encode(crypto.open(k128 + k128, bytes(gcm_iv + "522dc1f099567d07f47f37a32a84427d643a8cdcbfe5c0c97598a2bd2555d1aa8cb08e48590dbb3da7b08b1056828838c5f61e6393ba7a0abcc9f662" + "76fc6ece0f4e1768cddf8853bb2d551b"), associated: gcm_a)), gcm_p[0..120])
+
+# ---- ChaCha20-Poly1305: RFC 8439 section 2.8.2
+plant cc_key = bytes("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")
+plant cc_sealed = bytes("070000004041424344454647" + "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b6116" + "1ae10b594f09e26a7e902ecbd0600691")
+check("chacha20-poly1305 8439", crypto.open(cc_key, cc_sealed, associated: bytes("50515253c0c1c2c3c4c5c6c7"), cipher: "chacha20-poly1305"), "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.")
+
+# ---- seal and open: round trips, a fresh nonce each time
+plant key = crypto.new_key()
+drop(key.byte_len(), key != crypto.new_key())
+for cipher in ["aes-gcm", "chacha20-poly1305"] {
+    plant a = crypto.seal(key, "attack at dawn 🍑", cipher: cipher)
+    plant b = crypto.seal(key, "attack at dawn 🍑", cipher: cipher)
+    drop(cipher, a.byte_len(), a != b, crypto.open(key, a, cipher: cipher), crypto.open(key, b, cipher: cipher))
+    plant c = crypto.seal(key, "", associated: "user=7", cipher: cipher)
+    drop(c.byte_len(), "[" + crypto.open(key, c, associated: "user=7", cipher: cipher) + "]")
+}
+drop(crypto.open(k128, crypto.seal(k128, "short key")), crypto.open(k128 + "12345678", crypto.seal(k128 + "12345678", "24-byte key")))
+
+# ---- random bytes and tokens
+drop(crypto.random_bytes(0).byte_len(), crypto.random_bytes(1).byte_len(), crypto.random_bytes(1048576).byte_len())
+drop(crypto.random_bytes(32) != crypto.random_bytes(32))
+plant t = crypto.token()
+plant url_safe = good
+for ch in t {
+    if not "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".contains(ch) {
+        url_safe = bad
+    }
+}
+drop(len(t), url_safe, len(crypto.token(1)), len(crypto.token(2)), len(crypto.token(3)), len(crypto.token(1024)), t != crypto.token())
+
+# ---- every error
+branch fails(what: () -> str) {
+    try {
+        drop("no error:", what())
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+
+fails(() => crypto.digest("abc", "md5"))
+fails(() => crypto.digest("abc", "SHA256"))
+fails(() => crypto.hmac("k", "abc", "blake2b"))
+fails(() => crypto.pbkdf2("pw", "salt", 0))
+fails(() => crypto.pbkdf2("pw", "salt", 4294967296))
+fails(() => crypto.pbkdf2("pw", "salt", 1, length: 0))
+fails(() => crypto.pbkdf2("pw", "salt", 1, length: 1025))
+fails(() => crypto.pbkdf2("pw", "salt", 1, algorithm: "sha3"))
+fails(() => crypto.hkdf("s", length: 0))
+fails(() => crypto.hkdf("s", length: 1025))
+fails(() => crypto.random_bytes(-1))
+fails(() => crypto.random_bytes(1048577))
+fails(() => crypto.token(0))
+fails(() => crypto.token(1025))
+fails(() => crypto.seal("short", "x"))
+fails(() => crypto.seal(k128, "x", cipher: "chacha20-poly1305"))
+fails(() => crypto.seal(key, "x", cipher: "aes-cbc"))
+fails(() => crypto.open(key, "x".repeat(27)))
+fails(() => crypto.open("", "x".repeat(40)))
+plant sealed = crypto.seal(key, "secret", associated: "a")
+fails(() => crypto.open(key, sealed))
+fails(() => crypto.open(key, sealed, associated: "b"))
+fails(() => crypto.open(crypto.new_key(), sealed, associated: "a"))
+fails(() => crypto.open(key, sealed, associated: "a", cipher: "chacha20-poly1305"))
+plant h = hex.encode(sealed)
+plant flipped = if h[30] == "0" { "1" } else { "0" }
+fails(() => crypto.open(key, hex.decode(h[0..30] + flipped + h[31..len(h)]), associated: "a"))
+drop(crypto.open(key, sealed, associated: "a"))
