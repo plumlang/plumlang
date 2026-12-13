@@ -1,0 +1,5 @@
+logged: GET /ok gave 200 OK
+200 OK yes none
+logged: GET /boom gave 500 Internal Server Error: ValueError: the handler broke
+500 Internal Server Error Internal Server Error yes
+500 Internal Server Error none a middleware broke

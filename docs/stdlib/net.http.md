@@ -30,7 +30,7 @@ built into the binary.
 | `app.listen_tls(port, cert_file, key_file, host = "0.0.0.0")` | `listen` over HTTPS, with a certificate chain and private key from PEM files |
 | `app.start_tls(port, cert_file, key_file, host = "0.0.0.0") -> int` | `start` over HTTPS |
 | `app.stop()` | stop accepting connections |
-| `app.handle(req) -> Response` | the response to a request, without any network: for tests |
+| `app.handle(req) -> Response` | the response to a request, without any network: for tests. A query in the path (`Request("GET", "/q?a=5")`) is split off into `req.query`, as for a request from the network; entries given in `query` win over the path's |
 | `app.log_errors` | print handlers' errors to standard error (default `good`) |
 
 Patterns match whole paths, part by part: `/users/:id/posts/:post`
@@ -38,6 +38,23 @@ fills `req.params["id"]` and `req.params["post"]`. A path that matches
 no route is 404; one that matches with another method is 405. `HEAD` is
 answered by the `GET` route, without the body. An error a handler doesn't
 catch becomes a 500 response (and is logged).
+
+Middleware sees every response on its way out, the 500 of a handler's
+error too, with the error in the response's `error` field, so a logging
+or metrics middleware counts failures:
+
+```plum
+app.use((req, next) => {
+    plant res = next(req)
+    if plant e = res.error {
+        drop("{req} failed: {type_of(e)}: {e.message}")
+    }
+    return res
+})
+```
+
+An error thrown by a middleware itself is a 500 too, which the middleware
+around it doesn't see.
 
 Connections are kept alive between requests (HTTP/1.1), and closed after
 30 seconds without one. Over HTTPS, each connection's TLS handshake is made
@@ -68,7 +85,8 @@ headers.
 | `http.status(code, message = "")` | just a status, with its reason or `message` as the body |
 | `Response(status, body, headers)` | anything else |
 
-A `Response` has `status`, `body` and `headers`, and `header(name)`,
+A `Response` has `status`, `body`, `headers` and `error` (the `Error?` a
+handler didn't catch, for a 500 made by the server; it is never sent), and `header(name)`,
 `with_header(name, value)` (returns itself, for chaining), `json()` and
 `ok()` (a 2xx status). It prints as `404 Not Found`.
 

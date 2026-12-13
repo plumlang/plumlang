@@ -16,6 +16,8 @@ Format for a new entry:
 
 ## Unreleased
 
+- **Stdlib**: `net.http`: `app.handle(http.Request("GET", "/q?a=5"))` splits the query off the path into `req.query`, as a request from the network has it; it answered 404 (#270).
+- **Changed**: `net.http` middleware sees the 500 response of an error a handler doesn't catch, and the error, in the new `Response.error` field; the error skipped the middleware before, so a logging middleware missed failures. An error thrown by a middleware is still a 500 that the middleware around it doesn't see (#274).
 - **Changed**: assigning to a part of a string (`s[0] = "P"`, `s[0..2] += "x"`, `names[0][0] = "A"`) is error E0304 from `plum check` as well as `plum run`, with a hint to build a new string; `plum check` accepted it and `plum run` reported it as E0601, not supported yet (#268).
 - **Orchard**: `plum publish` in a package below the top of its git repository puts the package's directory in the publish link and suggests the tag `NAME-vVERSION`, so one repository can hold many packages (`--directory DIR` and `--tag TAG` choose others; docs/orchard.md, "Several packages in one repository").
 - **Packaging**: the Docker Hub image is `elixpo/plumlang` (it was to be `plumlang/plum`); `ghcr.io/plumlang/plum` is unchanged.

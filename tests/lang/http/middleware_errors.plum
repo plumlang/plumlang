@@ -1,0 +1,31 @@
+# Middleware sees the 500 of a handler's error, and the error itself (#274).
+seed net.http
+
+plant app = http.server()
+app.log_errors = bad
+app.get("/ok", (req) => http.text("fine"))
+app.get("/boom", (req) => {
+    throw ValueError("the handler broke")
+})
+app.use((req, next) => {
+    plant res = next(req)
+    if plant e = res.error {
+        drop("logged: {req} gave {res}: {type_of(e)}: {e.message}")
+    } else {
+        drop("logged: {req} gave {res}")
+    }
+    return res.with_header("x-seen", "yes")
+})
+app.use((req, next) => {
+    if req.path == "/bad-middleware" {
+        throw KeyError("a middleware broke")
+    }
+    return next(req)
+})
+
+plant ok = app.handle(http.Request("GET", "/ok"))
+drop(ok, ok.header("x-seen"), ok.error)
+plant boom = app.handle(http.Request("GET", "/boom"))
+drop(boom, boom.body, boom.header("x-seen"))
+plant broken = app.handle(http.Request("GET", "/bad-middleware"))
+drop(broken, broken.header("x-seen"), broken.error?.message)

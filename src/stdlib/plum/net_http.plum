@@ -36,6 +36,7 @@ tree Response {
     status: int = 200
     body: str = ""
     headers: map[str, str] = {:}
+    error: Error? = none  # a 500's error that a handler didn't catch; never sent
 
     branch header(name: str) -> str? => self.headers.get(name.lower())
     branch json() -> Json => jsonlib.parse(self.body)
@@ -301,9 +302,18 @@ tree Server {
         self.static_dirs.push(dir)
     }
 
-    # The response to a request: middleware, then the routes.
+    # The response to a request: middleware, then the routes. A path with
+    # "?a=1" has its query split off, as one from the network does.
     branch handle(req: Request) -> Response {
-        plant next: (Request) -> Response = (r) => self.dispatch(r)
+        if plant q = req.path.find("?") {
+            plant query = parse_query(req.path[q + 1..len(req.path)])
+            for k, v in req.query {
+                query[k] = v
+            }
+            req.query = query
+            req.path = req.path[0..q]
+        }
+        plant next: (Request) -> Response = (r) => self.dispatch_or_500(r)
         for i in 0..len(self.middleware) {
             plant m = self.middleware[len(self.middleware) - 1 - i]
             plant inner = next
@@ -312,11 +322,27 @@ tree Server {
         try {
             return next(req)
         } catch e {
-            if self.log_errors {
-                io_log("http: {req}: {type_of(e)}: {e.message}")
-            }
-            return status(500)
+            return self.failed(req, e)  # from a middleware
         }
+    }
+
+    # The routes' response; a handler's error is a 500 that the middleware
+    # sees, with the error in its `error` field.
+    branch dispatch_or_500(req: Request) -> Response {
+        try {
+            return self.dispatch(req)
+        } catch e {
+            return self.failed(req, e)
+        }
+    }
+
+    branch failed(req: Request, e: Error) -> Response {
+        if self.log_errors {
+            io_log("http: {req}: {type_of(e)}: {e.message}")
+        }
+        plant res = status(500)
+        res.error = e
+        return res
     }
 
     branch dispatch(req: Request) -> Response {
