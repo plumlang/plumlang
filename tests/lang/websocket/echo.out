@@ -1,0 +1,31 @@
+s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+good bad good good
+lobby: hello
+lobby: héllo, wörld 🌱
+lobby: 
+<4 bytes> 00ff7f80 good
+125 125 good
+126 126 good
+65535 65535 good
+65536 65536 good
+200000 200000 good
+lobby: after ping
+none 4000 see you bad
+server saw close 4000 ''
+none
+NetError: websocket: the connection is closed
+two: one
+3001  bad
+server saw close 3001 'done here'
+["r0: last 0", "r1: last 1", "r2: last 2", "r3: last 3", "r4: last 4"]
+chat.v1 welcome none 1001 going away
+good welcome
+none 1011
+none 1009 a frame over the size limit
+server: websocket: a frame over the size limit (closed with 1009) [1009]
+small got short good
+ProtocolError: websocket: a message over the limit of 100 bytes (closed with 1009) 1009 1009
+NetError: websocket: a frame over the size limit (closed with 1009)
+NetError: read: timed out good
+quiet: still here
+426 websocket 13

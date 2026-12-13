@@ -1,0 +1,34 @@
+message Hello, then none; close code 1000 '' [client sent 88, 8 bytes]
+message Hello, then none; close code 1005 '' [client sent 88, 6 bytes]
+message none, then none; close code 1005 '' [client sent 88, 6 bytes]
+NetError: websocket: ws://127.0.0.1:PORT/: the server answered 'HTTP/1.1 200 OK', not 101 Switching Protocols
+NetError: websocket: ws://127.0.0.1:PORT/: the server answered 'HTTP/1.1 404 Not Found', not 101 Switching Protocols
+NetError: websocket: ws://127.0.0.1:PORT/: not an HTTP response
+NetError: websocket: ws://127.0.0.1:PORT/: a bad handshake: the wrong sec-websocket-accept
+NetError: websocket: ws://127.0.0.1:PORT/: a bad handshake: no 'upgrade: websocket' header
+NetError: websocket: ws://127.0.0.1:PORT/: a bad handshake: no 'connection: upgrade' header
+NetError: websocket: ws://127.0.0.1:PORT/: a bad handshake: an extension that wasn't asked for
+NetError: websocket: ws://127.0.0.1:PORT/: a bad handshake: the subprotocol 'chat' wasn't offered
+NetError: websocket: ws://127.0.0.1:PORT/: not an HTTP response
+ProtocolError 1002: websocket: a masked frame from the server (closed with 1002) [client sent 88, 38 bytes]
+ProtocolError 1002: websocket: a frame with an unknown opcode (closed with 1002) [client sent 88, 38 bytes]
+ProtocolError 1007: websocket: a text message that isn't UTF-8 (closed with 1007) [client sent 88, 39 bytes]
+NetError: websocket: the connection closed in the middle of a frame
+ProtocolError 1002: websocket: a close frame with a code that can't be sent (closed with 1002) [client sent 88, 52 bytes]
+ProtocolError 1002: websocket: a close frame with a one-byte body (closed with 1002) [client sent 88, 42 bytes]
+message none, then none; close code 1001 'going away' [client sent 88, 8 bytes]
+message none, then none; close code 1005 '' [client sent 88, 6 bytes]
+message none, then none; close code 1006 ''
+message none, then none; close code 1005 '' [client sent 81, 28 bytes]
+ValueError: websocket: only ws:// and wss:// URLs, not 'http://127.0.0.1/'
+ValueError: websocket: only ws:// and wss:// URLs, not '127.0.0.1:80'
+ValueError: websocket: a bad port in 'ws://host:99999/'
+ValueError: websocket: no host in 'ws://:80/'
+ValueError: websocket: a space in the path of 'ws://h/a b': encode it as %20 (url.encode)
+ValueError: websocket: a WebSocket URL can't have a #fragment: 'ws://h/#frag'
+ValueError: websocket: a URL with a CR, LF or NUL character
+ValueError: websocket: the header 'sec-websocket-key' is part of the handshake; connect sets it
+ValueError: websocket: the header 'upgrade' is part of the handshake; connect sets it
+ValueError: the value of header 'x-ok' has a CR, LF or NUL character, which can't be sent
+ValueError: the header name "bad name" isn't valid: use letters, digits and !#$%&'*+-.^_`|~
+NetError: refused

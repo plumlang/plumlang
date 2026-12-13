@@ -1,0 +1,5 @@
+OVER TLS
+good
+1000 bad
+NetError: good
+UNCHECKED

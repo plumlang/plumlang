@@ -55,6 +55,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`xml`](xml.md) | read and write XML 1.0 with namespaces, safely: no DTDs, no entity expansion |
 | [`markdown`](markdown.md) | CommonMark text as HTML, safe for untrusted text by default |
 | [`template`](template.md) | text and HTML from templates: values, loops, conditions and includes, HTML-escaped |
+| [`websocket`](websocket.md) | WebSocket clients and servers (RFC 6455), on `net.http`, written in Plumlang |
 
 `plum stdlib` lists every module's functions with their signatures, and
 `plum stdlib math` one module's (`plum stdlib list` the methods of lists). The reference table on each page is

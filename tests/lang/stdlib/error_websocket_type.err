@@ -1,0 +1,10 @@
+tests/lang/stdlib/error_websocket_type.plum:7:34: error[E0402]: 'on_open' expects (WebSocket) -> none, found (Request) -> none
+ 7 | app.get("/ws", websocket.handler((req: http.Request) => {}))
+   |                                  ^~~~~~~~~~~~~~~~~~~~~~~~~
+tests/lang/stdlib/error_websocket_type.plum:9:9: error[E0402]: 'text' expects str, found int
+ 9 | ws.send(42)
+   |         ^~
+tests/lang/stdlib/error_websocket_type.plum:10:10: error[E0402]: 'code' expects int, found str
+10 | ws.close("normal")
+   |          ^~~~~~~~
+3 errors

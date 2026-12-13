@@ -1,0 +1,4 @@
+# An uncaught error from the websocket module: a URL it does not take.
+seed websocket
+
+websocket.connect("http://example.com/chat")

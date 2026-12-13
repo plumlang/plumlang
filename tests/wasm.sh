@@ -38,7 +38,7 @@ mkdir "$work/blocks" "$work/wasm"
 # (sleeping is limited there), nor a golden test run some other way.
 portable() {
     [ ! -f "$(dirname "$1")/plum.toml" ] &&
-        ! grep -Eq '^seed (fs|net|http|tls|os|process)([. ]|$)|^seed \.|^# (command|module|pending|ignore):' "$1"
+        ! grep -Eq '^seed (fs|net|http|tls|os|process|websocket)([. ]|$)|^seed \.|^# (command|module|pending|ignore):' "$1"
 }
 
 list="$work/list"

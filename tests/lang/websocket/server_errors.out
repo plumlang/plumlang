@@ -1,0 +1,59 @@
+HTTP/1.1 101 Switching Protocols ["upgrade: websocket", "connection: Upgrade", "sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="]
+hello 81026f6b880203e8
+message text 'Hello' closed 1000 ''
+fragments 8a017081026f6b81026f6b8800
+  message text 'fragmented'
+  message binary '<2 bytes>'
+  closed 1005 ''
+unmasked 882303ea616e20756e6d61736b6564206672616d652066726f6d2074686520636c69656e74
+  ProtocolError 1002: websocket: an unmasked frame from the client (closed with 1002)
+bad utf-8 882103ef612074657874206d65737361676520746861742069736e2774205554462d38
+  ProtocolError 1007: websocket: a text message that isn't UTF-8 (closed with 1007)
+bad utf-8 across fragments 882103ef612074657874206d65737361676520746861742069736e2774205554462d38
+  ProtocolError 1007: websocket: a text message that isn't UTF-8 (closed with 1007)
+unknown opcode 3 882003ea61206672616d65207769746820616e20756e6b6e6f776e206f70636f6465
+  ProtocolError 1002: websocket: a frame with an unknown opcode (closed with 1002)
+unknown opcode 11 882003ea61206672616d65207769746820616e20756e6b6e6f776e206f70636f6465
+  ProtocolError 1002: websocket: a frame with an unknown opcode (closed with 1002)
+reserved bit 883a03ea61206672616d65207769746820726573657276656420626974732073657420286e6f20657874656e73696f6e207761732061677265656429
+  ProtocolError 1002: websocket: a frame with reserved bits set (no extension was agreed) (closed with 1002)
+fragmented ping 881c03ea6120667261676d656e74656420636f6e74726f6c206672616d65
+  ProtocolError 1002: websocket: a fragmented control frame (closed with 1002)
+long ping 882703ea6120636f6e74726f6c206672616d65206c6f6e676572207468616e20313235206279746573
+  ProtocolError 1002: websocket: a control frame longer than 125 bytes (closed with 1002)
+continuation first 883203ea6120636f6e74696e756174696f6e206672616d652077697468206e6f206d65737361676520746f20636f6e74696e7565
+  ProtocolError 1002: websocket: a continuation frame with no message to continue (closed with 1002)
+text inside text 882903ea61206e6577206d657373616765206265666f726520746865206c617374206f6e6520656e646564
+  ProtocolError 1002: websocket: a new message before the last one ended (closed with 1002)
+frame over max_frame 881d03f161206672616d65206f766572207468652073697a65206c696d6974
+  ProtocolError 1009: websocket: a frame over the size limit (closed with 1009)
+message over max_message 882703f161206d657373616765206f76657220746865206c696d6974206f6620333030206279746573
+  ProtocolError 1009: websocket: a message over the limit of 300 bytes (closed with 1009)
+length not shortest 882903ea61206672616d65206c656e677468206e6f7420696e206974732073686f727465737420666f726d
+  ProtocolError 1002: websocket: a frame length not in its shortest form (closed with 1002)
+close, one byte 882403ea6120636c6f7365206672616d6520776974682061206f6e652d6279746520626f6479
+  ProtocolError 1002: websocket: a close frame with a one-byte body (closed with 1002)
+close 1005 882e03ea6120636c6f7365206672616d652077697468206120636f646520746861742063616e27742062652073656e74
+  ProtocolError 1002: websocket: a close frame with a code that can't be sent (closed with 1002)
+close 999 882e03ea6120636c6f7365206672616d652077697468206120636f646520746861742063616e27742062652073656e74
+  ProtocolError 1002: websocket: a close frame with a code that can't be sent (closed with 1002)
+close 2000 882e03ea6120636c6f7365206672616d652077697468206120636f646520746861742063616e27742062652073656e74
+  ProtocolError 1002: websocket: a close frame with a code that can't be sent (closed with 1002)
+close 1004 882e03ea6120636c6f7365206672616d652077697468206120636f646520746861742063616e27742062652073656e74
+  ProtocolError 1002: websocket: a close frame with a code that can't be sent (closed with 1002)
+close, bad reason 882103ef6120636c6f736520726561736f6e20746861742069736e2774205554462d38
+  ProtocolError 1007: websocket: a close reason that isn't UTF-8 (closed with 1007)
+close 4999 with a reason 88021387
+  closed 4999 'bye'
+close, no code 8800
+  closed 1005 ''
+gone closed 1006 ''
+cut off NetError: websocket: the connection closed in the middle of a frame; close code 1006
+HTTP/1.1 426 Upgrade Required ["upgrade: websocket", "sec-websocket-version: 13", "connection: keep-alive", "content-length: 59"]
+HTTP/1.1 426 Upgrade Required ["sec-websocket-version: 13", "connection: keep-alive", "content-length: 35"]
+HTTP/1.1 400 Bad Request ["connection: keep-alive", "content-length: 49"]
+HTTP/1.1 400 Bad Request ["connection: keep-alive", "content-length: 71"]
+HTTP/1.1 400 Bad Request ["connection: keep-alive", "content-length: 71"]
+HTTP/1.1 400 Bad Request ["connection: keep-alive", "content-length: 71"]
+HTTP/1.1 405 Method Not Allowed ["connection: keep-alive", "content-length: 18"]
+101 Switching Protocols s3pPLMBiTxaQ9kYGzzhZRbK+xOo= good

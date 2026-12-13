@@ -1,0 +1,116 @@
+# The client's side against a server written by hand: handshakes it must
+# refuse, frames a server must not send, closes and dropped connections,
+# and the URLs and headers connect refuses before connecting.
+seed net
+seed net.http
+seed websocket
+seed hex
+
+root ACCEPT = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+
+# A server that reads one handshake request, answers with `head` (its
+# accept key filled in), then sends `after` and closes; what happened.
+branch against(head: str, after: str = "", sends: str = "") -> str {
+    plant l = net.listen(0, host: "127.0.0.1")
+    plant t = spawn ((l: Listener) => {
+        plant conn = l.accept()
+        plant key = ""
+        plant line = conn.read_line(timeout: 5.0) ?? ""
+        while line != "" {
+            if line.lower().starts_with("sec-websocket-key:") {
+                key = line[18..len(line)].trim()
+            }
+            line = conn.read_line(timeout: 5.0) ?? ""
+        }
+        conn.write(head.replace("ACCEPT", websocket.accept_key(key)) + "\r\n" + after)
+        # what the client sends back (a Close, unmasked here for reading), until it closes
+        plant got = ""
+        try {
+            plant piece = conn.read(timeout: 5.0)
+            while piece != none {
+                got += piece ?? ""
+                piece = conn.read(timeout: 5.0)
+            }
+        } catch e: NetError {
+        }
+        conn.close()
+        return got
+    })(l)
+    plant out = ""
+    try {
+        plant ws = websocket.connect("ws://127.0.0.1:{l.port()}/", timeout: 5.0)
+        if sends != "" {
+            ws.send(sends)
+        }
+        plant got = ws.receive()
+        out = "message {got}, then {ws.receive()}; close code {ws.close_code} '{ws.close_reason}'"
+    } catch e: websocket.ProtocolError {
+        out = "ProtocolError {e.code}: {e.message}"
+    } catch e: NetError {
+        out = "NetError: {e.message.replace("{l.port()}", "PORT")}"
+    }
+    plant sent: str = t.wait()  # the type, for #326
+    l.close()
+    # the client's frames are masked: show their first byte and length only
+    if sent.byte_len() >= 2 {
+        plant bytes = hex.encode(sent)
+        out += " [client sent {bytes[0..2]}, {sent.byte_len()} bytes]"
+    }
+    return out
+}
+
+root OK = "HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: ACCEPT\r\n"
+
+# good handshakes: the RFC's unmasked "Hello" (section 5.7), and fragments
+drop(against(OK, hex.decode("810548656c6c6f") + hex.decode("880203e8")))
+drop(against(OK, hex.decode("010348656c") + hex.decode("8a00") + hex.decode("80026c6f") + hex.decode("8800")))
+drop(against(OK.replace("upgrade: websocket", "Upgrade: WebSocket").replace("connection: Upgrade", "Connection: keep-alive, upgrade"), hex.decode("8800")))
+
+# bad handshakes
+drop(against("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nhi"))
+drop(against("HTTP/1.1 404 Not Found\r\n"))
+drop(against("SSH-2.0-OpenSSH\r\n"))
+drop(against(OK.replace("ACCEPT", "d3JvbmcK")))
+drop(against(OK.replace("upgrade: websocket\r\n", "")))
+drop(against(OK.replace("connection: Upgrade", "connection: close")))
+drop(against(OK + "sec-websocket-extensions: permessage-deflate\r\n"))
+drop(against(OK + "sec-websocket-protocol: chat\r\n"))
+drop(against("", ""))
+
+# frames a server must not send
+drop(against(OK, hex.decode("818537fa213d7f9f4d5158")))  # masked
+drop(against(OK, hex.decode("8301ff")))                  # unknown opcode
+drop(against(OK, hex.decode("8102c328")))                # text that isn't UTF-8
+drop(against(OK, hex.decode("8901") + "x".repeat(0)))    # cut off: a ping without its byte
+drop(against(OK, hex.decode("88020001")))                # close code 1, which can't be sent
+drop(against(OK, hex.decode("880103")))                  # a one-byte close body
+
+# closes: with a code and reason, without a code, and none at all
+drop(against(OK, hex.decode("880c03e9") + "going away"))
+drop(against(OK, hex.decode("8800")))
+drop(against(OK))
+
+# the client answers a ping with a pong, and sends its messages masked
+drop(against(OK, hex.decode("8904") + "ping" + hex.decode("8800"), sends: "masked"))
+
+# refused before connecting: URLs, and headers the handshake owns or that
+# would split the request
+for url in ["http://127.0.0.1/", "127.0.0.1:80", "ws://host:99999/", "ws://:80/", "ws://h/a b", "ws://h/#frag", "ws://h/\r\nx: y"] {
+    try {
+        websocket.connect(url)
+    } catch e: ValueError {
+        drop("ValueError:", e.message)
+    }
+}
+for name, value in {"Sec-WebSocket-Key": "x", "upgrade": "h2c", "x-ok": "a\r\nx-injected: 1", "bad name": "v"} {
+    try {
+        websocket.connect("ws://127.0.0.1:1/", headers: {name: value})
+    } catch e: ValueError {
+        drop("ValueError:", e.message)
+    }
+}
+try {
+    websocket.connect("ws://127.0.0.1:1/")
+} catch e: NetError {
+    drop("NetError: refused")
+}
