@@ -42,6 +42,7 @@ void plum_parser_init(PlumParser *p, const PlumTokenList *tokens, PlumArena *are
     p->diags = diags;
     p->panic = false;
     p->depth = 0;
+    p->arm = false;
 }
 
 PLUM_PRINTF(4, 5)
@@ -127,12 +128,30 @@ static void describe(const PlumToken *tok, char *buf, size_t size) {
     }
 }
 
+/*
+ * Did the lexer report a bracket before `offset` that is never closed
+ * (E0130)? Then what the parser finds wrong after it follows from that
+ * one mistake, and isn't reported again (#202).
+ */
+static bool unclosed_before(const PlumParser *p, uint32_t offset) {
+    for (size_t i = 0; i < p->diags->items.len; i++) {
+        const PlumDiag *d = &p->diags->items.items[i];
+        if (d->span.offset <= offset && strcmp(d->code, "E0130") == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 PLUM_PRINTF(4, 5)
 static void error_at(PlumParser *p, PlumSpan span, const char *code, const char *fmt, ...) {
     if (p->panic) {
         return;
     }
     p->panic = true;
+    if (unclosed_before(p, span.offset)) {
+        return;
+    }
     char message[256];
     va_list args;
     va_start(args, fmt);
@@ -376,24 +395,115 @@ static int infix_prec(PlumTokenKind kind) {
     }
 }
 
+/*
+ * Where a "{}" (a nested expression) may stand in a format: as the width
+ * or the precision. Returns its index in `slots` ([0]: width, [1]:
+ * precision) for each "{}" in order, or -1 for one anywhere else.
+ */
+static void nested_slots(const char *f, int *slots, size_t count) {
+    size_t n = strlen(f), i = 0, k = 0;
+    /* [fill] align: the fill is one character, possibly multi-byte */
+    size_t first = 1;
+    while (first < n && ((unsigned char)f[first] & 0xC0) == 0x80) {
+        first++;
+    }
+    if (strncmp(f, "{}", 2) == 0 && n > 2 && strchr("<>^", f[2]) != NULL) {
+        slots[k++] = -1; /* a fill from an expression: "{x:{c}<5}" */
+        i = 3;
+    } else if (first < n && strchr("<>^", f[first]) != NULL) {
+        i = first + 1;
+    } else if (n > 0 && strchr("<>^", f[0]) != NULL) {
+        i = 1;
+    }
+    for (int slot = 0; slot < 2; slot++) {
+        if (slot == 1) {
+            if (i >= n || f[i] != '.') {
+                break;
+            }
+            i++;
+        }
+        if (strncmp(f + i, "{}", 2) == 0) {
+            if (k < count) {
+                slots[k++] = slot;
+            }
+            i += 2;
+        } else {
+            while (i < n && f[i] >= '0' && f[i] <= '9') {
+                i++;
+            }
+        }
+    }
+    while (k < count) {
+        slots[k++] = -1;
+    }
+}
+
+/*
+ * A format with nested expressions, from its first FORMAT_HEAD: "{x:<{w}}"
+ * has the format "<{}" and the width w.
+ */
+static void parse_nested_format(PlumParser *p, PlumInterpPart *part) {
+    PLUM_ARRAY(char) text = {0};
+    PlumExpr *nested[8];
+    size_t count = 0;
+    for (;;) {
+        const PlumToken *tok = advance(p);
+        plum_array_reserve(&text, tok->as.str.len + 3);
+        memcpy(text.items + text.len, tok->as.str.chars, tok->as.str.len);
+        text.len += tok->as.str.len;
+        if (tok->kind == PLUM_TOK_FORMAT) {
+            break;
+        }
+        memcpy(text.items + text.len, "{}", 2);
+        text.len += 2;
+        PlumExpr *e = plum_parse_expr(p);
+        if (count < sizeof nested / sizeof nested[0]) {
+            nested[count++] = e;
+        }
+        if (!check(p, PLUM_TOK_FORMAT) && !check(p, PLUM_TOK_FORMAT_HEAD)) {
+            error_expected(p, "'}' to end the width or precision");
+            break;
+        }
+    }
+    plum_array_push(&text, '\0');
+    part->format = plum_arena_strndup(p->arena, text.items, text.len - 1);
+    plum_array_free(&text);
+    int slots[8];
+    nested_slots(part->format, slots, count);
+    for (size_t i = 0; i < count; i++) {
+        if (slots[i] == 0) {
+            part->width = nested[i];
+        } else if (slots[i] == 1) {
+            part->precision = nested[i];
+        } else {
+            error_at(p, nested[i]->span, "E0220",
+                     "a '{...}' in a format can only give the width or the precision, as in "
+                     "\"{x:>{width}.{digits}}\"");
+            break;
+        }
+    }
+}
+
 static PlumExpr *parse_interp(PlumParser *p) {
     const PlumToken *head = advance(p);
     PLUM_ARRAY(PlumInterpPart) parts = {0};
     if (head->as.str.len > 0) {
-        PlumInterpPart text = {head->as.str.chars, head->as.str.len, NULL, NULL};
+        PlumInterpPart text = {head->as.str.chars, head->as.str.len, NULL, NULL, NULL, NULL};
         plum_array_push(&parts, text);
     }
     for (;;) {
-        PlumInterpPart part = {NULL, 0, plum_parse_expr(p), NULL};
+        PlumInterpPart part = {NULL, 0, plum_parse_expr(p), NULL, NULL, NULL};
         if (check(p, PLUM_TOK_FORMAT)) {
             part.format = advance(p)->as.str.chars;
+        } else if (check(p, PLUM_TOK_FORMAT_HEAD)) {
+            parse_nested_format(p, &part);
         }
         plum_array_push(&parts, part);
 
         if (check(p, PLUM_TOK_STRING_MID) || check(p, PLUM_TOK_STRING_TAIL)) {
             const PlumToken *tok = advance(p);
             if (tok->as.str.len > 0) {
-                PlumInterpPart text = {tok->as.str.chars, tok->as.str.len, NULL, NULL};
+                PlumInterpPart text = {tok->as.str.chars, tok->as.str.len, NULL, NULL, NULL, NULL};
                 plum_array_push(&parts, text);
             }
             if (tok->kind == PLUM_TOK_STRING_TAIL) {
@@ -557,11 +667,17 @@ static PlumExpr *parse_if(PlumParser *p) {
     return e;
 }
 
+static void synchronize_arm(PlumParser *p);
+
 /*
  * match subject {
  *     pattern, pattern => expression-or-block
  *     else => ...
  * }
+ *
+ * or on one line, the arms separated by commas: match x { 1 => a, else => b }.
+ * A trailing comma is allowed. After an error in an arm, parsing picks up
+ * at the next arm, so one mistake is one error (#202).
  */
 static PlumExpr *parse_match(PlumParser *p) {
     const PlumToken *kw = advance(p);
@@ -581,17 +697,21 @@ static PlumExpr *parse_match(PlumParser *p) {
             arm.pattern_count = patterns.len;
             plum_array_free(&patterns);
             expect(p, PLUM_TOK_FAT_ARROW, "'=>' after the pattern");
+            bool arm_before = p->arm;
             if (check(p, PLUM_TOK_LBRACE)) {
                 arm.body = parse_block(p);
             } else {
+                p->arm = true;
                 arm.body = parse_stmt(p);
             }
+            p->arm = arm_before;
             arm.span = join(arm.span, previous(p)->span);
             plum_array_push(&arms, arm);
-            skip_newlines(p);
             if (p->panic) {
-                break;
+                synchronize_arm(p);
             }
+            match(p, PLUM_TOK_COMMA);
+            skip_newlines(p);
         }
         expect(p, PLUM_TOK_RBRACE, "'}' to end the match");
     }
@@ -887,9 +1007,41 @@ static void synchronize(PlumParser *p) {
     p->panic = false;
 }
 
-/* A statement ends at a newline, or just before '}' or the end of the file. */
+/*
+ * After an error in a match arm, skip to the next arm: past the next ','
+ * or newline, or to the '}' that ends the match, outside any brackets
+ * opened while skipping.
+ */
+static void synchronize_arm(PlumParser *p) {
+    PlumTokenKind before = previous(p)->kind;
+    if (before != PLUM_TOK_NEWLINE && before != PLUM_TOK_COMMA) {
+        int depth = 0;
+        while (!check(p, PLUM_TOK_EOF)) {
+            PlumTokenKind k = peek(p)->kind;
+            if (depth == 0 &&
+                (k == PLUM_TOK_NEWLINE || k == PLUM_TOK_COMMA || k == PLUM_TOK_RBRACE)) {
+                break;
+            }
+            if (k == PLUM_TOK_LBRACE || k == PLUM_TOK_LPAREN || k == PLUM_TOK_LBRACKET) {
+                depth++;
+            } else if ((k == PLUM_TOK_RBRACE || k == PLUM_TOK_RPAREN || k == PLUM_TOK_RBRACKET) &&
+                       depth > 0) {
+                depth--;
+            }
+            advance(p);
+        }
+    }
+    p->panic = false;
+}
+
+/*
+ * A statement ends at a newline, or just before '}' or the end of the
+ * file; the statement of a match arm also just before the ',' that
+ * separates it from the next arm.
+ */
 static void end_statement(PlumParser *p) {
-    if (match(p, PLUM_TOK_NEWLINE) || check(p, PLUM_TOK_RBRACE) || check(p, PLUM_TOK_EOF)) {
+    if (match(p, PLUM_TOK_NEWLINE) || check(p, PLUM_TOK_RBRACE) || check(p, PLUM_TOK_EOF) ||
+        (p->arm && check(p, PLUM_TOK_COMMA))) {
         return;
     }
     error_expected(p, "the end of the statement");
@@ -903,14 +1055,42 @@ static const char *expect_name(PlumParser *p, const char *what) {
     return plum_intern_cstr(p->names, "<error>");
 }
 
+/*
+ * After a block's '{' was found missing: if the lexer reported a '}' with
+ * no matching '{' later on, it is that '{''s partner. Take its report back
+ * (the missing '{' is the one mistake) and return true.
+ */
+static bool take_unmatched_brace(PlumParser *p) {
+    uint32_t at = peek(p)->span.offset;
+    PlumDiagList *diags = p->diags;
+    for (size_t i = 0; i < diags->items.len; i++) {
+        PlumDiag *d = &diags->items.items[i];
+        if (d->span.offset > at && strcmp(d->code, "E0132") == 0 && d->message[1] == '}') {
+            plum_free(d->message);
+            memmove(d, d + 1, (diags->items.len - i - 1) * sizeof *d);
+            diags->items.len--;
+            diags->errors--;
+            return true;
+        }
+    }
+    return false;
+}
+
 /* `{ statements }` */
 static PlumStmt *parse_block(PlumParser *p) {
     const PlumToken *open = peek(p);
     PlumStmt *block = new_stmt(p, PLUM_STMT_BLOCK, open->span);
     if (!expect(p, PLUM_TOK_LBRACE, "'{'")) {
-        return block;
+        /* `if x > 1` with the '{' forgotten at the end of the line: the
+         * block still ends at the '}' the lexer found unmatched. */
+        if (!check(p, PLUM_TOK_NEWLINE) || !take_unmatched_brace(p)) {
+            return block;
+        }
+        p->panic = false;
     }
     PLUM_ARRAY(PlumStmt *) stmts = {0};
+    bool arm = p->arm;
+    p->arm = false; /* the statements of a block end at newlines */
     skip_newlines(p);
     while (!check(p, PLUM_TOK_RBRACE) && !check(p, PLUM_TOK_EOF)) {
         size_t start = p->pos;
@@ -925,6 +1105,7 @@ static PlumStmt *parse_block(PlumParser *p) {
         skip_newlines(p);
     }
     expect(p, PLUM_TOK_RBRACE, "'}' to close the block");
+    p->arm = arm;
     block->as.block.stmts = to_arena(p, stmts.items, stmts.len, sizeof(PlumStmt *));
     block->as.block.count = stmts.len;
     plum_array_free(&stmts);

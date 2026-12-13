@@ -1,0 +1,3 @@
+# A negative width from an expression is a ValueError when it runs.
+plant width = 3 - 5
+drop("[{"plum":<{width}}]")

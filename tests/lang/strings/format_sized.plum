@@ -1,0 +1,15 @@
+# A width or precision from an expression: "{x:<{w}.{p}}" (#193).
+plant names = ["Ada", "Grace", "Barbara"]
+plant width = 0
+for n in names {
+    width = if len(n) > width { len(n) } else { width }
+}
+for n in names {
+    drop("|{n:<{width}}|{n:>{width + 2}}|{n:^{width}}|")
+}
+plant pi = 3.14159265
+for digits in 0..4 {
+    drop("{pi:.{digits}}  {pi:>{width}.{digits}f}  {pi:*<{2 * width}.{digits}}")
+}
+drop("{"text":.{2}}|")
+drop("{255:{width}x}|{255:0>{width}b}|")

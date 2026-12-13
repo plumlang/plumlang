@@ -1,0 +1,46 @@
+# command: check
+# Common single mistakes: each gives exactly one error, and parsing picks
+# up after it (#202). Each line or match below has one mistake.
+branch calc(op: str, a: int?) -> int {
+    return match op {
+        "+" => a ?? throw ValueError("no value")
+        "-" => 1
+        "*" => 2
+        else => 3
+    }
+}
+plant x 5
+plant y = 1 + * 2
+plant xs = [1 2 3]
+plant m = {"a": 1 "b": 2}
+drop(1 2)
+plant for = 1
+plant z = if good { 1 }
+plant w = 1;
+plant q = 'single'
+branch f(a int) -> int {
+    return a
+}
+for v of xs {
+    drop(v)
+}
+plant label = match 3 {
+    1 "one"
+    2 => "two"
+    else => "many"
+}
+plant sign = match 3 {
+    1 + => "one"
+    2 => "two"
+    else => "many"
+}
+plant short = match 3 { 1 => * 2, 2 => "two", else => "many" }
+plant run = match 3 { 1 => "one" 2 => "two", else => "many" }
+match 3 {
+    1 => {
+        drop(1 +)
+        drop(2)
+    }
+    else => drop(3)
+}
+drop("still parsing after all that")

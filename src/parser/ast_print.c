@@ -84,7 +84,18 @@ static void print_expr(FILE *out, const PlumExpr *e, int indent) {
             } else if (part->format != NULL) {
                 fputs("(format ", out);
                 print_expr(out, part->expr, indent);
-                fprintf(out, " \"%s\")", part->format);
+                fprintf(out, " \"%s\"", part->format);
+                if (part->width != NULL) {
+                    fputs(" (width ", out);
+                    print_expr(out, part->width, indent);
+                    fputc(')', out);
+                }
+                if (part->precision != NULL) {
+                    fputs(" (precision ", out);
+                    print_expr(out, part->precision, indent);
+                    fputc(')', out);
+                }
+                fputc(')', out);
             } else {
                 print_expr(out, part->expr, indent);
             }

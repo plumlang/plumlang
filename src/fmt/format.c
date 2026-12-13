@@ -713,6 +713,93 @@ static void if_expr(Fmt *f, const PlumExpr *e, bool tall) {
     if_branch(f, otherwise, tall);
 }
 
+/* The longest a line may get with a match kept on it in one piece. */
+#define MATCH_LINE_WIDTH 100
+
+/*
+ * A match the source writes on one line stays on one line, its arms
+ * separated by commas: `match x { 1 => "one", else => "many" }`, unless an
+ * arm's body is a block, a comment is inside, or the line would get longer
+ * than MATCH_LINE_WIDTH characters; then (returning false, with nothing
+ * written) it gets one arm per line. `open` is its '{' token.
+ */
+static bool match_on_one_line(Fmt *f, const PlumExpr *e, size_t open) {
+    uint32_t end = span_end(e->span);
+    if (f->tokens[open].span.line != line_of(f, end - 1)) {
+        return false;
+    }
+    for (size_t i = 0; i < e->as.match.arm_count; i++) {
+        if (e->as.match.arms[i].body->kind == PLUM_STMT_BLOCK) {
+            return false;
+        }
+    }
+    for (size_t i = next_comment(f); i < f->comment_count; i++) {
+        uint32_t at = f->comments[i].span.offset;
+        if (at >= end) {
+            break;
+        }
+        if (at >= e->span.offset) {
+            return false;
+        }
+    }
+    /* Write it, and take it back if it doesn't fit. */
+    size_t out = f->out.len;
+    size_t lines = f->lines.len;
+    size_t notes = f->notes.len;
+    uint32_t pos = f->pos;
+    size_t line_start = f->line_start;
+    bool line_open = f->line_open;
+    size_t next = f->next;
+    uint32_t comment_end = f->comment_end;
+    bool *done = NULL;
+    if (f->comment_count > 0) {
+        done = plum_alloc(f->comment_count);
+        memcpy(done, f->done, f->comment_count);
+    }
+    put(f, " { ");
+    for (size_t i = 0; i < e->as.match.arm_count; i++) {
+        const PlumMatchArm *arm = &e->as.match.arms[i];
+        if (i > 0) {
+            put(f, ", ");
+        }
+        if (arm->pattern_count == 0) {
+            put(f, "else");
+        }
+        for (size_t j = 0; j < arm->pattern_count; j++) {
+            if (j > 0) {
+                put(f, ", ");
+            }
+            expr(f, arm->patterns[j]);
+        }
+        put(f, " => ");
+        stmt(f, arm->body);
+    }
+    put(f, " }");
+    size_t start = f->line_start;
+    size_t width = 0;
+    for (size_t i = start; i < f->out.len; i++) {
+        width += ((unsigned char)f->out.items[i] & 0xC0) != 0x80;
+    }
+    bool fits = f->lines.len == lines && f->notes.len == notes && width <= MATCH_LINE_WIDTH;
+    if (fits) {
+        reach(f, end);
+    } else {
+        f->out.len = out;
+        f->lines.len = lines;
+        f->notes.len = notes;
+        f->pos = pos;
+        f->line_start = line_start;
+        f->line_open = line_open;
+        f->next = next;
+        f->comment_end = comment_end;
+        if (done != NULL) {
+            memcpy(f->done, done, f->comment_count);
+        }
+    }
+    plum_free(done);
+    return fits;
+}
+
 static void expr_bare(Fmt *f, const PlumExpr *e) {
     switch (e->kind) {
     case PLUM_EXPR_INT:
@@ -834,6 +921,9 @@ static void expr_bare(Fmt *f, const PlumExpr *e) {
         uint32_t close = span_end(e->span) - 1;
         if (e->as.match.arm_count == 0 && !comments_before(f, close)) {
             put(f, " {}");
+            break;
+        }
+        if (match_on_one_line(f, e, open)) {
             break;
         }
         put(f, " {");

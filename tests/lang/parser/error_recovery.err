@@ -1,0 +1,52 @@
+tests/lang/parser/error_recovery.plum:6:21: error[E0201]: expected an expression, found 'throw'
+ 6 |         "+" => a ?? throw ValueError("no value")
+   |                     ^~~~~
+tests/lang/parser/error_recovery.plum:12:9: error[E0210]: 'plant x' needs a value: plant x = ...
+12 | plant x 5
+   |         ^
+tests/lang/parser/error_recovery.plum:13:15: error[E0201]: expected an expression, found '*'
+13 | plant y = 1 + * 2
+   |               ^
+tests/lang/parser/error_recovery.plum:14:15: error[E0201]: expected ',' or ']' in the list, found a number
+14 | plant xs = [1 2 3]
+   |               ^
+tests/lang/parser/error_recovery.plum:15:19: error[E0201]: expected ',' or '}' in the map, found a string
+15 | plant m = {"a": 1 "b": 2}
+   |                   ^~~
+tests/lang/parser/error_recovery.plum:16:8: error[E0201]: expected ',' or ')' in the call, found a number
+16 | drop(1 2)
+   |        ^
+tests/lang/parser/error_recovery.plum:17:7: error[E0201]: expected a name, found 'for'
+17 | plant for = 1
+   |       ^~~
+tests/lang/parser/error_recovery.plum:18:24: error[E0205]: an if expression needs an 'else' branch
+18 | plant z = if good { 1 }
+   |                        ^
+tests/lang/parser/error_recovery.plum:19:12: error[E0104]: Plumlang doesn't use ';'; end the statement with a new line
+19 | plant w = 1;
+   |            ^
+tests/lang/parser/error_recovery.plum:20:11: error[E0105]: strings use double quotes: "single"
+20 | plant q = 'single'
+   |           ^~~~~~~~
+tests/lang/parser/error_recovery.plum:21:12: error[E0201]: expected ':' and the parameter's type, found the name 'int'
+21 | branch f(a int) -> int {
+   |            ^~~
+tests/lang/parser/error_recovery.plum:24:7: error[E0201]: expected 'in', found the name 'of'
+24 | for v of xs {
+   |       ^~
+tests/lang/parser/error_recovery.plum:28:7: error[E0201]: expected '=>' after the pattern, found a string
+28 |     1 "one"
+   |       ^~~~~
+tests/lang/parser/error_recovery.plum:33:9: error[E0201]: expected an expression, found '=>'
+33 |     1 + => "one"
+   |         ^~
+tests/lang/parser/error_recovery.plum:37:30: error[E0201]: expected an expression, found '*'
+37 | plant short = match 3 { 1 => * 2, 2 => "two", else => "many" }
+   |                              ^
+tests/lang/parser/error_recovery.plum:38:34: error[E0201]: expected the end of the statement, found a number
+38 | plant run = match 3 { 1 => "one" 2 => "two", else => "many" }
+   |                                  ^
+tests/lang/parser/error_recovery.plum:41:17: error[E0201]: expected an expression, found ')'
+41 |         drop(1 +)
+   |                 ^
+17 errors

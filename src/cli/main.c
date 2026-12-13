@@ -163,6 +163,7 @@ static void print_token(const PlumToken *tok) {
     case PLUM_TOK_STRING_MID:
     case PLUM_TOK_STRING_TAIL:
     case PLUM_TOK_FORMAT:
+    case PLUM_TOK_FORMAT_HEAD:
         putchar(' ');
         plum_write_quoted(stdout, tok->as.str.chars, tok->as.str.len);
         break;

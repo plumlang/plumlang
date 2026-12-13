@@ -135,6 +135,10 @@ static void disassemble_chunk(FILE *out, const PlumFunction *fn) {
             fprintf(out, " %u  ; ", a);
             print_constant(out, chunk->constants.items[a]);
             break;
+        case PLUM_OP_TO_STRING_SIZED:
+            fprintf(out, " %u %u  ; ", a, b);
+            print_constant(out, chunk->constants.items[a]);
+            break;
         case PLUM_OP_TO_STRING:
             if (a == 0xFFFF) {
                 fputs(" -", out);

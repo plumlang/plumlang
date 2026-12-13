@@ -1,0 +1,6 @@
+# A '{...}' in a format can only give the width or the precision.
+plant fill = "*"
+plant w = 5
+drop("{1:{fill}<5}")
+drop("{1:5.2{w}}")
+drop("{1:{w}{w}}")

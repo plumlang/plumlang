@@ -1,0 +1,11 @@
+C:\Users\plum\
+\d+\.\d*{2,3}
+{name} stays {name}
+{"name": "plum", "tags": ["a", "b"]}
+2 1
+good
+first \t line
+  indented "line"
+{braces}
+
+a	\t

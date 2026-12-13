@@ -401,6 +401,17 @@ plant total = first + a1001 + ... + a2000
 A function, method, lambda, kind case or function type with more than 255
 parameters. Pass the values in a list, a map or a tree instead.
 
+### E0220
+
+A `{...}` inside a format that is neither the width nor the precision. A
+nested expression may only give the width (after the fill and alignment) or
+the precision (after the `.`); the rest of a format is written out.
+
+```plum
+drop("{x:{fill}<5}")        # error: the fill can't come from an expression
+drop("{x:<{width}.{p}f}")  # fix: width and precision from variables
+```
+
 ## Names
 
 ### E0301

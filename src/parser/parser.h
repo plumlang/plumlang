@@ -25,6 +25,7 @@ typedef struct PlumParser {
     PlumDiagList *diags;
     bool panic; /* an error was reported; stay quiet until resynchronised */
     int depth;  /* how deep the syntax tree being built is (PLUM_MAX_NESTING) */
+    bool arm;   /* parsing the statement of a match arm: a ',' also ends it */
 } PlumParser;
 
 /*

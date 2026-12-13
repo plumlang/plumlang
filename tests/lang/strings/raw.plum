@@ -1,0 +1,15 @@
+# Raw strings: the text as written, no escapes and no interpolation (#197).
+drop(r"C:\Users\plum\")
+drop(r"\d+\.\d*{2,3}")
+drop(r"{name} stays {name}")
+plant doc = r"""{"name": "plum", "tags": ["a", "b"]}"""
+drop(doc)
+drop(len(r"\n"), len("\n"))
+drop(r"" == "")
+plant block = r"""
+    first \t line
+      indented "line"
+    {braces}
+    """
+drop(block)
+drop(r"a" + "\t" + r"\t")

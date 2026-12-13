@@ -1,0 +1,8 @@
+# command: check
+# An `if` whose '{' was forgotten is one error, not a second one for its
+# unmatched '}' (#202).
+plant x = 1
+if x > 1
+    drop(x)
+}
+drop(x)
