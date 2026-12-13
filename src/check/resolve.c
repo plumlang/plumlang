@@ -700,10 +700,13 @@ static void check_assignable(Resolver *r, const PlumExpr *target) {
     if (target->kind != PLUM_EXPR_NAME || target->symbol == NULL) {
         return;
     }
-    const PlumSymbol *sym = target->symbol;
+    PlumSymbol *sym = target->symbol;
     const char *name = sym->name;
     switch (sym->kind) {
     case PLUM_SYM_VAR:
+        if (sym->global ? r->function_depth > 0 : sym->function_depth < r->function_depth) {
+            sym->assigned_away = true;
+        }
         return;
     case PLUM_SYM_CONST:
         plum_diag_error(r->diags, target->span, "E0304",

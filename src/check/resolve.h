@@ -48,7 +48,10 @@ struct PlumSymbol {
     bool defined;       /* module variables: its declaration has been reached */
     bool captured;      /* a local used by a nested function or lambda */
     bool used;          /* referred to at least once */
-    PlumTy *ty;         /* its type, filled in by the type checker */
+    /* VAR: assigned from inside a function or lambda that it isn't local
+     * to, so a call can change it at any time (no narrowing, spec 3.3) */
+    bool assigned_away;
+    PlumTy *ty; /* its type, filled in by the type checker */
     /* The module that declared it: its program, or NULL for a REPL entry
      * (every entry counts as one module) and for the built-ins. */
     const PlumProgram *home;
