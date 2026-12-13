@@ -1,0 +1,2 @@
+plant surrogate = 0xD800
+drop(str.from_code(surrogate))

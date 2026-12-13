@@ -92,6 +92,10 @@ const PlumNativeFunction *plum_native_by_id(int id) {
     return &modules[m]->functions[f];
 }
 
+bool plum_native_takes_self(const PlumNativeFunction *fn) {
+    return strncmp(fn->signature, "(self:", 6) == 0;
+}
+
 /* Signatures are short, so a scan for the `num` type is enough. */
 static bool is_num_at(const char *type) {
     return strncmp(type, "num", 3) == 0 &&

@@ -2271,6 +2271,9 @@ static void add_native_members(Items *items, const PlumNativeModule *m) {
         return;
     }
     for (size_t i = 0; i < m->function_count; i++) {
+        if (plum_native_is_methods(m) && !plum_native_takes_self(&m->functions[i])) {
+            continue; /* str.from_code: called on the type, not on a value */
+        }
         add_item(items, m->functions[i].name, plum_native_is_methods(m) ? CK_METHOD : CK_FUNCTION,
                  m->functions[i].signature, m->functions[i].doc);
     }

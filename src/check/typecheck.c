@@ -695,6 +695,21 @@ static PlumTy *check_field(Checker *c, PlumExpr *e) {
         return module_member(c, e);
     }
 
+    /* str.from_code(65): a function of the type str, not of a value */
+    if (obj->kind == PLUM_EXPR_NAME && obj->symbol != NULL &&
+        obj->symbol->kind == PLUM_SYM_BUILTIN_TYPE && strcmp(obj->symbol->name, "str") == 0) {
+        const PlumNativeFunction *fn = plum_native_function(&plum_module_str, name);
+        obj->ty = c->t.unknown;
+        if (fn == NULL || plum_native_takes_self(fn)) {
+            plum_diag_error(c->diags, e->span, "E0415",
+                            fn != NULL ? "'%s' is a method of a str value, like \"abc\".%s()"
+                                       : "the type str has no function '%s'%s",
+                            name, fn != NULL ? name : "; str.from_code(n) is the one there is");
+            return c->t.error;
+        }
+        return native_type(c, fn, false);
+    }
+
     /* Direction.North, Figure.Circle */
     if (obj->kind == PLUM_EXPR_NAME && obj->symbol != NULL && obj->symbol->kind == PLUM_SYM_KIND) {
         const PlumCase *cs = find_case(obj->symbol, name);
@@ -790,6 +805,11 @@ static PlumTy *check_field(Checker *c, PlumExpr *e) {
         result = native_type(c, fn, true);
     } else if (t->kind == PLUM_TY_STR) {
         const PlumNativeFunction *fn = plum_native_function(&plum_module_str, name);
+        if (fn != NULL && !plum_native_takes_self(fn)) {
+            plum_diag_error(c->diags, e->span, "E0415",
+                            "%s is called on the type, not on a value: str.%s(...)", name, name);
+            return c->t.error;
+        }
         if (fn == NULL) {
             plum_diag_error(c->diags, e->span, "E0415", "str has no method '%s'%s", name,
                             strcmp(name, "reversed") == 0

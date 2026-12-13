@@ -1,0 +1,2 @@
+tests/lang/strings/error_from_code.plum:2: ValueError: str.from_code(): 55296 (0xD800) is a surrogate, which UTF-8 can't hold
+  in <main>, line 2

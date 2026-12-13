@@ -27,6 +27,8 @@ plant clean = utf8.fix(fs.read("upload.txt")) # bad bytes become U+FFFD (�)
   bytes of an overlong form or a surrogate give one each.
 - `code` and `codes` need valid UTF-8; use `fix` first on text that may
   not be.
+- For one character, `"é".code()` and `str.from_code(233)` do the same as
+  `utf8.code` and `utf8.char` without a `seed` (see [`str`](str.md)).
 
 ## Errors
 

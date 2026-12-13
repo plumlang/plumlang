@@ -1231,6 +1231,13 @@ const PlumNativeFunction *plum_callee_native(const PlumExpr *callee, bool *is_me
         const PlumNativeModule *m = module_of(obj->symbol);
         return m != NULL ? plum_native_function(m, callee->as.field.name) : NULL;
     }
+    if (obj->kind == PLUM_EXPR_NAME && obj->symbol != NULL &&
+        obj->symbol->kind == PLUM_SYM_BUILTIN_TYPE && strcmp(obj->symbol->name, "str") == 0) {
+        /* str.from_code(n): a function of the type */
+        const PlumNativeFunction *fn =
+            plum_native_function(&plum_module_str, callee->as.field.name);
+        return fn != NULL && !plum_native_takes_self(fn) ? fn : NULL;
+    }
     const PlumTy *t = obj->ty;
     if (t != NULL && t->kind == PLUM_TY_OPTIONAL) {
         t = t->as.elem;

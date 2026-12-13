@@ -109,7 +109,8 @@ good good 2
 
 String methods: `upper lower trim trim_start trim_end split lines chars
 contains starts_with ends_with find count replace repeat reverse pad_start
-pad_end is_digit is_alpha is_space byte_len url_encode url_decode`.
+pad_end is_digit is_alpha is_space is_upper is_lower is_alnum code byte_len
+url_encode url_decode`, and `str.from_code(n)` on the type.
 `plum stdlib str` lists them with signatures.
 
 ## Operators

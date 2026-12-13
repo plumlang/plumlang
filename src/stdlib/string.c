@@ -2,7 +2,8 @@
 /*
  * The methods of str. Text is UTF-8; positions and lengths count
  * characters (code points), like indexing does. Changing case and the
- * is_ tests know ASCII letters, digits and spaces only.
+ * is_ tests know ASCII letters, digits and spaces only. from_code takes no
+ * self: it is called on the type, str.from_code(65).
  */
 #include "stdlib/native.h"
 
@@ -353,9 +354,14 @@ static bool all_of(const PlumString *s, int what) {
     }
     for (size_t i = 0; i < s->len; i++) {
         char c = s->chars[i];
-        bool ok = what == 0   ? c >= '0' && c <= '9'
-                  : what == 1 ? (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-                              : is_space(c);
+        bool digit = c >= '0' && c <= '9', lower = c >= 'a' && c <= 'z',
+             upper = c >= 'A' && c <= 'Z';
+        bool ok = what == 0   ? digit
+                  : what == 1 ? lower || upper
+                  : what == 2 ? is_space(c)
+                  : what == 3 ? upper
+                  : what == 4 ? lower
+                              : digit || lower || upper;
         if (!ok) {
             return false;
         }
@@ -382,6 +388,38 @@ static bool s_is_space(ARGS) {
     (void)argc;
     *result = plum_bool(all_of(S(args[0]), 2));
     return true;
+}
+
+static bool s_is_upper(ARGS) {
+    (void)n;
+    (void)argc;
+    *result = plum_bool(all_of(S(args[0]), 3));
+    return true;
+}
+
+static bool s_is_lower(ARGS) {
+    (void)n;
+    (void)argc;
+    *result = plum_bool(all_of(S(args[0]), 4));
+    return true;
+}
+
+static bool s_is_alnum(ARGS) {
+    (void)n;
+    (void)argc;
+    *result = plum_bool(all_of(S(args[0]), 5));
+    return true;
+}
+
+static bool s_code(ARGS) {
+    (void)argc;
+    return plum_utf8_code_of(n, "code()", args[0], result);
+}
+
+/* str.from_code(n): called on the type, so it has no self */
+static bool s_from_code(ARGS) {
+    (void)argc;
+    return plum_utf8_char_of(n, "str.from_code()", plum_as_int(args[0]), result);
 }
 
 static bool s_byte_len(ARGS) {
@@ -470,6 +508,15 @@ static const PlumNativeFunction functions[] = {
     {"is_digit", "(self: str) -> bool", s_is_digit, "is every character 0 to 9?"},
     {"is_alpha", "(self: str) -> bool", s_is_alpha, "is every character a letter (ASCII)?"},
     {"is_space", "(self: str) -> bool", s_is_space, "is every character whitespace?"},
+    {"is_upper", "(self: str) -> bool", s_is_upper, "is every character a capital A to Z (ASCII)?"},
+    {"is_lower", "(self: str) -> bool", s_is_lower,
+     "is every character a small letter a to z (ASCII)?"},
+    {"is_alnum", "(self: str) -> bool", s_is_alnum,
+     "is every character a letter or a digit (ASCII)?"},
+    {"code", "(self: str) -> int", s_code,
+     "the Unicode code point of a one-character string: \"A\".code() is 65"},
+    {"from_code", "(code: int) -> str", s_from_code,
+     "str.from_code(n), on the type: the character with code point n (0 to 0x10FFFF)"},
     {"byte_len", "(self: str) -> int", s_byte_len,
      "the length in bytes of its UTF-8 (len() counts characters)"},
     {"url_encode", "(self: str) -> str", s_url_encode,

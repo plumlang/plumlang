@@ -1,0 +1,15 @@
+# is_upper, is_lower, is_alnum (ASCII), code() and str.from_code().
+drop("ABC".is_upper(), "AbC".is_upper(), "abc".is_lower(), "ab1".is_lower(), "ab12".is_alnum(), "ab 1".is_alnum(), "".is_upper())
+drop("A".code(), "é".code(), str.from_code(97), str.from_code(0x1F33F))
+branch shift(c: str, k: int) -> str {
+    if c.is_lower() {
+        return str.from_code((c.code() - "a".code() + k) % 26 + "a".code())
+    }
+    return c
+}
+drop("hello, world".chars().map((c) => shift(c, 3)).join(""))
+drop("É".is_upper(), "ß".is_lower(), "Z9".is_alnum(), "_".is_alnum())
+for c in ["a", "Q", "7", " "] {
+    drop(c, c.is_upper(), c.is_lower(), c.is_alnum(), c.code())
+}
+drop(str.from_code("a".code() + 25), len(str.from_code(0)))
