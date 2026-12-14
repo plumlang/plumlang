@@ -132,6 +132,27 @@ static const PlumExplanation explanations[] = {
      "    drop(\"{price:}\")      # error\n"
      "    drop(\"{price:.2}\")    # fix\n"
     },
+    {"E0128", "", "Strings",
+     "`{{` in a string. Python writes a literal brace as `{{`; in Plumlang it is\n"
+     "`\\{` (and `\\}` for `}`). A `{` always starts an interpolation, so `{{x}}`\n"
+     "would interpolate a set literal, which Plumlang doesn't have. A map literal\n"
+     "inside an interpolation, `\"{{\"a\": 1}[\"a\"]}\"`, isn't this error: it has a\n"
+     "`:` before its `}`.\n"
+     "\n"
+     "    drop(\"{{x}}\")         # error\n"
+     "    drop(\"\\{x\\}\")         # fix: prints {x}\n"
+    },
+    {"E0129", "", "Strings",
+     "An interpolation format that isn't one (spec 4.10). The format is\n"
+     "`[[fill] align] [\"0\"] [width] [\",\"] [\".\" precision] [type]`.\n"
+     "\n"
+     "    drop(\"{n:q}\")         # error: q is not a type\n"
+     "    drop(\"{n:<05}\")       # error: zeros take no alignment\n"
+     "    drop(\"{n:05}\")        # fix: 00042\n"
+     "    drop(\"{n:0>5}\")       # fix: 0 as the fill, 00042\n"
+     "    drop(\"{n:,x}\")        # error: ',' is for decimal numbers\n"
+     "    drop(\"{n:,}\")         # fix: 1,234,567\n"
+    },
     {"E0130", "", "Brackets",
      "A `(`, `[` or `{` that is never closed. When the next line starts a new\n"
      "statement, the error points at the open bracket.\n"
@@ -345,7 +366,9 @@ static const PlumExplanation explanations[] = {
     {"E0309", "", "Names",
      "Something in a `match` pattern that can't be one. A pattern is a literal, a\n"
      "range, a kind case (with names to bind its values), a `root` constant, or\n"
-     "`_`. A bare name doesn't match anything: use `else`.\n"
+     "`_`. A bare name doesn't match anything: use `else`. A case may be written\n"
+     "with its kind, `Shape.Circle(r)`; the error names a kind that has no such\n"
+     "case (`Shape has no case 'Square'`).\n"
      "\n"
      "    match light {\n"
      "        Red => stop()\n"
@@ -415,6 +438,12 @@ static const PlumExplanation explanations[] = {
      "    drop(nickname.upper())              # error\n"
      "    drop(nickname\?.upper() \?\? \"none\")   # fix\n"
      "    if plant n = nickname { drop(n) }   # fix\n"
+     "\n"
+     "A method that changes a list, map or set in place, called through `\?.`,\n"
+     "is this error too: `\?.` would change a copy (spec 3.3).\n"
+     "\n"
+     "Calling a function that may be none, `f(1)` with `f: ((int) -> int)\?`,\n"
+     "is the same error: check it with `if plant g = f { g(1) }`.\n"
     },
     {"E0409", "", "Types",
      "A type the checker can't work out: `none`, `[]` or `{:}` with nothing to\n"
@@ -422,6 +451,20 @@ static const PlumExplanation explanations[] = {
      "\n"
      "    plant names = []                    # error\n"
      "    plant names: list[str] = []         # fix\n"
+     "\n"
+     "A lambda's parameter with no type, where nothing around the lambda says\n"
+     "what it takes, is the same error; so is a variable used in a lambda before\n"
+     "its declaration has given it a type, as when the lambda calls itself\n"
+     "(spec 6.4):\n"
+     "\n"
+     "    plant inc = (x) => x + 1                     # error\n"
+     "    plant inc = (x: int) => x + 1                # fix\n"
+     "    plant fact = (n: int) => {\n"
+     "        return if n < 2 { 1 } else { n * fact(n - 1) }\n"
+     "    }                                            # error: fact's type isn't known yet\n"
+     "    plant fact: (int) -> int = (n) => {\n"
+     "        return if n < 2 { 1 } else { n * fact(n - 1) }\n"
+     "    }                                            # fix\n"
     },
     {"E0410", "", "Types",
      "Indexing with the wrong type of index, or indexing something that can't be\n"
@@ -429,7 +472,9 @@ static const PlumExplanation explanations[] = {
     },
     {"E0411", "", "Types",
      "A `return` that doesn't fit its function: a value from a function with no\n"
-     "`->` result, or no value from one that has it.\n"
+     "`->` result, or no value from one that has it. In a lambda whose result\n"
+     "comes from its returns (spec 6.4), a `return` without a value beside one\n"
+     "with a value.\n"
     },
     {"E0412", "", "Types",
      "A `for` loop over something that isn't a range, list, set, map, string or\n"
@@ -512,10 +557,17 @@ static const PlumExplanation explanations[] = {
     {"E0423", "", "Types",
      "A field or method whose name starts with `_` used outside its tree's\n"
      "methods (or those of trees extending it). The underscore makes it private.\n"
+     "\n"
+     "A tree's constructor called in another module than the tree's can't fill\n"
+     "its private fields either, by position or by name: they take their\n"
+     "defaults. A private field without a default makes the constructor\n"
+     "unusable there; the tree's module gives it an `init`, or a function that\n"
+     "makes one (spec 8.2).\n"
     },
     {"E0424", "", "Types",
      "A method the language calls itself, written with the wrong shape:\n"
-     "`to_str() -> str` (for printing), `equals(other: <this tree>) -> bool`\n"
+     "`to_str() -> str` (for printing), `to_str_precision(precision: int) ->\n"
+     "str` (for `\"{x:.2}\"`), `equals(other: <this tree>) -> bool`\n"
      "(for `==`), `compare(other: <this tree>) -> int` (for `<`, `<=`, `>`,\n"
      "`>=` and sorting), the operator methods `plus`, `minus` (`+`, `-`),\n"
      "`times`, `divided_by` (`*`, `/`) taking `<this tree>` (`times` and\n"
@@ -592,6 +644,29 @@ static const PlumExplanation explanations[] = {
      "    drop(pair.2)                      # error: a pair has items 0 and 1\n"
      "    drop(xs.0)                        # error: a list is indexed, xs[0]\n"
     },
+    {"E0433", "", "Types",
+     "A name that isn't a value, used as one: a type, a tree, a trait, a kind, a\n"
+     "module, or a built-in function. A type or tree is called to make a value;\n"
+     "a built-in function is wrapped in a lambda that calls it.\n"
+     "\n"
+     "    plant t = int                          # error: 'int' is a type\n"
+     "    plant ch = Channel[int]                # error\n"
+     "    plant ch = Channel[int]()              # fix\n"
+     "    plant size = len                       # error\n"
+     "    plant size = (s: str) => len(s)        # fix\n"
+    },
+    {"E0434", "", "Types",
+     "An `is` test that gives the same answer every time (spec 4.9). On an\n"
+     "optional `T\?`, `is` asks `is none` or `is T`; on a trait or tree value, it\n"
+     "asks about the object's tree. A value that is never none can't be `none`,\n"
+     "and an `int` is always an `int`.\n"
+     "\n"
+     "    plant n: int\? = find(xs)\n"
+     "    if n is str { }        # error: an int\? never holds a str\n"
+     "    if n is int { }        # fix: n holds a value\n"
+     "    plant k = 3\n"
+     "    if k is none { }       # error: k is an int, never none\n"
+    },
     {"E0501", "", "Control flow",
      "A function with a result (`-> type`) that can finish without returning\n"
      "one. Every path must end in `return` (or `throw`).\n"
@@ -602,6 +677,8 @@ static const PlumExplanation explanations[] = {
      "    }                     # error: no return when n is 0\n"
      "\n"
      "Add `return \"zero\"` at the end, or make the last `if` an `if ... else`.\n"
+     "The same holds for a lambda with a block body whose result isn't `none`,\n"
+     "whether its context or its returns give that result (spec 6.4).\n"
     },
     {"E0502", "", "Control flow",
      "`break` or `continue` outside a loop. A lambda is a new function, so a\n"
@@ -609,14 +686,35 @@ static const PlumExplanation explanations[] = {
     },
     {"E0503", "", "Control flow",
      "A `match` that doesn't cover every possible value (spec 5.3): a kind case\n"
-     "left out, a bool match without both `good` and `bad`, or a match on a number\n"
-     "or string without an `else` arm.\n"
+     "left out, a bool match without both `good` and `bad`, a match on a tuple\n"
+     "that leaves out a combination of its bools and kind cases (the message\n"
+     "shows one, like `(good, bad)`), or a match on a number or string without\n"
+     "an `else` arm.\n"
      "\n"
      "    kind Light { Red, Yellow, Green }\n"
      "    match light {\n"
      "        Red => stop()\n"
      "        Green => go()\n"
      "    }                     # error: doesn't cover 'Yellow'\n"
+    },
+    {"W0201", "", "Warnings",
+     "A doc comment (`##` lines, spec 2.2) that documents nothing, reported by\n"
+     "`plum doc`: doc comments document the declaration on the line right\n"
+     "after them, so a blank line between the two, a `plant` or `seed` below\n"
+     "them, or the end of the file leaves them documenting nothing. `##` lines\n"
+     "inside a function's body are ordinary comments and aren't reported.\n"
+     "\n"
+     "    ## The area of a circle.          # warning: the blank line cuts it off\n"
+     "    \n"
+     "    branch area(r: float) -> float => 3.14159 * r ** 2\n"
+     "    \n"
+     "    ## The area of a circle.          # fix: right above the declaration\n"
+     "    branch circle_area(r: float) -> float => 3.14159 * r ** 2\n"
+    },
+    {"W0202", "", "Warnings",
+     "A code block in a doc comment that is never closed, reported by\n"
+     "`plum doc`: the rest of the doc comment would be code. End it with a\n"
+     "`##` line of three backticks.\n"
     },
     {"W0401", "", "Warnings",
      "`drop` is given a call that gives no value, so it prints `none`: a\n"
@@ -636,6 +734,36 @@ static const PlumExplanation explanations[] = {
      "    for n in 99..0 { }                # warning: never runs\n"
      "    for n in 99..0 step -1 { }        # fix: 99 down to 1\n"
      "    for n in 99..=0 step -1 { }       # or 99 down to 0\n"
+    },
+    {"W0403", "", "Warnings",
+     "A function changes a list, map or set parameter in place and never reads\n"
+     "it otherwise. Parameters are values (spec 6.3): the function changes its\n"
+     "own copy, the caller's list stays as it was, and the change is lost.\n"
+     "\n"
+     "    branch add_one(xs: list[int]) {\n"
+     "        xs.push(1)                        # warning: the caller's list is unchanged\n"
+     "    }\n"
+     "    \n"
+     "    branch add_one(xs: list[int]) -> list[int] {\n"
+     "        xs.push(1)                        # fix: return the changed copy\n"
+     "        return xs\n"
+     "    }\n"
+    },
+    {"W0404", "", "Warnings",
+     "A `Json` compared with `none`, or matched against a `none` pattern. A\n"
+     "JSON null is a value of its own, not `none` (since 2.5), and a `Json` is\n"
+     "never `none`, so `j == none` is always `bad`, `j != none` always `good`,\n"
+     "and a `none =>` arm of a `match` on a `Json` never matches. Test for\n"
+     "JSON's `null` with `is_null()`. A `Json\?` (from `try`, say) can still be\n"
+     "`none`, and comparing or matching it with `none` is fine.\n"
+     "\n"
+     "    plant doc = json.parse(text)\n"
+     "    if doc == none { }         # warning: always bad\n"
+     "    if doc.is_null() { }       # fix: the document is null\n"
+     "    match doc {\n"
+     "        none => drop(\"null\")   # warning: never matches\n"
+     "        _ => drop(doc)\n"
+     "    }\n"
     },
     {"W0501", "", "Warnings",
      "Code after a `return`, `throw`, `break` or `continue` that can never run,\n"
@@ -660,6 +788,13 @@ static const PlumExplanation explanations[] = {
      "A limit of the bytecode format: a function with more than 65,535 constants\n"
      "or local variables, or a block or loop too long to jump over. Split the\n"
      "function into smaller ones.\n"
+    },
+    {"E0603", "", "Compiling",
+     "A value whose type the checker didn't work out, reaching an instruction\n"
+     "made for one type (`+`, `<`, `-x`). The bytecode's typed instructions\n"
+     "trust their operands' types, so the compiler stops instead of guessing.\n"
+     "This is a bug in Plumlang, not in the program: please report it with the\n"
+     "program that shows it.\n"
     },
     {"E0701", "planned", "Workers and frozen values (planned for 3.0)",
      "A value that can't leave its isolate is given to a worker: captured by the\n"
@@ -768,15 +903,20 @@ static const PlumExplanation explanations[] = {
     },
     {"E0903", "", "Packages",
      "A table or key `plum.toml` doesn't have, usually a misspelling. The\n"
-     "tables are `[package]` and `[dependencies]`; the keys of `[package]` are\n"
-     "`name`, `version`, `entry`, `lib`, `description`, `license`, `authors`,\n"
-     "`repository`, `keywords` and `plum`.\n"
+     "tables are `[package]`, `[dependencies]` and `[registries.NAME]`; the keys\n"
+     "of `[package]` are `name`, `version`, `entry`, `lib`, `description`,\n"
+     "`license`, `authors`, `repository`, `keywords` and `plum`, and those of a\n"
+     "registry are `url` and `packages`. A registry is a table of its own,\n"
+     "`[registries.acme]`, not a key of `[registries]`.\n"
     },
     {"E0904", "", "Packages",
      "A field that is missing or of the wrong shape: `[package]` needs `name`,\n"
      "`version` and `entry`; `authors` and `keywords` are lists of strings, the\n"
      "others strings. A description has at most 300 bytes, and a package at\n"
-     "most 10 keywords of 1 to 30 lowercase letters, digits and `-`.\n"
+     "most 10 keywords of 1 to 30 lowercase letters, digits and `-`. A\n"
+     "registry's `url` starts with `https://`, `http://` or `file://` and holds\n"
+     "no user name or password (a token goes in the environment), and its\n"
+     "`packages` is a list of names.\n"
     },
     {"E0905", "", "Packages",
      "A package name that can't be used, as the package's own name or a\n"
@@ -784,7 +924,8 @@ static const PlumExplanation explanations[] = {
      "`-`, starts with a letter, and doesn't end with `-`. It can't be a\n"
      "standard module's name (`json`, `net`, `hash`...), `plum`, `std`,\n"
      "`stdlib` or `orchard`, or a keyword once its `-` become `_`. A package\n"
-     "can't depend on itself.\n"
+     "can't depend on itself. A registry's name, `[registries.NAME]`, has the\n"
+     "same letters, and isn't `orchard`, the name of the default registry.\n"
     },
     {"E0906", "", "Packages",
      "A version that isn't three numbers, `MAJOR.MINOR.PATCH`, like `\"1.4.0\"`.\n"
@@ -794,7 +935,9 @@ static const PlumExplanation explanations[] = {
     {"E0907", "", "Packages",
      "A version range that isn't one of `^1.2` (compatible: the same left-most\n"
      "non-zero number), `~1.2.3` (the same minor version), `=1.2.3` (exactly),\n"
-     "`>=1.2` (at least) or `*` (any). A bare version, `\"1.2\"`, means `^1.2`.\n"
+     "`>=1.2` (at least), `>1.2` (above), `<2` (below), `<=1.2` (at most) or\n"
+     "`*` (any), or several of those with commas between (`\">=1.2, <1.5\"`)\n"
+     "that some version meets. A bare version, `\"1.2\"`, means `^1.2`.\n"
     },
     {"E0908", "", "Packages",
      "A `seed` of a package the module's `plum.toml` doesn't list in\n"
@@ -809,13 +952,16 @@ static const PlumExplanation explanations[] = {
     {"E0909", "", "Packages",
      "A `seed` of a declared package that isn't installed: there is no\n"
      "`plum.lock`, the lock doesn't list it, or the cache doesn't hold the\n"
-     "version it names (or holds a damaged copy). Run `plum install`.\n"
+     "version it names (or holds a damaged copy, or a different bundle of the\n"
+     "same name and version: another project's, from another registry). Run\n"
+     "`plum install`.\n"
     },
     {"E0910", "", "Packages",
      "A `plum.lock` that `plum` didn't write: every table is\n"
-     "`[packages.NAME]` with a `version`, a `sha256` of 64 lowercase hex\n"
-     "digits, and `dependencies`, a list of names. Delete it and run\n"
-     "`plum install` to write it again.\n"
+     "`[packages.NAME]` with a `version`, a `source` (`\"orchard\"` or a\n"
+     "registry's name), a `sha256` of 64 lowercase hex digits, and\n"
+     "`dependencies`, a list of names. Delete it and run `plum install` to\n"
+     "write it again.\n"
     },
     {"E0911", "", "Packages",
      "An `entry` or `lib` that doesn't name a `.plum` file inside the package:\n"
@@ -825,9 +971,10 @@ static const PlumExplanation explanations[] = {
     {"E0920", "", "Packages",
      "`plum install` or `plum add` downloaded a bundle whose sha256 isn't the\n"
      "one `plum.lock` (or the index) records. Nothing is unpacked. The bundle\n"
-     "changed after it was locked, or the download was tampered with. If the\n"
-     "package was legitimately republished, remove it from `plum.lock` and run\n"
-     "`plum install`.\n"
+     "changed after it was locked, or the download was tampered with. Every\n"
+     "bundle is checked before any is unpacked, so a mismatch changes nothing:\n"
+     "not the cache, `plum.toml` or `plum.lock`. If the package was\n"
+     "legitimately republished, run `plum update NAME`.\n"
     },
     {"E0921", "", "Packages",
      "A bundle holds a path that could write outside its package: `..`, an\n"
@@ -837,10 +984,16 @@ static const PlumExplanation explanations[] = {
      "written. Report the package to the registry.\n"
     },
     {"E0922", "", "Packages",
-     "No version of a package satisfies every requirement: the message names\n"
-     "each package that asks for it, with its range (`paint 1.0.0 requires\n"
-     "colors ^1.0, brush 1.0.0 requires colors ^2.0`), and says when a yanked\n"
-     "version would have fit. Change a range so they overlap.\n"
+     "No version of a package satisfies every requirement. The message lists\n"
+     "each requirement with the chain of packages that leads to it, from the\n"
+     "project down, and says when a yanked version would have fit:\n"
+     "\n"
+     "    plum: error[E0922]: version conflict for 'colors'; no version satisfies them all:\n"
+     "      app -> frame 1.0.0 -> easel 2.0.0 requires colors ^2.0\n"
+     "      app -> paint 1.0.0 requires colors ^1.0\n"
+     "\n"
+     "Change a range so they overlap. When the resolver tried every version\n"
+     "and still found no set that fits, it names the last conflict it met.\n"
     },
     {"E0923", "", "Packages",
      "Orchard has no such package or bundle, `PLUM_ORCHARD` isn't an\n"
@@ -865,6 +1018,28 @@ static const PlumExplanation explanations[] = {
      "(2 to 40 lowercase letters, digits and single `-`, starting with a letter;\n"
      "not a standard module's name or a keyword), or a file or directory called\n"
      "NAME already exists in the current directory. Nothing is written.\n"
+    },
+    {"E0927", "", "Packages",
+     "A package needs another `plum`: every version that fits the ranges asks,\n"
+     "with `plum = \">=2.6\"` in its `plum.toml`, for a `plum` this one isn't, or\n"
+     "`plum.lock` holds such a version (locked by someone with a newer `plum`).\n"
+     "Upgrade `plum`, require an older version of the package, or run\n"
+     "`plum update NAME` to choose one that works with this `plum`.\n"
+    },
+    {"E0928", "", "Packages",
+     "A registry can't be used: plum.toml's `[registries.NAME]` has no `url`\n"
+     "and `PLUM_REGISTRY_NAME_URL` isn't set, `plum.lock` names a registry\n"
+     "plum.toml doesn't have, the registry answered 401 or 403 (set its token,\n"
+     "`PLUM_REGISTRY_NAME_TOKEN` or `PLUM_ORCHARD_TOKEN`, or check it), or a\n"
+     "token would go over plain `http://` to another machine, which `plum`\n"
+     "refuses. See orchard.md (docs/orchard.md#private-registries).\n"
+    },
+    {"E0929", "", "Packages",
+     "`plum install --locked` can't install exactly what `plum.lock` lists:\n"
+     "there is no `plum.lock`, or it no longer matches `plum.toml` (a\n"
+     "dependency added, removed or with a range the locked version is outside,\n"
+     "or a package moved to another registry). The message says which. Run\n"
+     "`plum install` without `--locked`, and commit the new `plum.lock`.\n"
     },
 };
 
