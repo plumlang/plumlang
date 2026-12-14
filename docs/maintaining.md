@@ -122,8 +122,10 @@ The website's `.env` is committed encrypted with sops/age; the plaintext
 
 Decisions that need the lead maintainer (GOVERNANCE.md): licensing and
 commercial terms, security disclosures, publication (including the paper),
-repository transfers and project status. Language changes go through a
-language-proposal issue and land as a change to `docs/spec.md`.
+repository transfers and project status. Language changes, and the other
+larger changes listed in [proposals/README.md](proposals/README.md), go
+through a proposal in `docs/proposals/`; language changes then land as a
+change to `docs/spec.md`.
 
 ## Outside the organisation
 
