@@ -55,5 +55,8 @@
 {"jsonrpc":"2.0","id":27,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":23,"character":4}}}
 # hover w
 {"jsonrpc":"2.0","id":28,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":24,"character":9}}}
-{"jsonrpc":"2.0","id":29,"method":"shutdown"}
+# a foreign function says it is one
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/pkg/ffi.plum","languageId":"plum","version":1,"text":"foreign \"./plumffi\" {\n    branch plum_add(a: int, b: int) -> int\n}\ndrop(plum_add(1, 2))\n"}}}
+{"jsonrpc":"2.0","id":29,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT@/pkg/ffi.plum"},"position":{"line":3,"character":7}}}
+{"jsonrpc":"2.0","id":30,"method":"shutdown"}
 {"jsonrpc":"2.0","method":"exit"}

@@ -109,6 +109,7 @@ typedef struct PlumVM {
      * keep theirs in their PlumTask until they run again. */
     struct PlumTask *current;
     struct PlumTask *main_task;
+    uint64_t task_serial;                 /* the last task's number (plum_native_task_id) */
     PLUM_ARRAY(struct PlumTask *) tasks;  /* every task not finished (holds a reference) */
     PLUM_ARRAY(struct PlumTask *) ready;  /* waiting for their turn, in order */
     PLUM_ARRAY(struct PlumTask *) failed; /* finished with an error (holds a reference) */
@@ -148,6 +149,7 @@ typedef enum TaskState {
 typedef struct PlumTask {
     PlumObj obj;
     TaskState state;
+    uint64_t serial; /* its number, from 1; never reused in a run */
     /* its registers, while it isn't the one running */
     PlumValue *stack;
     size_t top;
@@ -1537,6 +1539,7 @@ static PlumTask *task_new(VM *vm) {
     plum_alloc_count(PLUM_MADE_TASK);
     t->result = plum_none();
     t->error = plum_none();
+    t->serial = ++vm->task_serial;
     t->index = vm->tasks.len;
     plum_array_push(&vm->tasks, t);
     return t;
@@ -1738,6 +1741,11 @@ int plum_native_wait_io(PlumNative *n, intptr_t fd, bool write, double timeout) 
     }
     give_way(vm);
     return 0;
+}
+
+uint64_t plum_native_task_id(PlumNative *n) {
+    const PlumTask *t = VM_OF(n)->current;
+    return t != NULL ? t->serial : 0;
 }
 
 void **plum_native_call_state(PlumNative *n, void (*free_fn)(void *)) {

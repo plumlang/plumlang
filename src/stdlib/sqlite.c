@@ -24,6 +24,7 @@
  * and the rest throw.
  */
 #include "stdlib/native.h"
+#include "stdlib/platform.h"
 #include "util/alloc.h"
 #include "vm/table.h"
 
@@ -57,22 +58,23 @@ static bool sq_unavailable(ARGS) {
                              "WebAssembly build)");
 }
 
-#define sq_open           sq_unavailable
-#define sq_close          sq_unavailable
-#define sq_prepare        sq_unavailable
-#define sq_script         sq_unavailable
-#define sq_bind           sq_unavailable
-#define sq_step           sq_unavailable
-#define sq_row            sq_unavailable
-#define sq_reset          sq_unavailable
-#define sq_finalize       sq_unavailable
-#define sq_columns        sq_unavailable
-#define sq_changes        sq_unavailable
-#define sq_total_changes  sq_unavailable
-#define sq_last_insert_id sq_unavailable
-#define sq_in_transaction sq_unavailable
-#define sq_error_code     sq_unavailable
-#define sq_error_message  sq_unavailable
+#define sq_open            sq_unavailable
+#define sq_close           sq_unavailable
+#define sq_prepare         sq_unavailable
+#define sq_script          sq_unavailable
+#define sq_bind            sq_unavailable
+#define sq_step            sq_unavailable
+#define sq_row             sq_unavailable
+#define sq_reset           sq_unavailable
+#define sq_finalize        sq_unavailable
+#define sq_columns         sq_unavailable
+#define sq_changes         sq_unavailable
+#define sq_total_changes   sq_unavailable
+#define sq_last_insert_id  sq_unavailable
+#define sq_in_transaction  sq_unavailable
+#define sq_own_transaction sq_unavailable
+#define sq_error_code      sq_unavailable
+#define sq_error_message   sq_unavailable
 
 #else
 
@@ -80,6 +82,8 @@ static bool sq_unavailable(ARGS) {
 typedef struct DbSlot {
     sqlite3 *db;
     uint32_t uses;
+    double timeout;   /* how long to wait for a lock, in seconds */
+    uint64_t tx_task; /* the task whose transaction is open; 0: none */
 } DbSlot;
 
 typedef struct StmtSlot {
@@ -144,15 +148,24 @@ static bool slot_of(int64_t number, size_t len, size_t *i, uint32_t *uses) {
     return true;
 }
 
-static sqlite3 *db_arg(PlumNative *n, State *s, PlumValue v) {
+/* The open database numbered `number`, or NULL. */
+static DbSlot *db_slot(State *s, int64_t number) {
     size_t i;
     uint32_t uses;
-    if (!slot_of(plum_as_int(v), s->db_len, &i, &uses) || s->dbs[i].db == NULL ||
+    if (!slot_of(number, s->db_len, &i, &uses) || s->dbs[i].db == NULL ||
         (s->dbs[i].uses & 0x7FFFFFFFu) != uses) {
+        return NULL;
+    }
+    return &s->dbs[i];
+}
+
+static sqlite3 *db_arg(PlumNative *n, State *s, PlumValue v) {
+    DbSlot *slot = db_slot(s, plum_as_int(v));
+    if (slot == NULL) {
         plum_native_throw(n, PLUM_ERROR_VALUE, "sqlite: the database is closed");
         return NULL;
     }
-    return s->dbs[i].db;
+    return slot->db;
 }
 
 static StmtSlot *stmt_arg(PlumNative *n, State *s, PlumValue v) {
@@ -188,6 +201,54 @@ static void keep_error(State *s, sqlite3 *db, int code, const char *fallback) {
     plum_free(s->err_msg);
     s->err_msg = copy;
     s->err_code = code;
+}
+
+/*
+ * Tasks share a connection, but a transaction is one task's: while it is
+ * open, a statement from another task would join it (and be undone by its
+ * rollback). So before running SQL, wait for another task's transaction to
+ * end, letting the tasks run meanwhile, for at most the connection's
+ * timeout. 1: go on; 0: waiting (return false: the call is made again);
+ * -1: the time ran out (an SQL error, BUSY, kept for error_message).
+ */
+static int take_turn(PlumNative *n, State *s, DbSlot *slot) {
+    uint64_t me = plum_native_task_id(n);
+    for (;;) {
+        if (sqlite3_get_autocommit(slot->db)) {
+            slot->tx_task = 0;
+        }
+        if (slot->tx_task == 0 || slot->tx_task == me) {
+            return 1;
+        }
+        double now = plum_os_monotonic();
+        void **state = plum_native_call_state(n, plum_free);
+        if (*state == NULL) {
+            double *deadline = plum_alloc(sizeof *deadline);
+            *deadline = now + slot->timeout;
+            *state = deadline;
+        }
+        if (now >= *(const double *)*state) {
+            char text[160];
+            snprintf(text, sizeof text,
+                     "another task's transaction on this connection is still open after %g "
+                     "seconds",
+                     slot->timeout);
+            keep_error(s, NULL, SQLITE_BUSY, text);
+            return -1;
+        }
+        if (!plum_native_sleep(n, 0.001)) {
+            return 0;
+        }
+    }
+}
+
+/* After running SQL: a transaction the call opened is its task's. */
+static void note_turn(PlumNative *n, DbSlot *slot) {
+    if (slot->db == NULL || sqlite3_get_autocommit(slot->db)) {
+        slot->tx_task = 0;
+    } else if (slot->tx_task == 0) {
+        slot->tx_task = plum_native_task_id(n);
+    }
 }
 
 /* ---- Opening and closing ------------------------------------------ */
@@ -258,9 +319,11 @@ static bool sq_open(ARGS) {
             s->db_cap = s->db_cap == 0 ? 4 : s->db_cap * 2;
             s->dbs = plum_realloc_array(s->dbs, s->db_cap, sizeof *s->dbs);
         }
-        s->dbs[s->db_len++] = (DbSlot){NULL, 0};
+        s->dbs[s->db_len++] = (DbSlot){NULL, 0, 0, 0};
     }
     s->dbs[i].db = db;
+    s->dbs[i].timeout = timeout;
+    s->dbs[i].tx_task = 0;
     s->dbs[i].uses++;
     *result = plum_int(number_of(i, s->dbs[i].uses));
     return true;
@@ -393,11 +456,21 @@ static bool sq_script(ARGS) {
     if (db == NULL || !sql_arg(n, "sqlite.execute_script", args[1])) {
         return false;
     }
+    DbSlot *slot = db_slot(s, plum_as_int(args[0]));
+    int turn = take_turn(n, s, slot);
+    if (turn == 0) {
+        return false; /* other tasks run meanwhile */
+    }
+    if (turn < 0) {
+        *result = plum_bool(false);
+        return true;
+    }
     const char *sql = plum_as_string(args[1])->chars;
     int rc = sqlite3_exec(db, sql, NULL, NULL, NULL);
     if (rc != SQLITE_OK) {
         keep_error(s, db, rc, NULL);
     }
+    note_turn(n, slot);
     *result = plum_bool(rc == SQLITE_OK);
     return true;
 }
@@ -440,6 +513,8 @@ static const char *type_name(PlumValue v) {
         return "a tuple";
     case PLUM_OBJ_OBJECT:
         return "a tree object";
+    case PLUM_OBJ_JSON_NULL:
+        return "null";
     default:
         return "a value of another type";
     }
@@ -526,7 +601,6 @@ static bool sq_bind(ARGS) {
     }
     if (plum_is_obj(params, PLUM_OBJ_MAP) && !plum_as_table(params)->is_set) {
         const PlumTable *map = plum_as_table(params);
-        size_t used = 0;
         for (int i = 1; i <= count; i++) {
             const char *name = sqlite3_bind_parameter_name(stmt, i);
             if (name == NULL || name[0] == '?') {
@@ -540,31 +614,39 @@ static bool sq_bind(ARGS) {
             if (value == NULL) {
                 return plum_native_throw(n, PLUM_ERROR_VALUE, "sqlite: no value for %s", name);
             }
-            used++;
             if (!bind_one(n, stmt, i, name, *value)) {
                 return false;
             }
         }
-        if (used != map->count) {
-            int64_t pos = 0;
-            const PlumTableEntry *e;
-            while ((e = plum_table_next(map, &pos)) != NULL) {
-                bool found = false;
-                if (plum_is_obj(e->key, PLUM_OBJ_STRING)) {
-                    const PlumString *k = plum_as_string(e->key);
-                    const char *prefixes = ":@$";
-                    for (int p = 0; p < 3 && !found && k->len < 200; p++) {
-                        char name[208];
-                        snprintf(name, sizeof name, "%c%s", prefixes[p], k->chars);
-                        found = sqlite3_bind_parameter_index(stmt, name) > 0;
-                    }
-                    if (!found) {
-                        return plum_native_throw(n, PLUM_ERROR_VALUE,
-                                                 "sqlite: the statement has no parameter named "
-                                                 "%.200s",
-                                                 k->chars);
-                    }
-                }
+        /* Every key must name a parameter: a key the SQL doesn't use is a
+         * typo, not something to skip. (Counting doesn't do: :a and $a are
+         * two parameters with one key.) */
+        int64_t pos = 0;
+        const PlumTableEntry *e;
+        while ((e = plum_table_next(map, &pos)) != NULL) {
+            if (!plum_is_obj(e->key, PLUM_OBJ_STRING)) {
+                return plum_native_throw(n, PLUM_ERROR_VALUE,
+                                         "sqlite: a parameter's name is a str, not %s",
+                                         type_name(e->key));
+            }
+            const PlumString *k = plum_as_string(e->key);
+            if (memchr(k->chars, '\0', k->len) != NULL) {
+                return plum_native_throw(n, PLUM_ERROR_VALUE,
+                                         "sqlite: a parameter's name has a zero byte");
+            }
+            char *name = plum_alloc(k->len + 2);
+            memcpy(name + 1, k->chars, k->len);
+            name[k->len + 1] = '\0';
+            bool found = false;
+            for (const char *p = ":@$"; *p != '\0' && !found; p++) {
+                name[0] = *p;
+                found = sqlite3_bind_parameter_index(stmt, name) > 0;
+            }
+            plum_free(name);
+            if (!found) {
+                return plum_native_throw(n, PLUM_ERROR_VALUE,
+                                         "sqlite: the statement has no parameter named %.200s",
+                                         k->chars);
             }
         }
         return true;
@@ -584,6 +666,16 @@ static bool sq_step(ARGS) {
     if (st == NULL) {
         return false;
     }
+    DbSlot *slot = db_slot(s, st->db);
+    int turn = slot != NULL ? take_turn(n, s, slot) : 1;
+    if (turn == 0) {
+        return false; /* other tasks run meanwhile */
+    }
+    if (turn < 0) {
+        sqlite3_reset(st->stmt);
+        *result = plum_int(-1);
+        return true;
+    }
     int rc = sqlite3_step(st->stmt);
     if (rc == SQLITE_ROW) {
         *result = plum_int(1);
@@ -594,11 +686,15 @@ static bool sq_step(ARGS) {
         sqlite3_reset(st->stmt);
         *result = plum_int(-1);
     }
+    if (slot != NULL) {
+        note_turn(n, slot);
+    }
     return true;
 }
 
-/* A column of the current row as a Plumlang value: NULL is none, an
- * INTEGER an int, a REAL a float, TEXT and BLOB a str. */
+/* A column of the current row as a Plumlang value: NULL is a JSON null
+ * (a row is a map of Json), an INTEGER an int, a REAL a float, TEXT and
+ * BLOB a str. */
 static bool column_value(PlumNative *n, sqlite3_stmt *stmt, int i, PlumValue *out) {
     switch (sqlite3_column_type(stmt, i)) {
     case SQLITE_INTEGER:
@@ -622,7 +718,7 @@ static bool column_value(PlumNative *n, sqlite3_stmt *stmt, int i, PlumValue *ou
         return true;
     }
     default:
-        *out = plum_none();
+        *out = plum_json_null();
         return true;
     }
 }
@@ -729,6 +825,19 @@ static bool sq_in_transaction(ARGS) {
     return true;
 }
 
+/* Is a transaction open that this task opened? */
+static bool sq_own_transaction(ARGS) {
+    (void)argc;
+    State *s = state_of(n);
+    if (db_arg(n, s, args[0]) == NULL) {
+        return false;
+    }
+    DbSlot *slot = db_slot(s, plum_as_int(args[0]));
+    note_turn(n, slot);
+    *result = plum_bool(slot->tx_task == plum_native_task_id(n));
+    return true;
+}
+
 static bool sq_error_code(ARGS) {
     (void)args, (void)argc;
     *result = plum_int(state_of(n)->err_code);
@@ -766,6 +875,8 @@ static const PlumNativeFunction functions[] = {
      "rows changed since the database was opened"},
     {"last_insert_id", "(db: int) -> int", sq_last_insert_id, "the rowid of the last insert"},
     {"in_transaction", "(db: int) -> bool", sq_in_transaction, "is a transaction open?"},
+    {"own_transaction", "(db: int) -> bool", sq_own_transaction,
+     "is a transaction open that this task opened?"},
     {"error_code", "() -> int", sq_error_code, "the last SQL error's extended result code"},
     {"error_message", "() -> str", sq_error_message, "the last SQL error's message"},
 };

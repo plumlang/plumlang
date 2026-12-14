@@ -1,6 +1,7 @@
 # sqlite: open a database in memory, write and read rows of every type.
 seed sqlite
 seed hex
+seed json
 
 drop(sqlite.available())
 drop(sqlite.version() != "")
@@ -42,6 +43,12 @@ drop(db.query_one("SELECT * FROM items WHERE name = ?", ["plum"]) == none)
 drop(db.query_value("SELECT count(*) FROM items"))
 drop(db.query_value("SELECT sum(count) FROM items WHERE name != ?", ["pear"]))
 drop(db.query_value("SELECT name FROM items WHERE id = 99") == none)
+# NULL is a JSON null, not none: present, unlike a missing row
+plant null_price = db.query_value("SELECT price FROM items WHERE name = 'fig'")
+drop("{null_price == none} {null_price?.is_null()}")
+# none and a JSON null as parameters are both NULL
+plant nothing: Json = json.parse("null")
+drop(db.query_value("SELECT ? IS NULL AND ? IS NULL", [none, nothing]))
 
 # UPDATE and DELETE count their rows; a statement that changes nothing gives 0
 drop(db.execute("UPDATE items SET count = count + 1 WHERE count IS NOT NULL"))
@@ -72,6 +79,10 @@ drop(db.query_value("SELECT round(sqrt(16.0))"))
 # Columns with the same name: the last one wins; name them with AS
 drop(db.query_one("SELECT 1 AS x, 2 AS x"))
 drop(db.query_one("SELECT 1 AS a, 2 AS b"))
+
+# One key for :a and $a; a list gives named parameters by position too
+drop(db.query_one("SELECT :a AS x, $a AS y", {"a": 1}))
+drop(db.query_one("SELECT :a AS x, :b AS y", [1, 2]))
 
 db.close()
 db.close()

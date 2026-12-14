@@ -77,6 +77,7 @@ All in `src/stdlib/native.h`:
 | `plum_native_text(n, v)` | any value as text, through its `to_str` |
 | `plum_native_random(n)` | random bits from the program's generator |
 | `plum_native_wait_io`, `plum_native_call_state`, `plum_native_sleep` | for functions that wait (see `net.c`): other tasks run meanwhile |
+| `plum_native_task_id(n)` | the calling task's number, never 0 or reused: for something tasks share that one task holds at a time (see `sqlite.c`) |
 
 Strings are bytes (UTF-8 by convention); `len()` counts characters,
 `byte_len()` bytes. Use `plum_alloc` and friends (`src/util/alloc.h`)

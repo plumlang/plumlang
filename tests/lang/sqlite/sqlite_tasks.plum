@@ -1,0 +1,66 @@
+# Tasks share a connection, but a transaction is the task's that opened it:
+# SQL from another task waits for it to end instead of joining it.
+seed sqlite
+seed time
+
+plant db = sqlite.open(":memory:")
+db.execute("CREATE TABLE t (x TEXT)")
+
+branch rows() -> str => db.query("SELECT x FROM t ORDER BY x").map((r) => "{r["x"]}").join(", ")
+
+# A transaction() from another task is its own, not a savepoint of this
+# one: it waits, and the rollback here leaves its row alone.
+branch writer() {
+    time.sleep(0.01)
+    db.transaction(() => {
+        db.execute("INSERT INTO t VALUES ('writer')")
+    })
+    drop("writer committed")
+}
+branch failing() {
+    try {
+        db.transaction(() => {
+            db.execute("INSERT INTO t VALUES ('failing')")
+            time.sleep(0.05)
+            throw ValueError("fails later")
+        })
+    } catch e {
+        drop("failing: {e.message}")
+    }
+}
+plant a = spawn failing()
+plant b = spawn writer()
+b.wait()
+a.wait()
+drop(rows())
+
+# A plain execute from another task waits too
+branch plain() {
+    time.sleep(0.01)
+    db.execute("INSERT INTO t VALUES ('plain')")
+    drop("plain inserted")
+}
+db.begin()
+db.execute("INSERT INTO t VALUES ('mine')")
+plant c = spawn plain()
+time.sleep(0.05)
+drop(db.in_transaction())
+db.rollback()
+c.wait()
+drop(rows())
+
+# It waits at most the connection's timeout, then gives up with BUSY
+plant quick = sqlite.open(":memory:", timeout: 0.05)
+quick.execute("CREATE TABLE t (x TEXT)")
+branch impatient() {
+    try {
+        quick.execute("INSERT INTO t VALUES ('late')")
+    } catch e: sqlite.SqlError {
+        drop("{e.primary() == sqlite.BUSY}: {e.message}")
+    }
+}
+quick.begin()
+plant d = spawn impatient()
+d.wait()
+quick.commit()
+drop(quick.query_value("SELECT count(*) FROM t"))

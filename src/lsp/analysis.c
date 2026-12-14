@@ -1053,6 +1053,10 @@ static void describe_symbol(Buf *b, const PlumLspAnalysis *a, const PlumSymbol *
                         &code);
             doc_in = where;
             doc_at = sym->decl->span;
+            if (sym->decl->kind == PLUM_STMT_BRANCH && sym->decl->as.branch.foreign != NULL) {
+                note = "A foreign function, in C: its name is the C function's name. It runs "
+                       "only with `plum run --allow-ffi`.";
+            }
         } else {
             buf_str(&code, "tree ");
             buf_str(&code, sym->name);
@@ -2192,6 +2196,25 @@ static bool is_keyword(const char *word, size_t len) {
     return false;
 }
 
+/* Whether the name at `p` is a foreign function's, declared in a
+ * `foreign` block: its name is the C symbol the library is searched for. */
+static bool foreign_place(const Place *p) {
+    const PlumModule *m = p->m;
+    for (size_t i = 0; m != NULL && i < m->program.count; i++) {
+        const PlumStmt *s = m->program.stmts[i];
+        if (s == NULL || s->kind != PLUM_STMT_BRANCH || s->as.branch.foreign == NULL ||
+            s->as.branch.name == NULL) {
+            continue;
+        }
+        long at = find_word(m->text, m->len, s->span.offset, span_end(s->span, m->len),
+                            s->as.branch.name);
+        if (at >= 0 && (size_t)at == p->start) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool plum_lsp_target(const PlumLspAnalysis *a, size_t offset, PlumLspTarget *t) {
     memset(t, 0, sizeof *t);
     const PlumModule *main = a->main;
@@ -2219,6 +2242,13 @@ bool plum_lsp_target(const PlumLspAnalysis *a, size_t offset, PlumLspTarget *t) 
     Place p;
     switch (occ_place(a, main, o, &p)) {
     case PLACE_OK:
+        if (foreign_place(&p)) {
+            snprintf(t->no_rename, sizeof t->no_rename,
+                     "'%.*s' is a foreign function; its name is the C function's, so it "
+                     "can't be renamed",
+                     n, word);
+            return false;
+        }
         break;
     case PLACE_FILE: {
         const char *slash = strrchr(p.m->path, '/');
