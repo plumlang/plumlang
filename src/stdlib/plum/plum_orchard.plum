@@ -511,26 +511,25 @@ branch lock_text(entries: list[Locked]) -> str {
 }
 
 branch read_lock(dir: str) -> list[Locked]? {
-    plant data = pkg.lock(dir)
-    if data == none {
-        return none
-    }
-    plant out: list[Locked] = []
-    for name in data.keys().sorted() {
-        plant e = data.get(name)
-        plant deps: list[str] = []
-        for d in e.get("dependencies").list() ?? [] {
-            deps.push(d.str() ?? "")
+    if plant data = pkg.lock(dir) {
+        plant out: list[Locked] = []
+        for name in data.keys().sorted() {
+            plant e = data.get(name)
+            plant deps: list[str] = []
+            for d in e.get("dependencies").list() ?? [] {
+                deps.push(d.str() ?? "")
+            }
+            out.push(Locked(
+                name,
+                e.get("version").str() ?? "",
+                e.get("source").str() ?? ORCHARD,
+                e.get("sha256").str() ?? "",
+                deps,
+            ))
         }
-        out.push(Locked(
-            name,
-            e.get("version").str() ?? "",
-            e.get("source").str() ?? ORCHARD,
-            e.get("sha256").str() ?? "",
-            deps,
-        ))
+        return out
     }
-    return out
+    return none  # no plum.lock
 }
 
 branch locked_of(chosen: map[str, Release], sources: Sources) -> list[Locked] {
