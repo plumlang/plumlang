@@ -45,3 +45,51 @@ Out of scope (but still please tell us, just lower priority):
 
 - A Plumlang program that deliberately exhausts memory or loops forever.
 - Bugs in third-party programs written in Plumlang.
+
+## Verifying a release
+
+Every GitHub release is built and published by the
+[Release workflow](../.github/workflows/release.yml) from a signed tag;
+nothing is uploaded by hand. Each release carries:
+
+- `SHA256SUMS`: the SHA-256 of every file in the release.
+- `SHA256SUMS.sigstore.json`: a keyless [Sigstore](https://www.sigstore.dev)
+  signature of `SHA256SUMS`. There is no long-lived key: the signing
+  certificate names the workflow and the tag that ran it, and the
+  signature is recorded in the public Rekor transparency log.
+- A [build attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)
+  for every file, which proves it was built by the workflow from the tagged
+  commit.
+- `plum-X.Y.Z.spdx.json`: an [SPDX 2.3](https://spdx.dev) software bill of
+  materials for `plum`: Plumlang itself and the third-party code built into
+  it, with versions and licences: Mbed TLS and TF-PSA-Crypto from
+  `vendor/mbedtls`, and the other components in
+  `LICENSES/notices/notice-board`.
+
+To check a download, put it next to `SHA256SUMS` and
+`SHA256SUMS.sigstore.json` from the same release, then:
+
+```sh
+# 1. SHA256SUMS was signed by the release workflow for this tag
+#    (cosign 3 or later: https://docs.sigstore.dev/cosign/system_config/installation/)
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/plumlang/plumlang/.github/workflows/release.yml@refs/tags/vX.Y.Z \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+# 2. the file matches SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS      # macOS: shasum -a 256 --check --ignore-missing SHA256SUMS
+
+# 3. optionally, the build attestation (GitHub CLI)
+gh attestation verify plum-X.Y.Z-linux-x86_64.tar.gz --repo plumlang/plumlang
+```
+
+Steps 1 and 2 together, or step 3 alone, are enough to trust a file:
+the first needs only `cosign`, the second only `gh`. The install scripts
+(`install.sh`, `install.ps1`) check the archive against `SHA256SUMS`
+for you, but not the signature.
+
+Tags are signed (`git tag -s`), and the release workflow refuses a tag
+that GitHub doesn't show as verified. In a clone,
+`git verify-tag vX.Y.Z` checks the signature with the maintainer's key.
+Releases up to and including 2.4.0 have attestations but no Sigstore
+signature or SBOM.

@@ -82,7 +82,10 @@ The installers check every download against the release's `SHA256SUMS`; see
 install locations. The `.deb` and `.rpm` packages for x86_64, arm64 and
 riscv64 are attached to every
 [release](https://github.com/plumlang/plumlang/releases/latest)
-([how to install them](docs/releasing.md#installing)). To try Plumlang without installing anything, use the
+([how to install them](docs/releasing.md#installing)).
+Every release is signed with Sigstore, has build
+attestations and an SPDX bill of materials:
+[how to verify a download](docs/SECURITY.md#verifying-a-release). To try Plumlang without installing anything, use the
 [playground](https://plum.elixpo.com/playground/). To build from source you
 need a C11 compiler and `make`:
 
