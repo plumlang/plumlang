@@ -297,19 +297,36 @@ $(UNIT_BIN): $(LIB_OBJS) $(EMBED_OBJS) $(UNIT_OBJS)
 	$(CC) $^ $(LDFLAGS) $(LDLIBS) -o $@
 
 # libplum.a: the library and everything it needs (Mbed TLS, SQLite) in one
-# archive. Its objects are copied under names made from their paths first,
-# since an archive keeps only base names (src/stdlib/base64.o and Mbed
-# TLS's base64.o would be one). Programs link it with LDLIBS: -lm, and on
-# Linux -ldl and -lpthread, on Windows -lws2_32 -lbcrypt -lcrypt32.
+# archive. Programs link it with LDLIBS: -lm, and on Linux -ldl and
+# -lpthread, on Windows -lws2_32 -lbcrypt -lcrypt32.
 lib: $(LIBPLUM)
 	@echo "built $(LIBPLUM) ($(MODE))"
 
-$(LIBPLUM): $(LIB_OBJS) $(EMBED_OBJS)
-	@rm -rf $@ $(BUILD)/libplum-objs
-	@mkdir -p $(BUILD)/libplum-objs
-	@for o in $^; do cp "$$o" "$(BUILD)/libplum-objs/$$(echo "$${o#$(BUILD)/}" | tr / _)"; done
-	$(AR) rcs $@ $(BUILD)/libplum-objs/*.o
-	@rm -rf $(BUILD)/libplum-objs
+#
+# Only the API of include/plum/embed.h is global in it. Its objects are
+# linked into one first (ld -r), and every other symbol is made local:
+# plum's own functions, and the vendored SQLite and Mbed TLS, which would
+# otherwise clash with (or take the place of) a program's own copies. Not
+# with LTO=1, whose objects aren't machine code yet.
+LIBPLUM_SYMS := $(BUILD)/libplum.syms
+OBJCOPY ?= objcopy
+
+$(LIBPLUM_SYMS): include/plum/embed.h
+	@mkdir -p $(@D)
+	sed -n 's/^PLUM_API [^(]*[ *]\(plum_[a-z0-9_]*\)(.*/\1/p' $< > $@
+
+$(LIBPLUM): $(LIB_OBJS) $(EMBED_OBJS) $(LIBPLUM_SYMS)
+	@rm -f $@ $(BUILD)/libplum.o
+ifeq ($(shell uname -s 2>/dev/null),Darwin)
+	sed 's/^/_/' $(LIBPLUM_SYMS) > $(LIBPLUM_SYMS).macho
+	$(CC) -r -nostdlib -Wl,-exported_symbols_list,$(LIBPLUM_SYMS).macho \
+	    $(LIB_OBJS) $(EMBED_OBJS) -o $(BUILD)/libplum.o
+else
+	$(LD) -r $(LIB_OBJS) $(EMBED_OBJS) -o $(BUILD)/libplum.o
+	$(OBJCOPY) --keep-global-symbols=$(LIBPLUM_SYMS) $(BUILD)/libplum.o
+endif
+	$(AR) rcs $@ $(BUILD)/libplum.o
+	@rm -f $(BUILD)/libplum.o
 
 # The embedding example, built as any program using libplum would be: the
 # public header and the archive, nothing from src/.
@@ -318,6 +335,7 @@ $(EMBED_EXAMPLE): examples/embed/main.c include/plum/embed.h $(LIBPLUM)
 	    $(LDLIBS) -o $@
 
 embed-example: $(EMBED_EXAMPLE)
+	@sh tests/embed-symbols.sh $(LIBPLUM) $(LIBPLUM_SYMS)
 	@$(EMBED_EXAMPLE) > $(BUILD)/embed-example.out
 	@tr -d '\r' < $(BUILD)/embed-example.out | diff examples/embed/expected.out -
 	@echo "embed-example: ok"

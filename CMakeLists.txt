@@ -136,6 +136,31 @@ if(PLUM_SHARED)
   target_include_directories(plum_embed_shared PUBLIC ${CMAKE_SOURCE_DIR}/include)
   target_compile_definitions(plum_embed_shared PRIVATE PLUM_SHARED_BUILD INTERFACE PLUM_SHARED)
   target_link_libraries(plum_embed_shared PRIVATE plumcore)
+  # It exports the API of embed.h and nothing else: not plum's own
+  # functions, nor the vendored SQLite and Mbed TLS, which would clash
+  # with a program's own copies and become part of the library's ABI.
+  # The list comes from the header; a DLL exports only what PLUM_API
+  # marks dllexport already.
+  set_target_properties(plum_embed_shared PROPERTIES C_VISIBILITY_PRESET hidden)
+  file(STRINGS ${CMAKE_SOURCE_DIR}/include/plum/embed.h PLUM_API_LINES REGEX "^PLUM_API ")
+  set(PLUM_API_NAMES "")
+  foreach(line ${PLUM_API_LINES})
+    string(REGEX MATCH "(plum_[a-z0-9_]*)\\(" match "${line}")
+    list(APPEND PLUM_API_NAMES ${CMAKE_MATCH_1})
+  endforeach()
+  if(APPLE)
+    list(TRANSFORM PLUM_API_NAMES PREPEND "_")
+    string(REPLACE ";" "\n" PLUM_EXPORTS "${PLUM_API_NAMES}")
+    file(WRITE ${CMAKE_BINARY_DIR}/libplum.exports "${PLUM_EXPORTS}\n")
+    target_link_options(plum_embed_shared PRIVATE
+                        "LINKER:-exported_symbols_list,${CMAKE_BINARY_DIR}/libplum.exports")
+  elseif(NOT WIN32)
+    string(REPLACE ";" ";\n    " PLUM_EXPORTS "${PLUM_API_NAMES}")
+    file(WRITE ${CMAKE_BINARY_DIR}/libplum.map
+         "{\n  global:\n    ${PLUM_EXPORTS};\n  local:\n    *;\n};\n")
+    target_link_options(plum_embed_shared PRIVATE
+                        "LINKER:--version-script=${CMAKE_BINARY_DIR}/libplum.map")
+  endif()
 endif()
 # The example of docs/embedding.md, built only from the public header
 add_executable(plum_embed_example examples/embed/main.c)
