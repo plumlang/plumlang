@@ -72,7 +72,8 @@ void plum_z_buffer_free(PlumZBuffer *b);
 
 /* The same, from `len` bytes at `in` to `out` (appended; free it with
  * plum_z_buffer_free, also after an error). `s` holds the message and
- * totals; its read and write are set here, its limit is used. */
+ * totals; its read is set here, its limit used. Inflating with a NULL
+ * `out` writes through s->write instead. */
 PlumZStatus plum_z_inflate_bytes(PlumZStream *s, PlumZFormat format, const void *in, size_t len,
                                  bool trailing, PlumZBuffer *out);
 PlumZStatus plum_z_deflate_bytes(PlumZStream *s, PlumZFormat format, int level, const void *in,

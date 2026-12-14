@@ -31,6 +31,18 @@ int plum_os_remove_dir(const char *path);
  */
 int plum_os_list_dir(const char *path, void (*add)(void *ctx, const char *name), void *ctx);
 
+/*
+ * Links and modes, for archives. Is `path` a symbolic link (not followed)?
+ * Its target into `buf` (0, or an errno-style code); make one; make a file
+ * executable (rwxr-xr-x); is it executable? On Windows there are no links
+ * here (is_link is false, the others give ENOSYS) and modes do nothing.
+ */
+bool plum_os_is_link(const char *path);
+int plum_os_read_link(const char *path, char *buf, size_t size);
+int plum_os_make_link(const char *target, const char *path);
+int plum_os_set_executable(const char *path);
+bool plum_os_is_executable(const char *path);
+
 /* The working directory into `buf`; false if it doesn't fit. */
 bool plum_os_cwd(char *buf, size_t size);
 

@@ -1,0 +1,4 @@
+seed archive
+plant files = archive.untar(archive.tar({"plum.txt": "a plum tree"}))
+drop(files)
+drop(archive.tar({"../../etc/cron.d/job": "x"}))

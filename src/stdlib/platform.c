@@ -89,6 +89,34 @@ int plum_os_list_dir(const char *path, void (*add)(void *ctx, const char *name),
     return 0;
 }
 
+bool plum_os_is_link(const char *path) {
+    (void)path;
+    return false;
+}
+
+int plum_os_read_link(const char *path, char *buf, size_t size) {
+    (void)path;
+    (void)buf;
+    (void)size;
+    return ENOSYS;
+}
+
+int plum_os_make_link(const char *target, const char *path) {
+    (void)target;
+    (void)path;
+    return ENOSYS;
+}
+
+int plum_os_set_executable(const char *path) {
+    (void)path;
+    return 0;
+}
+
+bool plum_os_is_executable(const char *path) {
+    (void)path;
+    return false;
+}
+
 bool plum_os_cwd(char *buf, size_t size) {
     return _getcwd(buf, (int)size) != NULL;
 }
@@ -212,6 +240,36 @@ int plum_os_list_dir(const char *path, void (*add)(void *ctx, const char *name),
     }
     closedir(d);
     return 0;
+}
+
+bool plum_os_is_link(const char *path) {
+    struct stat st;
+    return lstat(path, &st) == 0 && S_ISLNK(st.st_mode);
+}
+
+int plum_os_read_link(const char *path, char *buf, size_t size) {
+    ssize_t n = readlink(path, buf, size);
+    if (n < 0) {
+        return errno;
+    }
+    if ((size_t)n >= size) {
+        return ENAMETOOLONG;
+    }
+    buf[n] = '\0';
+    return 0;
+}
+
+int plum_os_make_link(const char *target, const char *path) {
+    return symlink(target, path) == 0 ? 0 : errno;
+}
+
+int plum_os_set_executable(const char *path) {
+    return chmod(path, 0755) == 0 ? 0 : errno;
+}
+
+bool plum_os_is_executable(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode) && (st.st_mode & 0111) != 0;
 }
 
 bool plum_os_cwd(char *buf, size_t size) {

@@ -1,0 +1,26 @@
+.tar ["README.md", "empty/", "notes/", "notes/plum.txt", "notes/zero.bin"] good
+5 good
+.tar.gz ["README.md", "empty/", "notes/", "notes/plum.txt", "notes/zero.bin"] good
+5 good
+.tgz ["README.md", "empty/", "notes/", "notes/plum.txt", "notes/zero.bin"] good
+5 good
+.zip ["README.md", "empty/", "notes/", "notes/plum.txt", "notes/zero.bin"] good
+5 good
+.ZIP ["README.md", "empty/", "notes/", "notes/plum.txt", "notes/zero.bin"] good
+5 good
+5
+5 good
+archive.extract: '../evil.txt' is an unsafe name: it has a ".." part, which would leave the directory; nothing was unpacked
+bad
+archive.extract: the files are over the limit of 100 bytes (at 'notes/plum.txt'); pass a larger limit if the archive is trusted
+bad
+archive.extract: the CRC-32 of 'dir/s.txt' doesn't match: the archive is damaged
+bad
+archive.extract: 'README.md' is a directory already there, and the archive has a file in its place; nothing was unpacked
+bad
+archive.extract: "TOP/missing.tar"
+archive.extract: a path is empty
+archive.create: the archive's name ends with .tar, .tar.gz, .tgz or .zip, which says its format
+archive.create: "TOP/no-such-dir" isn't a directory
+archive.create: the level must be 0 (none) to 9 (smallest), not -1
+bad

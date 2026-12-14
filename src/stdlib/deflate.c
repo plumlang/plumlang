@@ -1438,8 +1438,10 @@ PlumZStatus plum_z_inflate_bytes(PlumZStream *s, PlumZFormat format, const void 
     MemIn src = {in, len};
     s->read = mem_read;
     s->read_ctx = &src;
-    s->write = mem_write;
-    s->write_ctx = out;
+    if (out != NULL) {
+        s->write = mem_write;
+        s->write_ctx = out;
+    }
     return plum_z_inflate(s, format, trailing);
 }
 
