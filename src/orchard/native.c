@@ -13,6 +13,8 @@
 #include "module/loader.h"
 #include "orchard/manifest.h"
 #include "plum/version.h"
+#include "stdlib/platform.h"
+#include "stdlib/tls.h"
 #include "vm/table.h"
 
 #include <errno.h>
@@ -352,6 +354,61 @@ static bool pkg_plum_version(ARGS) {
     return true;
 }
 
+/* build(): what `plum version` prints, without the newline. */
+static bool pkg_build(ARGS) {
+    (void)argc;
+    (void)args;
+    (void)n;
+    static const char line[] =
+        "plum " PLUM_VERSION " (" PLUM_COMMIT ") " PLUM_OS "-" PLUM_ARCH ", " PLUM_CC;
+    *result = plum_str_value(line, sizeof line - 1);
+    return true;
+}
+
+/* exe(): the path of the running plum, or none if the system won't say. */
+static bool pkg_exe(ARGS) {
+    (void)argc;
+    (void)args;
+    (void)n;
+    char buf[4096];
+    *result = plum_os_exe_path(buf, sizeof buf) ? plum_str_value(buf, strlen(buf)) : plum_none();
+    return true;
+}
+
+/* real_path(path): absolute, links resolved; none if there's nothing there. */
+static bool pkg_real_path(ARGS) {
+    (void)argc;
+    const char *path = text_of(n, "real_path", args[0]);
+    if (path == NULL) {
+        return false;
+    }
+    char buf[4096];
+    *result =
+        plum_os_real_path(path, buf, sizeof buf) ? plum_str_value(buf, strlen(buf)) : plum_none();
+    return true;
+}
+
+/* tls_roots(): how many trusted CA certificates a connection would load
+ * (-1 without TLS); tls_source(): where from. */
+static bool pkg_tls_roots(ARGS) {
+    (void)argc;
+    (void)args;
+    (void)n;
+    char source[512];
+    *result = plum_int(plum_tls_trusted_count(source, sizeof source));
+    return true;
+}
+
+static bool pkg_tls_source(ARGS) {
+    (void)argc;
+    (void)args;
+    (void)n;
+    char source[512];
+    plum_tls_trusted_count(source, sizeof source);
+    *result = plum_str_value(source, strlen(source));
+    return true;
+}
+
 /* check(path): `plum check` of one file; its errors go to standard error. */
 static bool pkg_check(ARGS) {
     (void)argc;
@@ -404,6 +461,11 @@ static const PlumNativeFunction functions[] = {
     {"cache", "() -> str", pkg_cache, "the package cache directory"},
     {"plum_version", "() -> str", pkg_plum_version, "this plum's version"},
     {"check", "(path: str) -> int", pkg_check, "plum check of a file: its error count"},
+    {"build", "() -> str", pkg_build, "what plum version prints"},
+    {"exe", "() -> str?", pkg_exe, "the path of the running plum"},
+    {"real_path", "(path: str) -> str?", pkg_real_path, "absolute, with links resolved"},
+    {"tls_roots", "() -> int", pkg_tls_roots, "how many trusted CA certificates (-1: no TLS)"},
+    {"tls_source", "() -> str", pkg_tls_source, "where the trusted CA certificates come from"},
 };
 
 const PlumNativeModule plum_module_pkg = {

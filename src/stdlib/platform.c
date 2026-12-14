@@ -1,4 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0 */
+/* POSIX 2008 with the XSI part, which has realpath(). */
+#if !defined(_WIN32) && !defined(_XOPEN_SOURCE)
+#define _XOPEN_SOURCE 700
+#endif
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L
 #endif
@@ -219,6 +223,16 @@ bool plum_os_set_echo(bool on) {
     return SetConsoleMode(h, mode) != 0;
 }
 
+bool plum_os_exe_path(char *buf, size_t size) {
+    DWORD n = GetModuleFileNameA(NULL, buf, (DWORD)size);
+    return n > 0 && n < size;
+}
+
+bool plum_os_real_path(const char *path, char *buf, size_t size) {
+    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES &&
+           _fullpath(buf, path, size) != NULL;
+}
+
 #else
 #include <dirent.h>
 #include <poll.h>
@@ -227,6 +241,9 @@ bool plum_os_set_echo(bool on) {
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <mach-o/dyld.h> /* _NSGetExecutablePath */
+#endif
 
 #if defined(__EMSCRIPTEN__)
 /* The browser (make wasm): there are no sockets to wait on. */
@@ -462,6 +479,35 @@ bool plum_os_set_echo(bool on) {
 bool plum_os_enable_ansi(int fd) {
     (void)fd;
     return true;
+}
+
+bool plum_os_real_path(const char *path, char *buf, size_t size) {
+    char *real = realpath(path, NULL);
+    bool ok = real != NULL && strlen(real) < size;
+    if (ok) {
+        memcpy(buf, real, strlen(real) + 1);
+    }
+    free(real);
+    return ok;
+}
+
+bool plum_os_exe_path(char *buf, size_t size) {
+#if defined(__linux__)
+    ssize_t n = readlink("/proc/self/exe", buf, size - 1);
+    if (n <= 0 || (size_t)n >= size - 1) {
+        return false;
+    }
+    buf[n] = '\0';
+    return true;
+#elif defined(__APPLE__)
+    char raw[4096];
+    uint32_t len = sizeof raw;
+    return _NSGetExecutablePath(raw, &len) == 0 && plum_os_real_path(raw, buf, size);
+#else
+    (void)buf;
+    (void)size;
+    return false; /* the BSDs and the browser: unknown */
+#endif
 }
 #endif
 

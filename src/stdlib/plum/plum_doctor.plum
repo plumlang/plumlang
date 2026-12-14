@@ -1,0 +1,384 @@
+# module: plum.doctor, plum doctor: check an installation of plum and say how to fix what's wrong.
+#
+# Built into plum and run by `plum doctor` (src/cli/tool.c), with the
+# command and its arguments as os.args(). It prints one line per check,
+# OK, WARN, FAIL, SKIP or INFO, with a fix under each problem, and exits
+# 1 if a check failed. It reaches the network only with --network.
+
+seed os
+seed fs
+seed io
+seed json
+seed net.http
+seed plum.pkg as pkg
+seed plum.install as install
+
+root DEFAULT_ORCHARD = "https://raw.githubusercontent.com/plumlang/registry/main"
+
+tree Report {
+    warnings: int = 0
+    failures: int = 0
+}
+
+branch line(r: Report, status: str, what: str, fix: str = "") {
+    if status == "WARN" {
+        r.warnings += 1
+    } else if status == "FAIL" {
+        r.failures += 1
+    }
+    drop("{status.pad_end(5)} {what}")
+    if fix != "" {
+        drop("      fix: {fix}")
+    }
+}
+
+# ------------------------------------------------------------------
+# The binary and PATH
+# ------------------------------------------------------------------
+
+branch check_binary(r: Report, exe: str?) {
+    plant path = exe ?? ""
+    if path == "" {
+        line(r, "INFO", "binary: this system doesn't say where the running plum is")
+        return
+    }
+    if plant m = install.manager_of(path) {
+        line(r, "OK", "binary: {path}, installed by {m.name}")
+    } else if install.by_install_script(path) {
+        line(r, "OK", "binary: {path}, installed by the install script")
+    } else {
+        line(r, "OK", "binary: {path}")
+    }
+}
+
+# Every `plum` on PATH, in order, as the shell would find them.
+branch plums_on_path() -> list[str] {
+    plant windows = install.on_windows()
+    plant sep = if windows { ";" } else { ":" }
+    plant names = if windows { ["plum.exe", "plum.cmd", "plum.bat"] } else { ["plum"] }
+    plant found: list[str] = []
+    for dir in (os.env("PATH") ?? "").split(sep) {
+        if dir == "" {
+            continue
+        }
+        for name in names {
+            plant candidate = if dir.ends_with("/") or dir.ends_with("\\") { dir + name } else { dir + "/" + name }
+            if fs.exists(candidate) and not fs.is_dir(candidate) {
+                found.push(candidate)
+            }
+        }
+    }
+    return found
+}
+
+# Where the last "/" is (0 if there is none): path[0..last_slash(path)]
+# is the directory.
+branch last_slash(path: str) -> int {
+    plant at = 0
+    for i in 0..len(path) {
+        if path[i] == "/" {
+            at = i
+        }
+    }
+    return at
+}
+
+branch check_path(r: Report, exe: str?) {
+    plant found = plums_on_path()
+    if exe == none {
+        if len(found) == 0 {
+            line(r, "WARN", "PATH: there is no plum on PATH", "add the directory that holds plum to PATH")
+        } else {
+            line(r, "INFO", "PATH: `plum` is {found[0]}")
+        }
+        return
+    }
+    plant me = install.same_form(exe ?? "")
+    plant dir = me[0..last_slash(me)]
+    plant mine: list[bool] = []
+    for f in found {
+        plant real = install.same_form(pkg.real_path(f) ?? f)
+        mine.push(real == me)
+    }
+    if len(found) == 0 {
+        plant fix = if install.on_windows() {
+            "add {dir} to your PATH (Settings > System > About > Advanced system settings > Environment Variables)"
+        } else {
+            "add `export PATH=\"{dir}:$PATH\"` to ~/.profile, ~/.bashrc or ~/.zshrc"
+        }
+        line(r, "WARN", "PATH: this plum isn't on PATH, so `plum` doesn't run it", fix)
+        return
+    }
+    if mine[0] {
+        line(r, "OK", "PATH: `plum` runs this binary")
+    } else {
+        line(
+            r,
+            "WARN",
+            "PATH: `plum` runs {found[0]}, not this binary",
+            "put {dir} before the other directory on PATH, or remove {found[0]}",
+        )
+    }
+    for i in 1..len(found) {
+        if not mine[i] and install.same_form(found[i]) != install.same_form(found[0]) {
+            line(
+                r,
+                "WARN",
+                "PATH: another plum, {found[i]}, is later on PATH",
+                "remove it if it's left over from an older install, so there is one plum",
+            )
+        }
+    }
+}
+
+# ------------------------------------------------------------------
+# The package cache and Orchard
+# ------------------------------------------------------------------
+
+# Can files be made in `dir`? Tried with a file that is removed at once.
+branch writable(dir: str) -> bool {
+    plant probe = dir + "/.plum-doctor-probe"
+    try {
+        fs.write(probe, "")
+        fs.remove(probe)
+        return good
+    } catch e {
+        return bad
+    }
+}
+
+branch check_cache(r: Report) {
+    plant dir = (try pkg.cache()) ?? ""
+    if dir == "" {
+        line(
+            r,
+            "FAIL",
+            "Orchard cache: there is no home directory to keep it in",
+            "set PLUM_HOME to a directory of your own",
+        )
+        return
+    }
+    plant fix = if install.on_windows() {
+        "give your user write access to it, or set PLUM_HOME to a directory of your own"
+    } else {
+        "make it yours (sudo chown -R \"$(id -un)\" {dir}), or set PLUM_HOME to a directory of your own"
+    }
+    if fs.is_dir(dir) {
+        plant count = len(fs.list(dir).filter((name) => not name.starts_with(".")))
+        plant packages = if count == 1 { "1 package" } else { "{count} packages" }
+        if writable(dir) {
+            line(r, "OK", "Orchard cache: {dir} ({packages}), writable")
+        } else {
+            line(r, "FAIL", "Orchard cache: {dir} ({packages}) can't be written, so plum install can't add to it", fix)
+        }
+        return
+    }
+    if fs.exists(dir) {
+        line(r, "FAIL", "Orchard cache: {dir} is a file, not a directory", "remove it; plum install makes the directory")
+        return
+    }
+    # Not made yet: the nearest directory above it must be writable.
+    plant parent = dir.replace("\\", "/")
+    while parent != "" and not fs.is_dir(parent) {
+        parent = parent[0..last_slash(parent)]
+    }
+    if parent == "" or writable(parent) {
+        line(r, "OK", "Orchard cache: {dir}, not made yet (plum install makes it)")
+    } else {
+        line(r, "FAIL", "Orchard cache: {dir} can't be made: {parent} can't be written", fix)
+    }
+}
+
+branch orchard_url() -> str {
+    plant base = os.env("PLUM_ORCHARD") ?? ""
+    if base == "" {
+        base = DEFAULT_ORCHARD
+    }
+    while base.ends_with("/") {
+        base = base[0..len(base) - 1]
+    }
+    return base
+}
+
+branch check_orchard(r: Report, network: bool) {
+    plant base = orchard_url()
+    plant set = (os.env("PLUM_ORCHARD") ?? "") != ""
+    plant from = if set { " (PLUM_ORCHARD)" } else { "" }
+    if not base.starts_with("https://") and not base.starts_with("http://") and not base.starts_with("file://") {
+        line(
+            r,
+            "FAIL",
+            "Orchard: {base}{from} isn't a URL plum can read",
+            "set PLUM_ORCHARD to an https://, http:// or file:// URL, or unset it",
+        )
+        return
+    }
+    if base.starts_with("http://") {
+        line(
+            r,
+            "WARN",
+            "Orchard: {base}{from} is plain HTTP; packages are checked by sha256, but the index isn't private",
+            "use an https:// URL",
+        )
+    } else {
+        line(r, "OK", "Orchard: {base}{from}")
+    }
+    if not network {
+        line(r, "SKIP", "Orchard reachable: not checked; `plum doctor --network` checks it")
+        return
+    }
+    try {
+        plant text = fetch(base + "/search.json")
+        plant count = -1
+        if plant doc = try json.parse(text) {
+            count = len(doc.get("packages").list() ?? [])
+        }
+        if count < 0 {
+            line(
+                r,
+                "FAIL",
+                "Orchard reachable: {base}/search.json isn't JSON",
+                "check that PLUM_ORCHARD is an Orchard index",
+            )
+        } else {
+            line(r, "OK", "Orchard reachable: {count} packages listed")
+        }
+    } catch e {
+        line(
+            r,
+            "FAIL",
+            "Orchard reachable: {e.message}",
+            "check your connection, proxy or firewall; plum add and plum install need Orchard",
+        )
+    }
+}
+
+# The text at a URL (http, https or file), following redirects.
+branch fetch(start: str) -> str {
+    if start.starts_with("file://") {
+        plant path = start[7..len(start)].url_decode()
+        if len(path) > 2 and path[0] == "/" and path[2] == ":" {
+            path = path[1..len(path)]
+        }
+        if not fs.exists(path) {
+            throw IOError("{start}: there is no such file")
+        }
+        return fs.read(path)
+    }
+    plant url = start
+    for hop in 0..6 {
+        plant response = http.get(url, timeout: 20.0)
+        if response.status >= 300 and response.status < 400 {
+            plant to = response.header("location") ?? ""
+            if to == "" or to.starts_with("/") {
+                throw IOError("{url} redirects to '{to}'")
+            }
+            url = to
+            continue
+        }
+        if not response.ok() {
+            throw IOError("{url}: the server answered {response.status}")
+        }
+        return response.body
+    }
+    throw IOError("{start}: too many redirects")
+}
+
+# ------------------------------------------------------------------
+# TLS and editors
+# ------------------------------------------------------------------
+
+branch check_tls(r: Report) {
+    plant count = pkg.tls_roots()
+    plant source = pkg.tls_source()
+    if count < 0 {
+        line(r, "INFO", "TLS: {source}")
+    } else if count == 0 {
+        plant fix = if source.ends_with("(SSL_CERT_FILE)") {
+            "point SSL_CERT_FILE to a PEM bundle of CA certificates, or unset it to use the system's"
+        } else {
+            "install your system's CA certificates (the ca-certificates package), or set SSL_CERT_FILE to a PEM bundle"
+        }
+        line(r, "FAIL", "TLS: no trusted CA certificates in {source}, so https:// connections fail", fix)
+    } else {
+        plant certificates = if count == 1 { "1 trusted CA certificate" } else { "{count} trusted CA certificates" }
+        line(r, "OK", "TLS: {certificates}, from {source}")
+    }
+}
+
+# Directories that hold editor extensions, under the home directory.
+branch check_editors(r: Report) {
+    plant h = install.home() ?? ""
+    plant found: list[str] = []
+    if h != "" {
+        for pair in [
+            [".vscode", "VS Code"],
+            [".vscode-insiders", "VS Code Insiders"],
+            [".vscode-oss", "VSCodium"],
+            [".cursor", "Cursor"],
+            [".windsurf", "Windsurf"],
+        ] {
+            plant dir = "{h}/{pair[0]}/extensions"
+            if fs.is_dir(dir) {
+                for name in fs.list(dir) {
+                    if name.starts_with("plum-lang.plum-lang-") {
+                        found.push("{pair[1]} ({name})")
+                        break
+                    }
+                }
+            }
+        }
+        plant zed_dirs = [
+            "{h}/.local/share/zed/extensions/installed/plum",
+            "{h}/Library/Application Support/Zed/extensions/installed/plum",
+        ]
+        if plant local = os.env("LOCALAPPDATA") {
+            zed_dirs.push("{local}/Zed/extensions/installed/plum")
+        }
+        for dir in zed_dirs {
+            if fs.is_dir(dir) {
+                found.push("Zed")
+                break
+            }
+        }
+    }
+    if len(found) == 0 {
+        line(r, "INFO", "editors: no Plumlang extension found for VS Code or Zed; others use `plum lsp` (docs/lsp.md)")
+    } else {
+        line(r, "INFO", "editors: the Plumlang extension for {found.join(", ")}; `plum lsp` is the language server")
+    }
+}
+
+# ------------------------------------------------------------------
+# The command
+# ------------------------------------------------------------------
+
+branch doctor(args: list[str]) -> int {
+    plant network = bad
+    for a in args {
+        if a == "--network" {
+            network = good
+        } else {
+            io.write_err("plum: error: unknown option '{a}'\n  hint: plum doctor [--network]\n")
+            return 2
+        }
+    }
+    plant r = Report()
+    drop(pkg.build())
+    drop("")
+    plant exe = install.exe()
+    check_binary(r, exe)
+    check_path(r, exe)
+    check_cache(r)
+    check_orchard(r, network)
+    check_tls(r)
+    check_editors(r)
+    drop("")
+    plant warnings = if r.warnings == 1 { "1 warning" } else { "{r.warnings} warnings" }
+    plant failures = if r.failures == 1 { "1 failure" } else { "{r.failures} failures" }
+    drop("{warnings}, {failures}")
+    return if r.failures > 0 { 1 } else { 0 }
+}
+
+plant argv = os.args()
+exit(doctor(argv[1..len(argv)]))

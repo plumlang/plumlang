@@ -3,7 +3,7 @@
  * plum new, add, remove, install, update, package, publish and search: the package
  * commands (docs/orchard.md). They are a Plumlang program built into plum,
  * src/stdlib/plum/plum_orchard.plum, run here with the command and its
- * arguments as os.args().
+ * arguments as os.args(). plum doctor (plum_doctor.plum) runs the same way.
  */
 #include "cli/orchard.h"
 
@@ -32,15 +32,21 @@ bool plum_orchard_is_command(const char *name) {
 }
 
 int plum_orchard_command(int argc, char **argv) {
-    const PlumEmbeddedModule *e = plum_embedded_module("plum.orchard");
+    return plum_tool_command("plum.orchard", argc, argv);
+}
+
+int plum_tool_command(const char *module, int argc, char **argv) {
+    const PlumEmbeddedModule *e = plum_embedded_module(module);
     char *text = e != NULL ? malloc(e->len + 1) : NULL;
     if (text == NULL) {
-        fputs("plum: error: the package commands aren't built in\n", stderr);
+        fprintf(stderr, "plum: error: `plum %s` isn't built in\n", argv[1]);
         return 1;
     }
     memcpy(text, e->text, e->len + 1);
+    char name[64];
+    snprintf(name, sizeof name, "<stdlib %s>", module);
     PlumModules modules;
-    plum_modules_load_text(&modules, "<stdlib plum.orchard>", text, e->len);
+    plum_modules_load_text(&modules, name, text, e->len);
     bool ok = !plum_modules_failed(&modules);
     for (size_t i = 0; ok && i < modules.count; i++) {
         PlumModule *m = modules.items[i];

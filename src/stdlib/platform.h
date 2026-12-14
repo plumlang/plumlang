@@ -117,6 +117,14 @@ bool plum_os_enable_ansi(int fd);
  * it isn't a terminal. */
 bool plum_os_set_echo(bool on);
 
+/* The path of the running program into `buf`; false if the system won't
+ * say (or it doesn't fit). */
+bool plum_os_exe_path(char *buf, size_t size);
+
+/* `path` made absolute, with symbolic links resolved where the system
+ * does that, into `buf`; false if it can't be (it doesn't exist). */
+bool plum_os_real_path(const char *path, char *buf, size_t size);
+
 /* "linux", "macos", "windows", "unix", or "wasm" (the browser). */
 const char *plum_os_name(void);
 
