@@ -523,6 +523,7 @@ channels) pauses only its own task.
 | `toml` | read and write TOML 1.0 (`Json` values) |
 | `crypto` | hashes, HMAC, PBKDF2/HKDF, random tokens, seal/open (AES-GCM, ChaCha20-Poly1305) |
 | `diff` | line diffs, unified diffs, similarity ratio |
+| `html` | escape for HTML, unescape character references |
 
 Built-in functions, no `seed` needed: `drop`, `ask`, `len`, `int`, `float`,
 `str`, `byte`, `type_of`, `assert`, `exit`. `type_of(x)` is the static type

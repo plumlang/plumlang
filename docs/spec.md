@@ -2427,6 +2427,7 @@ Modules are imported with `seed`. The 1.0 library is planned as:
 | `diff` | line diffs (Myers), unified diffs, a similarity ratio |
 | `bigint` | `BigInt`, integers of any size |
 | `decimal` | `Decimal`, exact decimal numbers, with rounding modes |
+| `html` | escape text for HTML, unescape character references |
 | `test` | assertions and a test runner (`plum test`) |
 
 `int` stays 64 bits (3.1). A `BigInt` is a tree of the `bigint` module,

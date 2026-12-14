@@ -1,0 +1,46 @@
+# html: escape (with and without quotes), unescape of named, decimal and
+# hex references by the HTML standard's rules, round trips, and text that
+# only looks like a reference.
+seed html
+
+# ---- escape
+drop(html.escape("<a href=\"x\">Tom & Jerry's</a>"))
+drop(html.escape("<a href=\"x\">Tom & Jerry's</a>", quote: bad))
+drop("[" + html.escape("") + "]", html.escape("plain text, no change"), html.escape("café 🍑 &&"))
+drop(html.escape("<script>alert(1)</script>"))
+
+# ---- unescape: named references
+drop(html.unescape("&lt;p&gt;Tom &amp; Jerry&apos;s &quot;show&quot;&lt;/p&gt;"))
+drop(html.unescape("&eacute;t&eacute; &copy; 2026 &mdash; &euro;5 &hellip; &nbsp;|"))
+drop(html.unescape("&AElig;&Aacute;&zwnj;|&zwj;|&NotEqualTilde;&nGt;&fjlig;"))
+drop(html.unescape("&CounterClockwiseContourIntegral;"))
+# the old names work without their ';', the longest that matches wins
+drop(html.unescape("&amp &lt &copy &AMP &eacute"))
+drop(html.unescape("&notit; &notin; &not &noti"))
+drop(html.unescape("&ampx &amp;x &lt=3"))
+# names are case-sensitive; unknown names and stray '&' stay
+drop(html.unescape("&Amp; &LT; &Lt; &bogus; & &; &#; &#x; &#xg; a&b"))
+
+# ---- unescape: numbers
+drop(html.unescape("&#65;&#x42;&#X43;&#0000068;&#x00045; &#233;&#xe9;&#xE9;"))
+drop(html.unescape("&#127825; &#x1F351; &#65 &#x42 end"))
+# 0, surrogates and numbers past U+10FFFF are U+FFFD
+drop(html.unescape("&#0;|&#xD800;|&#xDFFF;|&#x110000;|&#99999999999999999999;|&#x10FFFF;") == "\u{FFFD}|\u{FFFD}|\u{FFFD}|\u{FFFD}|\u{FFFD}|\u{10FFFF}")
+# 0x80 to 0x9F are the Windows-1252 characters they meant; the five holes stay
+drop(html.unescape("&#128;&#x82;&#147;&#148;&#x99;&#159;"))
+drop(html.unescape("&#x81;") == "\u{81}", html.unescape("&#x9D;") == "\u{9D}")
+# other controls and noncharacters pass through
+drop(html.unescape("&#9;&#10;") == "\t\n", html.unescape("&#xFFFF;") == "\u{FFFF}")
+
+# ---- round trips and edges
+plant samples = ["", "a", "&", "&&&", "<<>>", "\"'\"'", "a < b && c > d", "&amp;", "🍑 & 🍐"]
+plant all_ok = good
+for s in samples {
+    if html.unescape(html.escape(s)) != s or html.unescape(html.escape(s, quote: bad)) != s {
+        all_ok = bad
+        drop("round trip failed:", s)
+    }
+}
+drop(all_ok)
+drop("[" + html.unescape("") + "]", html.unescape("no references"), html.unescape("&"), html.unescape("&amp"), html.unescape("&#"))
+drop(html.unescape("&amp;lt;"), html.unescape(html.unescape("&amp;lt;")))

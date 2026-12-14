@@ -32,6 +32,7 @@ notices/      Third-party attributions (the upstream credit list).
 |---|---|---|
 | `../LICENSE` / `preferred/Apache-2.0` | `Apache-2.0` | All source code, build files, scripts, tests, documentation, examples and brand assets (the primary licence), and third-party code under `vendor/`: Mbed TLS (`vendor/mbedtls`). |
 | `preferred/LicenseRef-Plumlang-Commercial-1.0` | `LicenseRef-Plumlang-Commercial-1.0` | The alternative to Apache-2.0 for the same files, for holders of a written commercial agreement with Elixpo. Not used by `vendor/`. |
+| `preferred/CC-BY-4.0` | `CC-BY-4.0` | Data only: the HTML named character references from the WHATWG in `src/stdlib/html_entities.c` (see the notice board). |
 
 Third-party code vendored under `vendor/` keeps its own licence, and its text
 is added to `preferred/` before it is merged (see `PREAMBLE.md` rule 1.3).

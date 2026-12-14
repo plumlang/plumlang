@@ -332,7 +332,7 @@ golden-update: all
 
 # Ours only: vendor/ keeps its upstream formatting.
 C_FILES := $(shell find src include tests/unit tests/fuzz -name '*.c' -o -name '*.h' | sort)
-C_FILES := $(filter-out src/stdlib/embedded.c src/cli/explain_text.c,$(C_FILES)) # generated
+C_FILES := $(filter-out src/stdlib/embedded.c src/cli/explain_text.c,$(C_FILES)) # generated, html_entities
 
 format:
 	clang-format -i $(C_FILES)
