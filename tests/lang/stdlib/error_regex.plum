@@ -1,0 +1,4 @@
+seed regex
+
+# A bad pattern that nothing catches stops the program.
+drop(regex.contains("[a-z", "abc"))

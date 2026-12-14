@@ -1,0 +1,83 @@
+{"0": "12-34", "1": "12", "2": "34"}
+none
+{"0": "ab"} {"0": ""} none
+{"0": "2026-12", "1": "2026", "2": "12", "year": "2026", "month": "12"}
+{"0": "a"} none
+{"0": "b", "1": "", "2": "b"}
+{"0": "aaab"} {"0": "a", "1": "a"} {"0": "aaa", "1": "aaa"}
+good bad good
+["héllo", "wörld", "你好", "42_x"]
+["", "", "", ""] ["", "", "x", ""] []
+[{"0": "a1", "1": "a", "2": "1"}, {"0": "b2", "1": "b", "2": "2"}]
+home:bob work:amy
+[bob] bob@ $home
+-a-b-d-  <a><>
+["a", "b", "c", "d"] ["a", "b", "c"] [""]
+["", "b", "b", "c", "c", "d", "e"] ["", "a", "", "b", ""]
+1\+1=2\? \(yes\) \[a\-z\] \{x\} \$5 \^ \| \\ \. \* \#
+{"0": "a.b*c"} none
+{"0": "xyz"} {"0": "a-b_c"} {"0": "]a]"}
+["1 2"] ["a", " ", "b"] ["ab", "cd"]
+{"0": "a\nb"} none
+["o", "t", "t"] ["o"]
+["o"] bad
+["foo", "foo"] ["o", "o", "o"]
+{"0": "aaa"} none {"0": "aaaaa"}
+{"0": "x\{,2\}"} {"0": "aa"} {"0": ""}
+{"0": "aaa", "1": "aaa"} {"0": "ababc", "1": "b"} {"0": "", "1": ""}
+["a", "😀", "é"] {"0": "Aé😀"}
+{"0": "Σ"} {"0": "привет"} {"0": "É"}
+{"0": "AbC"} none {"0": "K"}
+{"0": "aB"} none {"0": "Ab"} none
+{"0": "Ab"} none
+{"0": "éèü"} {"0": " \t　"}
+bad none
+30000 60000
+3 good bad
+regex.contains: bad pattern "(ab": the ( at character 1 has no closing )
+regex.contains: bad pattern "ab)": the ) at character 3 closes no group
+regex.contains: bad pattern "[abc": the [ at character 1 has no closing ]
+regex.contains: bad pattern "[]": the [ at character 1 has no closing ]
+regex.contains: bad pattern "a**": the repetition at character 3 is repeated again; put the first in a group, like (?:a*)+
+regex.contains: bad pattern "a+*": the repetition at character 3 is repeated again; put the first in a group, like (?:a*)+
+regex.contains: bad pattern "*a": the * at character 1 has nothing before it to repeat
+regex.contains: bad pattern "+": the + at character 1 has nothing before it to repeat
+regex.contains: bad pattern "?": the ? at character 1 has nothing before it to repeat
+regex.contains: bad pattern "\1": \1 at character 1: backreferences aren't supported (they need backtracking, which would make matching slow)
+regex.contains: bad pattern "(?=x)": the group at character 1 is a lookaround, which isn't supported (it would make matching slow)
+regex.contains: bad pattern "(?!x)": the group at character 1 is a lookaround, which isn't supported (it would make matching slow)
+regex.contains: bad pattern "(?<=x)": the group at character 1 is a lookaround, which isn't supported (it would make matching slow)
+regex.contains: bad pattern "(?<!x)": the group at character 1 is a lookaround, which isn't supported (it would make matching slow)
+regex.contains: bad pattern "(?P<1a>x)": the group name at character 1 must be letters, digits and _ (and not start with a digit)
+regex.contains: bad pattern "(?P<>x)": the group name at character 1 is empty
+regex.contains: bad pattern "(?P<n": the group name at character 1 is missing its >
+regex.contains: bad pattern "(?P=n)": the group at character 1: (?P must be followed by <name> (named backreferences aren't supported)
+regex.contains: bad pattern "(?<n>a)(?<n>b)": two groups are named n
+regex.contains: bad pattern "[z-a]": the range z-a at character 2 goes backwards
+regex.contains: bad pattern "[a-\d]": the range at character 2 ends with \d, a class
+regex.contains: bad pattern "a{1001}": the repetition at character 2 counts past 1000
+regex.contains: bad pattern "a{3,2}": the repetition at character 2 has its maximum below its minimum
+regex.contains: bad pattern "\p{L}": \p at character 1: Unicode property classes (\p{L}) aren't supported
+regex.contains: bad pattern "\q": \q at character 1 is not an escape this module knows
+regex.contains: bad pattern "\x{110000}": \x at character 1 is not a character (0x110000)
+regex.contains: bad pattern "\x{d800}": \x at character 1 is not a character (0xD800)
+regex.contains: bad pattern "\xg": \x at character 1 needs 2 hexadecimal digits
+regex.contains: bad pattern "\x{}": \x{ at character 1 has no closing }
+regex.contains: bad pattern "\x{12": \x{ at character 1 has no closing }
+regex.contains: bad pattern "(?x)": the group at character 1 has an unknown flag 'x' (the flags are i, m and s)
+regex.contains: bad pattern "(?)": the group at character 1, (?), is empty
+regex.contains: bad pattern "(?i": the ( at character 1 has no closing )
+regex.contains: bad pattern "(?:(?:a{1000}){1000})": the pattern is too big (once its repetitions are written out, at most 65536 steps, fewer with many groups)
+regex.contains: bad pattern "\": the pattern ends with a lone \
+regex.contains: bad pattern "é\": the pattern ends with a lone \
+regex.replace: the $ at character 1 of the replacement must be followed by a group number, {name}, or $ for a $
+regex.replace: the $ at character 1 of the replacement must be followed by a group number, {name}, or $ for a $
+regex.replace: the replacement refers to group nope, which the pattern doesn't have (it has 2)
+regex.replace: the replacement refers to group 3, which the pattern doesn't have (it has 2)
+regex.replace: the ${ at character 1 of the replacement has no closing }
+regex.full_match: bad pattern "(": the ( at character 1 has no closing )
+regex.search: bad pattern "(": the ( at character 1 has no closing )
+regex.find_all: bad pattern "(": the ( at character 1 has no closing )
+regex.search_all: bad pattern "(": the ( at character 1 has no closing )
+regex.split: bad pattern "(": the ( at character 1 has no closing )
+regex.replace: bad pattern "(": the ( at character 1 has no closing )

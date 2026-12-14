@@ -34,7 +34,7 @@
 CC      ?= cc
 FUZZ_CC   ?= clang
 FUZZ_TIME ?= 60
-FUZZ_TARGETS := lexer parser check run json format http inflate bigint
+FUZZ_TARGETS := lexer parser check run json format http inflate bigint regex
 STD     := -std=c11
 WARN    := -Wall -Wextra -Wpedantic -Werror -Wshadow -Wstrict-prototypes \
            -Wmissing-prototypes -Wvla -Wformat=2 -Wundef
@@ -83,10 +83,11 @@ else ifeq ($(MODE),sanitize)
          -fno-sanitize-recover=all
   LDSAN := -fsanitize=address,undefined
 else
-  # Smaller largest values (vm/value.h), to stay within the fuzzer's memory
+  # Smaller largest values (vm/value.h), to stay within the fuzzer's memory,
+  # and smaller regex programs (src/stdlib/regex.c), to stay within its time
   OPT := -O1 -g3 -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined \
          -fno-sanitize-recover=all '-DPLUM_MAX_STRING=((size_t)1 << 24)' \
-         '-DPLUM_MAX_LIST=((size_t)1 << 20)'
+         '-DPLUM_MAX_LIST=((size_t)1 << 20)' -DPLUM_REGEX_MAX_PROGRAM=2000
   LDSAN := -fsanitize=fuzzer,address,undefined
 endif
 
