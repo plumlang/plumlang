@@ -458,8 +458,9 @@ static const PlumExplanation explanations[] = {
      "is the same error: check it with `if plant g = f { g(1) }`.\n"
     },
     {"E0409", "", "Types",
-     "A type the checker can't work out: `none`, `[]` or `{:}` with nothing to\n"
-     "say what they hold. Write the type.\n"
+     "A type the checker can't work out: `none`, `[]`, `{:}`, `set()`, `deque()`,\n"
+     "`heap()` or `counter()` with nothing to say what they hold. Write the\n"
+     "type.\n"
      "\n"
      "    plant names = []                    # error\n"
      "    plant names: list[str] = []         # fix\n"
@@ -480,7 +481,14 @@ static const PlumExplanation explanations[] = {
     },
     {"E0410", "", "Types",
      "Indexing with the wrong type of index, or indexing something that can't be\n"
-     "indexed.\n"
+     "indexed. A deque and a heap have no index (read their ends with `first()`,\n"
+     "`last()` and `peek()`, or make a list of them), and a counter's counts are\n"
+     "read with `c[x]` but never assigned: they change through `add` and\n"
+     "`remove`.\n"
+     "\n"
+     "    plant words = counter([\"a\"])\n"
+     "    words[\"a\"] = 3                      # error\n"
+     "    words.add(\"a\", 2)                   # fix\n"
     },
     {"E0411", "", "Types",
      "A `return` that doesn't fit its function: a value from a function with no\n"
@@ -489,8 +497,9 @@ static const PlumExplanation explanations[] = {
      "with a value.\n"
     },
     {"E0412", "", "Types",
-     "A `for` loop over something that isn't a range, list, set, map, string or\n"
-     "channel; or two loop names over something other than a map.\n"
+     "A `for` loop over something that isn't a range, list, set, map, deque,\n"
+     "heap, counter, string or channel; or two loop names over something other\n"
+     "than a map or a counter.\n"
      "\n"
      "    for i, x in items { }               # error\n"
      "    for i, x in items.enumerate() { }   # fix\n"
@@ -506,7 +515,13 @@ static const PlumExplanation explanations[] = {
     },
     {"E0414", "", "Types",
      "A type with the wrong number of type arguments: `list` needs one\n"
-     "(`list[int]`), `map` two (`map[str, int]`), `int` none.\n"
+     "(`list[int]`), `map` two (`map[str, int]`), `int` none. Also a collection\n"
+     "that can't hold its items: a set or a counter of values that can't be map\n"
+     "keys, or a heap without a key of items it can't order (numbers, strings\n"
+     "and tuples of them are ordered).\n"
+     "\n"
+     "    plant jobs = heap[Job]()                        # error: how are Jobs ordered\?\n"
+     "    plant jobs = heap[Job](key: (j) => j.due)       # fix\n"
     },
     {"E0418", "", "Types",
      "A range (`0..5`) used as a value. A range is written where it is used: in\n"
