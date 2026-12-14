@@ -63,7 +63,7 @@ nothing is uploaded by hand. Each release carries:
 - `plum-X.Y.Z.spdx.json`: an [SPDX 2.3](https://spdx.dev) software bill of
   materials for `plum`: Plumlang itself and the third-party code built into
   it, with versions and licences: Mbed TLS and TF-PSA-Crypto from
-  `vendor/mbedtls`, and the other components in
+  `vendor/mbedtls`, SQLite from `vendor/sqlite`, and the other components in
   `LICENSES/notices/notice-board`.
 
 To check a download, put it next to `SHA256SUMS` and

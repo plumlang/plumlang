@@ -23,3 +23,15 @@ PREAMBLE.md rule 1.3).
     Copyright: Copyright (c) WHATWG (Apple, Google, Mozilla, Microsoft)
     Changes:   converted from JSON to a sorted C table
     Built into the plum binary. Approved by the maintainer.
+
+  SQLite 3.55.0 (the sqlite module's database engine)
+    Where:     vendor/sqlite/ (version, source and checksums in its README.md)
+    Upstream:  https://sqlite.org
+    Licence:   public domain (SPDX: blessing); the authors disclaim
+               copyright, with the blessing at the top of each file in
+               place of a legal notice
+    Text:      vendor/sqlite/LICENSE.md, LICENSES/preferred/blessing,
+               https://sqlite.org/copyright.html
+    Copyright: none claimed (public domain)
+    Built into the plum binary, except with make SQLITE=0 and in the
+    WebAssembly build. Approved by the maintainer.

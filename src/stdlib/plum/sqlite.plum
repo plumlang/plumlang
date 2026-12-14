@@ -1,0 +1,297 @@
+# module: sqlite, SQL databases in a file or in memory (SQLite), built into plum.
+#
+# Written in Plumlang on top of plum.sqlite (src/stdlib/sqlite.c), which
+# holds the SQLite library vendored in vendor/sqlite. Values reach SQL
+# only as bound parameters (? or :name), never as text pasted into it.
+# The source is src/stdlib/plum/sqlite.plum; `make stdlib-embed` builds
+# it into the binary.
+
+seed plum.sqlite as sys
+
+# SQLite's result codes (https://sqlite.org/rescode.html), for
+# SqlError.code and SqlError.primary().
+
+## SQL that can't run: a syntax error, a missing table or column.
+root ERROR = 1
+## The operating system refused access to the file.
+root PERM = 3
+## The statement was stopped.
+root ABORT = 4
+## Another connection holds a lock, past the timeout.
+root BUSY = 5
+## A lock held by the same connection.
+root LOCKED = 6
+## A write to a database opened read-only, or a file that can't be written.
+root READONLY = 8
+## The operating system failed to read or write the file.
+root IOERR = 10
+## The database file is damaged.
+root CORRUPT = 11
+## The disk is full.
+root FULL = 13
+## The file can't be opened (or made).
+root CANTOPEN = 14
+## A constraint failed (the primary code of the CONSTRAINT_ codes).
+root CONSTRAINT = 19
+## A value of the wrong type for a strict table or an integer primary key.
+root MISMATCH = 20
+## A parameter number out of range.
+root RANGE = 25
+## The file isn't a database.
+root NOTADB = 26
+## A CHECK constraint failed.
+root CONSTRAINT_CHECK = 275
+## A FOREIGN KEY constraint failed.
+root CONSTRAINT_FOREIGNKEY = 787
+## A NOT NULL constraint failed.
+root CONSTRAINT_NOTNULL = 1299
+## A PRIMARY KEY was repeated.
+root CONSTRAINT_PRIMARYKEY = 1555
+## A UNIQUE constraint failed.
+root CONSTRAINT_UNIQUE = 2067
+
+## An error SQLite reported: SQL it can't read, a constraint that failed,
+## a database that is busy, read-only or can't be opened. `code` is
+## SQLite's extended result code (CONSTRAINT_UNIQUE, say).
+tree SqlError : Error {
+    code: int
+
+    ## The primary result code, the low byte of `code` (CONSTRAINT for
+    ## CONSTRAINT_UNIQUE).
+    branch primary() -> int => self.code % 256
+}
+
+branch _error(who: str) -> SqlError => SqlError("{who}: {sys.error_message()}", sys.error_code())
+
+# Prepare one statement of `db`; an SqlError if SQLite can't.
+branch _prepare(db: int, sql: str, who: str) -> int {
+    plant st = sys.prepare(db, sql, who)
+    if st == 0 {
+        throw _error(who)
+    }
+    return st
+}
+
+# Bind `params` and run the statement; its rows, at most `limit` of them
+# (0: every one). The statement is reset afterwards.
+branch _rows(st: int, params: Json, limit: int, who: str) -> list[map[str, Json]] {
+    sys.bind(st, params)
+    plant rows: list[map[str, Json]] = []
+    while limit == 0 or len(rows) < limit {
+        plant r = sys.step(st)
+        if r < 0 {
+            throw _error(who)
+        }
+        if r == 0 {
+            break
+        }
+        rows.push(sys.row(st))
+    }
+    sys.reset(st)
+    return rows
+}
+
+# Bind `params` and run the statement to its end; the rows it changed.
+branch _execute(db: int, st: int, params: Json, who: str) -> int {
+    sys.bind(st, params)
+    plant before = sys.total_changes(db)
+    plant r = 1
+    while r > 0 {
+        r = sys.step(st)
+    }
+    sys.reset(st)
+    if r < 0 {
+        throw _error(who)
+    }
+    return if sys.total_changes(db) == before { 0 } else { sys.changes(db) }
+}
+
+branch _first_value(rows: list[map[str, Json]]) -> Json? {
+    if plant row = rows.first() {
+        return row.values().first()
+    }
+    return none
+}
+
+## A statement prepared once, to run many times with different
+## parameters (Database.prepare). Close it when done, or it stays until
+## its database is closed.
+tree Statement {
+    sql: str
+    _db: int
+    _id: int
+
+    ## Run it with `params`: the number of rows it inserted, changed or
+    ## deleted.
+    branch execute(params: Json = []) -> int => _execute(self._db, self._id, params, "sqlite.execute")
+
+    ## Run it with `params` and give every row, each a map from column
+    ## name to value.
+    branch query(params: Json = []) -> list[map[str, Json]] => _rows(self._id, params, 0, "sqlite.query")
+
+    ## The first row it gives, or none if it gives none.
+    branch query_one(params: Json = []) -> map[str, Json]? => _rows(self._id, params, 1, "sqlite.query_one").first()
+
+    ## The first column of the first row, or none if there is no row (or
+    ## the value is NULL).
+    branch query_value(params: Json = []) -> Json? => _first_value(_rows(self._id, params, 1, "sqlite.query_value"))
+
+    ## The names of the columns its rows have.
+    branch columns() -> list[str] => sys.columns(self._id)
+
+    ## Free it; using it afterwards is a ValueError. Closing again does
+    ## nothing.
+    branch close() => sys.finalize(self._id)
+}
+
+## An open database (sqlite.open).
+tree Database {
+    path: str
+    _id: int
+    _depth: int = 0  # transaction() calls under way
+
+    ## Run one statement with `params` (a list for ?, a map for :name):
+    ## the number of rows it inserted, changed or deleted.
+    branch execute(sql: str, params: Json = []) -> int {
+        plant st = _prepare(self._id, sql, "sqlite.execute")
+        try {
+            return _execute(self._id, st, params, "sqlite.execute")
+        } finally {
+            sys.finalize(st)
+        }
+    }
+
+    ## Run several statements separated by `;`, without parameters: a
+    ## schema, say. They run in order; one that fails stops the rest.
+    branch execute_script(sql: str) {
+        if not sys.script(self._id, sql) {
+            throw _error("sqlite.execute_script")
+        }
+    }
+
+    ## Run one statement with `params` and give every row, each a map from
+    ## column name to value.
+    branch query(sql: str, params: Json = []) -> list[map[str, Json]] {
+        plant st = _prepare(self._id, sql, "sqlite.query")
+        try {
+            return _rows(st, params, 0, "sqlite.query")
+        } finally {
+            sys.finalize(st)
+        }
+    }
+
+    ## The first row of a query, or none if it gives none.
+    branch query_one(sql: str, params: Json = []) -> map[str, Json]? {
+        plant st = _prepare(self._id, sql, "sqlite.query_one")
+        try {
+            return _rows(st, params, 1, "sqlite.query_one").first()
+        } finally {
+            sys.finalize(st)
+        }
+    }
+
+    ## The first column of the first row of a query, or none if there is
+    ## no row (or the value is NULL): `db.query_value("SELECT count(*) FROM t")`.
+    branch query_value(sql: str, params: Json = []) -> Json? {
+        plant st = _prepare(self._id, sql, "sqlite.query_value")
+        try {
+            return _first_value(_rows(st, params, 1, "sqlite.query_value"))
+        } finally {
+            sys.finalize(st)
+        }
+    }
+
+    ## Prepare one statement to run many times.
+    branch prepare(sql: str) -> Statement => Statement(sql, self._id, _prepare(self._id, sql, "sqlite.prepare"))
+
+    ## The rowid of the row the last INSERT added.
+    branch last_insert_id() -> int => sys.last_insert_id(self._id)
+
+    ## Is a transaction open?
+    branch in_transaction() -> bool => sys.in_transaction(self._id)
+
+    ## Start a transaction; with `immediate`, take the write lock now
+    ## rather than at the first write.
+    branch begin(immediate: bool = bad) {
+        self._plain(if immediate { "BEGIN IMMEDIATE" } else { "BEGIN" }, "sqlite.begin")
+    }
+
+    ## Make the open transaction's changes permanent.
+    branch commit() {
+        self._plain("COMMIT", "sqlite.commit")
+    }
+
+    ## Undo the open transaction's changes.
+    branch rollback() {
+        self._plain("ROLLBACK", "sqlite.rollback")
+    }
+
+    ## Run `body` in a transaction: committed if it returns, rolled back
+    ## if it throws (and the error thrown on). Inside another
+    ## transaction, it is a savepoint of that one.
+    branch transaction(body: () -> none, immediate: bool = bad) {
+        plant nested = self._depth > 0 or self.in_transaction()
+        self._depth += 1
+        # The savepoint's name is made here from a number, not from input.
+        plant name = "plum_tx_{self._depth}"
+        try {
+            if nested {
+                self._plain("SAVEPOINT {name}", "sqlite.transaction")
+            } else {
+                self.begin(immediate)
+            }
+            try {
+                body()
+                if nested {
+                    self._plain("RELEASE {name}", "sqlite.transaction")
+                } else if self.in_transaction() {
+                    self.commit()
+                }
+            } catch e {
+                if self.in_transaction() {
+                    if nested {
+                        self._plain("ROLLBACK TO {name}", "sqlite.transaction")
+                        self._plain("RELEASE {name}", "sqlite.transaction")
+                    } else {
+                        self.rollback()
+                    }
+                }
+                throw e
+            }
+        } finally {
+            self._depth -= 1
+        }
+    }
+
+    ## Close it, and every statement prepared on it. Closing again does
+    ## nothing.
+    branch close() => sys.close(self._id)
+
+    branch _plain(sql: str, who: str) {
+        plant st = _prepare(self._id, sql, who)
+        try {
+            _execute(self._id, st, [], who)
+        } finally {
+            sys.finalize(st)
+        }
+    }
+}
+
+## Open the database in the file at `path`, made if it isn't there (unless
+## `create` is bad); ":memory:" is a new database in memory. With
+## `readonly`, nothing can be written. A statement waits up to `timeout`
+## seconds for another connection's lock before an SqlError (BUSY).
+branch open(path: str, readonly: bool = bad, create: bool = good, timeout: float = 5.0) -> Database {
+    plant id = sys.open(path, readonly, create, timeout)
+    if id == 0 {
+        throw SqlError("sqlite.open: {path}: {sys.error_message()}", sys.error_code())
+    }
+    return Database(path, id)
+}
+
+## Is SQLite built into this plum? (Not in the browser build, nor one made
+## with `make SQLITE=0`.)
+branch available() -> bool => sys.available()
+
+## The version of SQLite built in, like "3.55.0"; "" without it.
+branch version() -> str => sys.version()

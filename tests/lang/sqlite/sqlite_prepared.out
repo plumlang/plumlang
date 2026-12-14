@@ -1,0 +1,14 @@
+INSERT INTO squares (n, square) VALUES (?, ?)
+10
+["n", "square"]
+[{"n": 2, "square": 4}, {"n": 3, "square": 9}, {"n": 4, "square": 16}]
+[{"n": 9, "square": 81}, {"n": 10, "square": 100}]
+{"n": 5, "square": 25}
+good
+7
+3
+["how_many"]
+{"n": 1}
+10
+sqlite: the statement is closed (or its database is)
+sqlite: the statement is closed (or its database is)

@@ -167,6 +167,7 @@ The C sources are the same as the native build's. The pieces that differ:
 | `src/stdlib/platform.c` | No sockets to poll; sleeping waits on the clock. |
 | `src/stdlib/net.c` | Socket calls fail as with no network, which keeps Emscripten's socket and file-system emulation out of the build. |
 | `src/stdlib/tls.c` | `PLUM_NO_TLS`: TLS calls fail with a reason. Mbed TLS's crypto stays, for `hash`. |
+| `src/stdlib/sqlite.c` | `PLUM_NO_SQLITE`: SQLite (`vendor/sqlite`) isn't built in, which keeps several hundred KB out of `plum.wasm`; `sqlite.available()` is `bad` and `sqlite.open` throws. |
 
 `tests/wasm.sh` (part of `make test` when a wasm build and Node are
 there) runs the examples, the blocks of [reference.md](reference.md) and

@@ -1,0 +1,68 @@
+# sqlite: a database in a file, under the temp dir: it keeps what was
+# written, opens read-only, and isn't made when `create` is bad.
+seed sqlite
+seed fs
+seed math
+
+plant dir = fs.temp_dir() + "/plum-sqlite-test-{math.random_int(0, 1000000000)}"
+fs.make_dir(dir)
+plant path = dir + "/notes.db"
+
+plant db = sqlite.open(path)
+db.execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)")
+db.execute("INSERT INTO notes (body) VALUES (?)", ["remember the milk"])
+db.close()
+drop(fs.exists(path))
+
+# Opened again, the row is there
+plant again = sqlite.open(path)
+drop(again.query("SELECT * FROM notes"))
+
+# Read-only: reading works, writing is an SqlError (READONLY)
+plant reader = sqlite.open(path, readonly: good)
+drop(reader.query_value("SELECT body FROM notes"))
+try {
+    reader.execute("DELETE FROM notes")
+} catch e: sqlite.SqlError {
+    drop("{e.primary() == sqlite.READONLY}: {e.message}")
+}
+reader.close()
+
+# Two connections: one's committed write is seen by the other; while one
+# holds the write lock, the other's write waits out its timeout (BUSY)
+plant other = sqlite.open(path, timeout: 0.0)
+again.begin(immediate: good)
+again.execute("INSERT INTO notes (body) VALUES (?)", ["second"])
+try {
+    other.execute("INSERT INTO notes (body) VALUES (?)", ["third"])
+} catch e: sqlite.SqlError {
+    drop("{e.primary() == sqlite.BUSY}: {e.message}")
+}
+again.commit()
+drop(other.query_value("SELECT count(*) FROM notes"))
+other.close()
+again.close()
+
+# create: bad doesn't make a missing file
+try {
+    sqlite.open(dir + "/missing.db", create: bad)
+} catch e: sqlite.SqlError {
+    drop(e.code == sqlite.CANTOPEN)
+}
+drop(fs.exists(dir + "/missing.db"))
+
+# A file that isn't a database
+fs.write(dir + "/text.db", "this is not a database, just some text that is long enough to be read as a header")
+plant text = sqlite.open(dir + "/text.db")
+try {
+    text.query("SELECT * FROM sqlite_schema")
+} catch e: sqlite.SqlError {
+    drop("{e.code == sqlite.NOTADB}: {e.message}")
+}
+text.close()
+
+for name in fs.list(dir) {
+    fs.remove(dir + "/" + name)
+}
+fs.remove(dir)
+drop(fs.exists(dir))

@@ -1,0 +1,47 @@
+# sqlite: prepared statements, run many times with different parameters.
+seed sqlite
+
+plant db = sqlite.open(":memory:")
+db.execute("CREATE TABLE squares (n INTEGER PRIMARY KEY, square INTEGER)")
+
+plant insert = db.prepare("INSERT INTO squares (n, square) VALUES (?, ?)")
+drop(insert.sql)
+plant added = 0
+db.transaction(() => {
+    for n in 1..=10 {
+        added += insert.execute([n, n * n])
+    }
+})
+drop(added)
+insert.close()
+insert.close()
+
+plant between = db.prepare("SELECT n, square FROM squares WHERE n BETWEEN :low AND :high ORDER BY n")
+drop(between.columns())
+drop(between.query({"low": 2, "high": 4}))
+drop(between.query({"low": 9, "high": 100}))
+drop(between.query_one({"low": 5, "high": 6}))
+drop(between.query_one({"low": 50, "high": 60}) == none)
+
+plant count = db.prepare("SELECT count(*) AS how_many FROM squares WHERE square > ?")
+drop(count.query_value([10]))
+drop(count.query_value([50]))
+drop(count.columns())
+
+# query_one stops after the first row; the statement can run again at once
+plant all = db.prepare("SELECT n FROM squares ORDER BY n")
+drop(all.query_one())
+drop(len(all.query()))
+
+# Statements are closed with their database
+db.close()
+try {
+    drop(all.query())
+} catch e: ValueError {
+    drop(e.message)
+}
+try {
+    insert.execute([11, 121])
+} catch e: ValueError {
+    drop(e.message)
+}

@@ -1,0 +1,104 @@
+# sqlite: transactions, with transaction() and with begin/commit/rollback.
+seed sqlite
+
+tree Overdrawn : Error {}
+
+plant db = sqlite.open(":memory:")
+db.execute_script("""
+    CREATE TABLE accounts (name TEXT PRIMARY KEY, balance INTEGER NOT NULL CHECK (balance >= 0));
+    INSERT INTO accounts VALUES ('ada', 100), ('bob', 20);
+    """)
+
+branch balances() -> str {
+    plant parts: list[str] = []
+    for row in db.query("SELECT name, balance FROM accounts ORDER BY name") {
+        parts.push("{row["name"]}={row["balance"]}")
+    }
+    return parts.join(" ")
+}
+
+branch move(from: str, to: str, amount: int) {
+    db.transaction(() => {
+        db.execute("UPDATE accounts SET balance = balance + ? WHERE name = ?", [amount, to])
+        plant left = db.query_value("SELECT balance FROM accounts WHERE name = ?", [from])?.int() ?? 0
+        if left < amount {
+            throw Overdrawn("{from} has only {left}")
+        }
+        db.execute("UPDATE accounts SET balance = balance - ? WHERE name = ?", [amount, from])
+    })
+}
+
+# Committed when the body returns
+move("ada", "bob", 30)
+drop(balances())
+drop(db.in_transaction())
+
+# Rolled back when it throws, and the error goes on
+try {
+    move("bob", "ada", 500)
+} catch e: Overdrawn {
+    drop("refused: {e.message}")
+}
+drop(balances())
+drop(db.in_transaction())
+
+# An SQL error inside rolls back too (the CHECK constraint)
+try {
+    db.transaction(() => {
+        db.execute("UPDATE accounts SET balance = balance + 1")
+        db.execute("UPDATE accounts SET balance = -1 WHERE name = 'bob'")
+    })
+} catch e: sqlite.SqlError {
+    drop("{e.message} ({e.code == sqlite.CONSTRAINT_CHECK})")
+}
+drop(balances())
+
+# Results reach the code around through captured variables
+plant total = 0
+db.transaction(() => {
+    total = db.query_value("SELECT sum(balance) FROM accounts")?.int() ?? 0
+})
+drop(total)
+
+# Nested: the inner one is a savepoint, rolled back on its own
+db.transaction(() => {
+    db.execute("UPDATE accounts SET balance = balance + 5 WHERE name = 'ada'")
+    try {
+        db.transaction(() => {
+            db.execute("UPDATE accounts SET balance = balance + 1000 WHERE name = 'bob'")
+            throw Overdrawn("inner")
+        })
+    } catch e: Overdrawn {
+        drop("inner rolled back: {db.in_transaction()}")
+    }
+    db.transaction(() => {
+        db.execute("UPDATE accounts SET balance = balance + 7 WHERE name = 'bob'")
+    })
+})
+drop(balances())
+
+# A transaction() inside begin() is a savepoint of it
+db.begin()
+db.transaction(() => {
+    db.execute("DELETE FROM accounts WHERE name = 'bob'")
+})
+drop(db.in_transaction())
+db.rollback()
+drop(balances())
+
+# begin / commit / rollback by hand
+db.begin(immediate: good)
+db.execute("INSERT INTO accounts VALUES (?, ?)", ["cy", 1])
+drop(db.in_transaction())
+db.commit()
+db.begin()
+db.execute("DELETE FROM accounts")
+db.rollback()
+drop(balances())
+
+# Committing with no transaction open is an SqlError
+try {
+    db.commit()
+} catch e: sqlite.SqlError {
+    drop(e.message)
+}

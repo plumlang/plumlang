@@ -1,0 +1,10 @@
+good
+[{"id": 1, "body": "remember the milk"}]
+remember the milk
+good: sqlite.execute: attempt to write a readonly database
+good: sqlite.execute: database is locked
+2
+good
+bad
+good: sqlite.query: file is not a database
+bad

@@ -24,6 +24,9 @@
 #                         build/wasm/plum.js and plum.wasm (docs/playground.md)
 #   make NANBOX=1 ...     any of these with NaN-boxed 8-byte values instead of the
 #                         default 16-byte ones (src/vm/value.h, bench/README.md)
+#   make SQLITE=0 ...     any of these without SQLite (vendor/sqlite): the sqlite
+#                         module then says it is unavailable. The WebAssembly
+#                         build is always without it
 #
 # The fuzz targets need clang with libFuzzer (FUZZ_CC=clang, the default)
 # on Linux or macOS; nothing else in the build depends on them. Crashes
@@ -69,6 +72,27 @@ else ifneq ($(filter debug,$(MAKECMDGOALS)),)
   MODE := debug
 else
   MODE := release
+endif
+
+# SQLite, vendored under vendor/sqlite (see its README.md), for the sqlite
+# module; built the same way, with its own options. SQLITE=0 leaves it out
+# (and the WebAssembly build always does): the module is still there, but
+# says it is unavailable. One connection is only ever used by one thread
+# at a time (an isolate runs on one thread at a time), which is SQLite's
+# multi-thread mode.
+SQLITE ?= 1
+ifeq ($(MODE),wasm)
+  SQLITE := 0
+endif
+SQLITE_DEFS := -DSQLITE_THREADSAFE=2 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0 \
+               -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE \
+               -DSQLITE_LIKE_DOESNT_MATCH_BLOBS -DSQLITE_TRUSTED_SCHEMA=0 \
+               -DSQLITE_DEFAULT_FOREIGN_KEYS=1 -DSQLITE_ENABLE_MATH_FUNCTIONS
+ifeq ($(SQLITE),0)
+  DEFS += -DPLUM_NO_SQLITE
+  ifneq ($(MODE),wasm)
+    LAYOUT := $(LAYOUT)-nosqlite
+  endif
 endif
 
 ifeq ($(MODE),release)
@@ -154,9 +178,19 @@ else
   LDGC := -Wl,--gc-sections
 endif
 
-CFLAGS  += $(STD) $(WARN) $(OPT) $(INCLUDE) $(TLS_INCLUDE) $(TLS_DEFS) $(DEFS) -MMD -MP
+CFLAGS  += $(STD) $(WARN) $(OPT) $(INCLUDE) $(TLS_INCLUDE) -isystem vendor/sqlite $(TLS_DEFS) \
+           $(DEFS) -MMD -MP
 LDFLAGS += $(LDSAN) $(LDGC) $(LDOPT)
 LDLIBS  += -lm
+# SQLite's mutexes: part of the C library on glibc 2.34 and later, musl
+# and macOS, but a library of their own on older systems.
+ifneq ($(SQLITE),0)
+  ifneq ($(OS),Windows_NT)
+    ifneq ($(shell uname -s 2>/dev/null),Darwin)
+      LDLIBS += -lpthread
+    endif
+  endif
+endif
 ifeq ($(OS),Windows_NT)
 # Winsock for the net module; BCrypt (random numbers) and Crypt32 (the
 # system's trusted certificates) for TLS
@@ -174,6 +208,12 @@ endif
 ifeq ($(MODE),wasm)
   BUILD := build/wasm-obj$(LAYOUT)
 endif
+# SQLite optimised for size in release builds: a third smaller (about
+# 360 KB) than at -O2, for a little speed.
+ifeq ($(MODE),release)
+  SQLITE_OPT := -Os
+endif
+$(BUILD)/vendor/sqlite/sqlite3.o: VENDOR_CFLAGS += $(SQLITE_DEFS) $(SQLITE_OPT)
 # Everything but the command-line front end is the library the unit tests
 # link against; src/wasm/bindings.c is for Emscripten only.
 LIB_SRCS  := $(shell find src -name '*.c' ! -path 'src/cli/*' ! -path 'src/wasm/bindings.c' | sort)
@@ -182,6 +222,9 @@ UNIT_SRCS := $(shell find tests/unit -name '*.c' | sort)
 VENDOR_SRCS := $(sort $(wildcard $(MBEDTLS)/library/*.c $(TFPSA)/core/*.c \
                  $(TFPSA)/drivers/builtin/src/*.c $(TFPSA)/dispatch/*.c $(TFPSA)/extras/*.c \
                  $(TFPSA)/platform/*.c $(TFPSA)/utilities/*.c))
+ifneq ($(SQLITE),0)
+  VENDOR_SRCS += vendor/sqlite/sqlite3.c
+endif
 ifeq ($(MODE),wasm)
   LIB_SRCS += src/wasm/bindings.c
   VENDOR_SRCS := $(filter $(TFPSA)/%,$(VENDOR_SRCS))
