@@ -16,6 +16,23 @@ Format for a new entry:
 
 ## Unreleased
 
+## v2.4.1 — 2026-12-14
+
+Plumlang 2.4.1 is a memory-safety fix for 2.4.0, and nothing else. A program
+that used the result of a lambda with a block body, like
+`plant f = (n: int) => { return "x".repeat(n) }` then `f(2) + "!"`, passed
+`plum check` but compiled to instructions for the wrong type (`ADD_INT` on two
+strings), and crashed the VM with a segmentation fault or bus error, or was
+refused by `plum run` with a misleading E0601 (#326). Such programs now work
+when the lambda's returns agree on a type, and otherwise get a compile error
+that says what to write; no value with an unknown type reaches the VM. A few
+programs that 2.4.0 accepted with a value of unknown type (a lambda parameter
+with no type and nothing around it to give one, a `match` value whose arms
+differ) are now compile errors too: write the type.
+
+- **Language**: a lambda with a block body, `(n: int) => { ... return ... }`, now has a result type: its context's, or else the one type its `return`s agree on (`none` with no value returned), as spec 6.4 now says. Before, it had none, so `plum check` accepted any use of its result and `f(2) + "!"` compiled to `ADD_INT` on two strings, crashing the VM (#326). Returns that disagree are E0402, a bare `return` beside one with a value E0411, a missing return on some path E0501. A lambda parameter with no type and no context, a lambda calling the variable it is stored in without its type written, and a `match` used as a value whose arms give different types, are now errors too instead of untyped values.
+- **Compiler**: a value whose type the checker left open never reaches a typed instruction: the compiler stops with E0603 (an internal error) instead of guessing `int` (#326).
+
 ## v2.4.0 — 2026-12-13
 
 Plumlang 2.4.0 is the language-polish release. Most of it came from writing

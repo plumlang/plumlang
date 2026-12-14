@@ -24,7 +24,20 @@ typedef struct Checker {
     const PlumExpr *range_ok; /* the one range expression allowed right now */
     const PlumExpr *step_ok;  /* the one range that may have a step: a for loop's, list(...)'s */
     const PlumExpr *echoed;   /* the REPL prints this statement's value: it is used */
+    struct Returns *returns;  /* a block lambda whose result comes from its returns, or NULL */
+    const PlumExpr *match_statement; /* a match whose value isn't used: its arms may differ */
 } Checker;
+
+/*
+ * The returns of a block lambda with no result type from its context: the
+ * lambda's result is the one type they all agree on (spec 6.4).
+ */
+typedef struct Returns {
+    PlumTy *ty;    /* the type so far; NULL before the first return with a value */
+    PlumSpan bare; /* a return without a value, if any */
+    bool has_bare;
+    bool reported; /* an error was given: no more for this lambda */
+} Returns;
 
 #define TYBUF 96
 
@@ -2033,9 +2046,24 @@ static PlumTy *check_lambda(Checker *c, PlumExpr *e, PlumTy *expected) {
         expected != NULL && expected->kind == PLUM_TY_FUNC && expected->as.func.param_count == n;
     for (size_t i = 0; i < n; i++) {
         PlumParam *p = &e->as.lambda.params[i];
-        PlumTy *t = p->type != NULL ? from_syntax(c, p->type)
-                    : context       ? expected->as.func.params[i].ty
-                                    : c->t.unknown;
+        PlumTy *t;
+        if (p->type != NULL) {
+            t = from_syntax(c, p->type);
+        } else if (context) {
+            t = expected->as.func.params[i].ty;
+        } else if (expected != NULL && expected->kind == PLUM_TY_FUNC) {
+            /* a function of another arity is wanted: that mismatch is
+             * reported where the lambda is passed or stored */
+            t = c->t.error;
+        } else {
+            /* Nothing says what it takes: an untyped value would reach
+             * instructions made for one type (spec 6.4). */
+            plum_diag_error(c->diags, p->span, "E0409",
+                            "the parameter '%s' needs a type: nothing around this lambda says "
+                            "what it takes; write it like '(%s: int) => ...'",
+                            p->name, p->name);
+            t = c->t.error;
+        }
         f->as.func.params[i].name = p->name;
         f->as.func.params[i].ty = t;
         if (p->symbol != NULL) {
@@ -2043,19 +2071,38 @@ static PlumTy *check_lambda(Checker *c, PlumExpr *e, PlumTy *expected) {
         }
     }
     PlumTy *outer_result = c->result;
+    Returns *outer_returns = c->returns;
+    c->returns = NULL;
+    PlumTy *given = context ? expected->as.func.result : NULL;
+    if (given != NULL && plum_ty_is_loose(given)) {
+        given = NULL; /* map's result, say: the lambda says what it is */
+    }
     if (e->as.lambda.body != NULL) {
         c->result = NULL;
-        f->as.func.result =
-            check_expr(c, e->as.lambda.body, context ? expected->as.func.result : NULL);
-    } else {
-        f->as.func.result = context ? expected->as.func.result : c->t.unknown;
-        c->result = f->as.func.result;
+        f->as.func.result = check_expr(c, e->as.lambda.body, given);
+    } else if (given != NULL) {
+        f->as.func.result = given;
+        c->result = given;
         PlumStmt *block = e->as.lambda.block;
         for (size_t i = 0; i < block->as.block.count; i++) {
             check_stmt(c, block->as.block.stmts[i]);
         }
+    } else {
+        /* The result is what the returns give, all of them one type;
+         * none when no return has a value (spec 6.4). */
+        Returns returns = {0};
+        c->result = NULL;
+        c->returns = &returns;
+        PlumStmt *block = e->as.lambda.block;
+        for (size_t i = 0; i < block->as.block.count; i++) {
+            check_stmt(c, block->as.block.stmts[i]);
+        }
+        f->as.func.result = returns.reported     ? c->t.error
+                            : returns.ty != NULL ? returns.ty
+                                                 : c->t.none;
     }
     c->result = outer_result;
+    c->returns = outer_returns;
     return f;
 }
 
@@ -2149,7 +2196,8 @@ static void check_pattern(Checker *c, PlumExpr *p, PlumTy *subject) {
 static PlumTy *check_match(Checker *c, PlumExpr *e, PlumTy *expected) {
     PlumTy *subject = check_expr(c, e->as.match.subject, NULL);
     PlumTy *result = NULL;
-    bool is_value = true;
+    bool is_value = true, mixed = false;
+    bool statement = e == c->match_statement;
     for (size_t i = 0; i < e->as.match.arm_count; i++) {
         PlumMatchArm *arm = &e->as.match.arms[i];
         for (size_t k = 0; k < arm->pattern_count; k++) {
@@ -2168,12 +2216,24 @@ static PlumTy *check_match(Checker *c, PlumExpr *e, PlumTy *expected) {
         }
         if (result == NULL) {
             result = t;
-        } else if (is_value) {
+        } else if (is_value && !mixed) {
             PlumTy *u = unify(c, result, t);
-            result = u != NULL ? u : c->t.unknown; /* reported if used as a value */
+            if (u == NULL) {
+                mixed = true;
+                if (!statement) {
+                    char x[TYBUF], y[TYBUF];
+                    plum_diag_error(c->diags, arm->body->span, "E0402",
+                                    "the arms of this match give different types: %s and %s",
+                                    tx(result, x), tx(t, y));
+                    return c->t.error;
+                }
+            } else {
+                result = u;
+            }
         }
     }
-    return is_value && result != NULL ? result : c->t.none;
+    /* A statement's arms may differ: nothing uses its value. */
+    return is_value && !mixed && result != NULL ? result : c->t.none;
 }
 
 /* What `throw` (a statement or a value) throws must be an error. */
@@ -2291,6 +2351,16 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
                 : k != NULL ? native_constant_type(c, k)
                             : c->t.error;
             sym->ty = t;
+        } else if (sym->kind == PLUM_SYM_VAR || sym->kind == PLUM_SYM_CONST) {
+            /* A module variable used, in a lambda, before its own
+             * declaration has given it a type: in its own value, or above
+             * it. Its value's type can't be used before it is worked out. */
+            plum_diag_error(c->diags, e->span, "E0409",
+                            "the type of '%s' isn't known here: it is used before its "
+                            "declaration gives it one; write its type, like 'plant %s: (int) -> "
+                            "int = ...', or make it a 'branch'",
+                            sym->name, sym->name);
+            t = c->t.error;
         } else {
             t = c->t.unknown; /* types, built-ins as values: checked where they are used */
         }
@@ -2530,6 +2600,9 @@ static void check_decl(Checker *c, PlumStmt *s) {
         return;
     }
     PlumTy *declared = s->as.decl.type != NULL ? from_syntax(c, s->as.decl.type) : NULL;
+    if (sym != NULL && declared != NULL) {
+        sym->ty = declared; /* a lambda in the value may call it: plant f: (int) -> int = ... */
+    }
     PlumTy *value = c->t.error;
     if (s->as.decl.value != NULL) {
         value = check_expr(c, s->as.decl.value, declared);
@@ -2762,12 +2835,55 @@ static void check_for(Checker *c, PlumStmt *s) {
     check_stmt(c, s->as.for_.body);
 }
 
+/* A return in a block lambda whose result comes from its returns. */
+static void return_in_lambda(Checker *c, Returns *r, PlumStmt *s) {
+    PlumExpr *value = s->as.expr;
+    char a[TYBUF], b[TYBUF];
+    if (value == NULL) {
+        if (!r->has_bare) {
+            r->has_bare = true;
+            r->bare = s->span;
+        }
+    } else {
+        PlumTy *t = check_expr(c, value, NULL);
+        if (r->reported) {
+            return;
+        }
+        if (r->ty == NULL) {
+            r->ty = t;
+        } else {
+            PlumTy *u = unify(c, r->ty, t);
+            if (u == NULL) {
+                plum_diag_error(c->diags, value->span, "E0402",
+                                "this lambda returns %s here but %s before; its returns must "
+                                "agree on one type, or give the lambda its type with "
+                                "'plant f: (...) -> type = ...'",
+                                tx(t, a), tx(r->ty, b));
+                r->reported = true;
+                return;
+            }
+            r->ty = u;
+        }
+    }
+    if (r->has_bare && r->ty != NULL && !r->reported) {
+        plum_diag_error(c->diags, r->bare, "E0411",
+                        "this 'return' gives no value, but the lambda returns %s elsewhere; "
+                        "every return needs a value",
+                        tx(r->ty, a));
+        r->reported = true;
+    }
+}
+
 static void check_return(Checker *c, PlumStmt *s) {
     PlumTy *want = c->result;
     PlumExpr *value = s->as.expr;
+    if (want == NULL && c->returns != NULL) {
+        return_in_lambda(c, c->returns, s);
+        return;
+    }
     if (want == NULL) {
         if (value != NULL) {
-            check_expr(c, value, NULL); /* a lambda with a block body */
+            check_expr(c, value, NULL);
         }
         return;
     }
@@ -2814,6 +2930,9 @@ static void check_catch_type(Checker *c, const PlumCatch *cat) {
 static void check_stmt(Checker *c, PlumStmt *s) {
     switch (s->kind) {
     case PLUM_STMT_EXPR:
+        if (s->as.expr->kind == PLUM_EXPR_MATCH) {
+            c->match_statement = s->as.expr; /* its arms may give different types */
+        }
         check_expr(c, s->as.expr, NULL);
         check_unused(c, s->as.expr);
         break;
@@ -2904,6 +3023,8 @@ static void check_stmt(Checker *c, PlumStmt *s) {
 
 static void check_function(Checker *c, PlumBranch *b, PlumTy *sig, PlumSymbol *self_tree) {
     PlumTy *outer_result = c->result;
+    Returns *outer_returns = c->returns;
+    c->returns = NULL;
     PlumSymbol *outer_self = c->self_tree;
     c->result = sig->as.func.result;
     if (self_tree != NULL) {
@@ -2929,6 +3050,7 @@ static void check_function(Checker *c, PlumBranch *b, PlumTy *sig, PlumSymbol *s
         check_stmt(c, b->body);
     }
     c->result = outer_result;
+    c->returns = outer_returns;
     c->self_tree = outer_self;
 }
 

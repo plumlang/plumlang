@@ -1,0 +1,7 @@
+tests/lang/closures/error_block_result_path.plum:4:5: error[E0501]: this lambda doesn't return a value on every path; add a 'return' after this
+ 4 |     if n > 0 {
+   |     ^~~~~~~~~~
+tests/lang/closures/error_block_result_path.plum:10:5: error[E0501]: this lambda doesn't return a value on every path; add a 'return' after this
+10 |     if n > 0 {
+   |     ^~~~~~~~~~
+2 errors

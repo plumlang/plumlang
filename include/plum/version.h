@@ -5,7 +5,7 @@
 
 #define PLUM_VERSION_MAJOR 2
 #define PLUM_VERSION_MINOR 4
-#define PLUM_VERSION_PATCH 0
+#define PLUM_VERSION_PATCH 1
 
 #define PLUM_STR_(x) #x
 #define PLUM_STR(x)  PLUM_STR_(x)

@@ -10,7 +10,7 @@
 #   ctest --test-dir build -C Release
 
 cmake_minimum_required(VERSION 3.16)
-project(plumlang VERSION 2.4.0 LANGUAGES C)
+project(plumlang VERSION 2.4.1 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
