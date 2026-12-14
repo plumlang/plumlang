@@ -1,0 +1,6 @@
+# `foreign` is a keyword only before a library's name at the top level:
+# elsewhere it is an ordinary name.
+plant foreign = "a name"
+drop(foreign)
+branch shout(foreign: str) -> str => foreign.upper()
+drop(shout(foreign))

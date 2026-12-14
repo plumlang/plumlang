@@ -1,0 +1,20 @@
+# What a foreign block holds: functions without bodies, and a library's
+# name as plain text.
+foreign "libm.so.6" {
+    branch cos(x: float) -> float {
+        return x
+    }
+    branch sin(x: float) -> float => x
+    plant x = 1
+}
+
+foreign "lib{1}" {
+    branch tan(x: float) -> float
+}
+
+foreign "" {
+    branch tan(x: float) -> float
+}
+
+foreign "libm.so.6" {
+}

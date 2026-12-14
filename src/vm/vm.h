@@ -47,6 +47,9 @@ typedef struct PlumRunOptions {
      * wait together). A sleep that would go past it stops the program,
      * like the other limits. 0: sleeping is refused with the rest. */
     double max_sleep;
+    /* Foreign functions may call C (plum run --allow-ffi, docs/ffi.md).
+     * Without it calling one throws an IOError, and with sandbox always. */
+    bool allow_ffi;
     /* Code compiled with coverage probes (PLUM_OP_COVER, plum test
      * --coverage) counts each probe's runs here: cover_count counters,
      * one per probe of PlumCompiled.probes. NULL: the probes count nothing. */

@@ -4369,6 +4369,62 @@ static void compile_return(Compiler *c, const PlumExpr *e, uint32_t line) {
     op(c, PLUM_OP_RETURN, line);
 }
 
+typedef PLUM_ARRAY(char) ForeignText;
+
+static void foreign_put(ForeignText *t, const char *s, size_t len) {
+    plum_array_reserve(t, len);
+    memcpy(t->items + t->len, s, len);
+    t->len += len;
+}
+
+/*
+ * A foreign function's body (docs/ffi.md): plum.ffi's call() with its
+ * description (src/stdlib/ffi.c) and the function's arguments. A library
+ * written "./x" or "../x" is found from the file that declares it.
+ */
+static void compile_foreign_body(Compiler *c, const PlumBranch *b, const PlumTy *result) {
+    ForeignText t = {0};
+    foreign_put(&t, b->name, strlen(b->name));
+    foreign_put(&t, "\x1e", 1);
+    char code = result != NULL ? plum_ty_ffi_code(result) : 'n';
+    foreign_put(&t, code != 0 ? &code : "i", 1);
+    for (size_t i = 0; i < b->param_count; i++) {
+        const PlumSymbol *sym = b->params[i].symbol;
+        code = sym != NULL && sym->ty != NULL ? plum_ty_ffi_code(sym->ty) : 0;
+        foreign_put(&t, code != 0 ? &code : "i", 1);
+    }
+    const PlumSource *src = c->diags != NULL ? c->diags->source : NULL;
+    const char *path = src != NULL && src->path != NULL && src->path[0] != '<' ? src->path : "";
+    size_t dir = 0;
+    for (size_t i = 0; path[i] != '\0'; i++) {
+        if (path[i] == '/' || path[i] == '\\') {
+            dir = i + 1;
+        }
+    }
+    for (size_t i = 0; i < b->foreign->library_count; i++) {
+        const char *lib = b->foreign->libraries[i];
+        foreign_put(&t, "\x1e", 1);
+        foreign_put(&t, lib, strlen(lib));
+        foreign_put(&t, "\x1f", 1);
+        bool relative = strncmp(lib, "./", 2) == 0 || strncmp(lib, "../", 3) == 0 ||
+                        strncmp(lib, ".\\", 2) == 0 || strncmp(lib, "..\\", 3) == 0;
+        if (relative && dir > 0) {
+            foreign_put(&t, path, dir);
+        }
+        foreign_put(&t, lib, strlen(lib));
+    }
+    uint32_t line = b->span.line;
+    emit_const(c, plum_str_value(t.items, t.len), b->span);
+    plum_array_free(&t);
+    for (size_t i = 0; i < b->param_count; i++) {
+        op1(c, PLUM_OP_GET_LOCAL, (uint16_t)i, line);
+    }
+    const PlumNativeFunction *call = plum_native_function(&plum_module_ffi_core, "call");
+    op2(c, PLUM_OP_CALL_NATIVE, (uint16_t)plum_native_id(call), (uint16_t)(b->param_count + 1),
+        line);
+    op(c, PLUM_OP_RETURN, line);
+}
+
 static void compile_function_body(Compiler *c, PlumFunction *fn, const PlumParam *params,
                                   size_t param_count, const PlumExpr *arrow, const PlumStmt *body,
                                   int depth, const PlumTy *result, PlumSymbol *self,
@@ -4405,6 +4461,8 @@ static void compile_function_body(Compiler *c, PlumFunction *fn, const PlumParam
         compile_expr(c, arrow);
         op(c, PLUM_OP_POP, arrow->span.line);
         op(c, PLUM_OP_RETURN_NONE, arrow->span.line);
+    } else if (decl != NULL && decl->foreign != NULL) {
+        compile_foreign_body(c, decl, result);
     } else if (body != NULL) {
         const PlumStmt *const *stmts = (const PlumStmt *const *)body->as.block.stmts;
         size_t n = body->kind == PLUM_STMT_BLOCK ? body->as.block.count : 0;

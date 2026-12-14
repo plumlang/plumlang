@@ -1,0 +1,20 @@
+tests/lang/ffi/error_ffi_types.plum:4:27: error[E0803]: a foreign function's parameter can't have the type list[int]; C takes int, float, bool, str, str?, Pointer or Pointer?
+4 |     branch takes_list(xs: list[int]) -> int
+  |                           ^~~~~~~~~
+tests/lang/ffi/error_ffi_types.plum:5:34: error[E0803]: a foreign function's parameter can't have the type int?; C takes int, float, bool, str, str?, Pointer or Pointer?
+5 |     branch takes_int_optional(x: int?) -> int
+  |                                  ^~~~
+tests/lang/ffi/error_ffi_types.plum:6:27: error[E0803]: a foreign function's result can't have the type map[str, int]; C gives int, float, bool, str, str?, Pointer, Pointer? or nothing
+6 |     branch gives_map() -> map[str, int]
+  |                           ^~~~~~~~~~~~~
+tests/lang/ffi/error_ffi_types.plum:7:28: error[E0803]: a foreign function's result can't have the type byte; C gives int, float, bool, str, str?, Pointer, Pointer? or nothing
+7 |     branch gives_byte() -> byte
+  |                            ^~~~
+tests/lang/ffi/error_ffi_types.plum:8:53: error[E0804]: foreign function 'too_many' has 5 parameters; a foreign function has at most 4
+8 |     branch too_many(a: int, b: int, c: int, d: int, e: int) -> int
+  |                                                     ^~~~~~
+tests/lang/ffi/error_ffi_types.plum:9:34: error[E0804]: a foreign function's parameter can't have a default; C gets every argument
+9 |     branch with_default(a: int = 1) -> int
+  |                                  ^
+6 errors
+For more about these errors, run `plum explain E0803` (also E0804).

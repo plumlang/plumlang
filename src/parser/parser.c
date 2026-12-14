@@ -1510,6 +1510,115 @@ static PlumStmt *parse_branch(PlumParser *p) {
     return finish(p, s);
 }
 
+/*
+ * foreign "libname", "other-name" {
+ *     branch name(params) -> Result
+ * }
+ * C functions (spec 15, docs/ffi.md). `foreign` is a keyword only here,
+ * at the start of a top-level statement and before a string; everywhere
+ * else it is an ordinary name.
+ */
+static bool at_foreign(const PlumParser *p) {
+    const PlumToken *t = peek(p);
+    PlumTokenKind next = peek_at(p, 1)->kind;
+    return t->kind == PLUM_TOK_IDENT && strcmp(t->as.name, "foreign") == 0 &&
+           (next == PLUM_TOK_STRING || next == PLUM_TOK_STRING_HEAD);
+}
+
+/* The block's functions, each a top-level BRANCH statement, into *out;
+ * returns how many. */
+static size_t parse_foreign(PlumParser *p, PlumStmt ***out) {
+    const PlumToken *kw = advance(p);
+    PlumForeign *block = plum_arena_alloc_zeroed(p->arena, sizeof *block);
+    PLUM_ARRAY(const char *) libs = {0};
+    PLUM_ARRAY(PlumSpan) spans = {0};
+    do {
+        const PlumToken *t = peek(p);
+        if (t->kind != PLUM_TOK_STRING) {
+            if (t->kind == PLUM_TOK_STRING_HEAD) {
+                error_at(p, t->span, "E0802",
+                         "a library's name is plain text, without {...} in it");
+            } else {
+                error_expected(p, "the library's name, as a string");
+            }
+            break;
+        }
+        advance(p);
+        bool control = false;
+        for (size_t i = 0; i < t->as.str.len; i++) {
+            control = control || (unsigned char)t->as.str.chars[i] < 0x20;
+        }
+        if (t->as.str.len == 0 || control) {
+            error_at(p, t->span, "E0802",
+                     "a library's name can't be empty, or hold a line break or another control "
+                     "character");
+        }
+        plum_array_push(&libs, plum_arena_strndup(p->arena, t->as.str.chars, t->as.str.len));
+        plum_array_push(&spans, t->span);
+    } while (match(p, PLUM_TOK_COMMA));
+    block->libraries = to_arena(p, libs.items, libs.len, sizeof(const char *));
+    block->library_spans = to_arena(p, spans.items, spans.len, sizeof(PlumSpan));
+    block->library_count = libs.len;
+    plum_array_free(&libs);
+    plum_array_free(&spans);
+
+    PLUM_ARRAY(PlumStmt *) fns = {0};
+    if (!p->panic && expect(p, PLUM_TOK_LBRACE, "'{' and the foreign functions")) {
+        skip_newlines(p);
+        while (!check(p, PLUM_TOK_RBRACE) && !check(p, PLUM_TOK_EOF)) {
+            size_t start = p->pos;
+            if (check(p, PLUM_TOK_BRANCH)) {
+                const PlumToken *b = advance(p);
+                PlumStmt *s = new_stmt(p, PLUM_STMT_BRANCH, b->span);
+                s->as.branch = parse_branch_decl(p, true);
+                s->as.branch.foreign = block;
+                finish(p, s);
+                if (s->as.branch.body != NULL || s->as.branch.arrow != NULL) {
+                    PlumSpan at = s->as.branch.body != NULL ? s->as.branch.body->span
+                                                            : s->as.branch.arrow->span;
+                    error_at(p, at, "E0802",
+                             "a foreign function has no body: it is the C function '%s'",
+                             s->as.branch.name);
+                }
+                plum_array_push(&fns, s);
+                end_statement(p);
+            } else {
+                error_at(p, peek(p)->span, "E0802",
+                         "a foreign block holds only functions without a body, like "
+                         "'branch name(x: int) -> int'");
+                /* the rest of the line, brackets and all */
+                int depth = 0;
+                while (!check(p, PLUM_TOK_EOF) &&
+                       (depth > 0 || (!check(p, PLUM_TOK_NEWLINE) && !check(p, PLUM_TOK_RBRACE)))) {
+                    PlumTokenKind k = advance(p)->kind;
+                    depth += k == PLUM_TOK_LBRACE || k == PLUM_TOK_LPAREN || k == PLUM_TOK_LBRACKET;
+                    depth -= depth > 0 && (k == PLUM_TOK_RBRACE || k == PLUM_TOK_RPAREN ||
+                                           k == PLUM_TOK_RBRACKET);
+                }
+                p->panic = false;
+            }
+            if (p->panic) {
+                synchronize(p);
+            }
+            if (p->pos == start) {
+                advance(p); /* recovery stopped where it began: move on */
+            }
+            skip_newlines(p);
+        }
+        expect(p, PLUM_TOK_RBRACE, "'}' to end the foreign block");
+    }
+    block->span = join(kw->span, previous(p)->span);
+    if (fns.len == 0) {
+        error_at(p, block->span, "E0802",
+                 "this foreign block declares no functions; add one, like "
+                 "'branch name(x: int) -> int'");
+    }
+    *out = to_arena(p, fns.items, fns.len, sizeof(PlumStmt *));
+    size_t count = fns.len;
+    plum_array_free(&fns);
+    return count;
+}
+
 /* tree Name : Parent, Trait { fields and methods } -- and trait, without fields. */
 static PlumStmt *parse_tree(PlumParser *p, bool is_trait) {
     const PlumToken *kw = advance(p);
@@ -1889,6 +1998,17 @@ static PlumStmt *parse_stmt_in(PlumParser *p) {
         s = new_stmt(p, PLUM_STMT_ERROR, tok->span);
         break;
     default:
+        if (at_foreign(p)) {
+            error_at(p, tok->span, "E0801",
+                     "a foreign block goes at the top level of a file, not inside a function "
+                     "or a block");
+            PlumStmt **ignored = NULL;
+            p->panic = false; /* parse the block, to report what else is wrong in it */
+            parse_foreign(p, &ignored);
+            p->panic = false;
+            s = new_stmt(p, PLUM_STMT_ERROR, tok->span);
+            break;
+        }
         s = parse_expr_or_assign(p);
         break;
     }
@@ -1908,6 +2028,23 @@ PlumProgram plum_parse_program(PlumParser *p) {
             continue;
         }
         size_t start = p->pos;
+        if (at_foreign(p)) {
+            PlumStmt **fns = NULL;
+            size_t n = parse_foreign(p, &fns);
+            for (size_t i = 0; i < n; i++) {
+                plum_array_push(&stmts, fns[i]);
+            }
+            other_seen = true;
+            end_statement(p);
+            if (p->panic) {
+                synchronize(p);
+            }
+            if (p->pos == start) {
+                advance(p);
+            }
+            skip_newlines(p);
+            continue;
+        }
         PlumStmt *s = parse_stmt(p);
         if (s->kind == PLUM_STMT_SEED && other_seen) {
             plum_diag_error(p->diags, s->span, "E0215",

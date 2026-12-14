@@ -1,0 +1,20 @@
+tests/lang/ffi/error_ffi_block.plum:4:35: error[E0802]: a foreign function has no body: it is the C function 'cos'
+ 4 |     branch cos(x: float) -> float {
+   |                                   ^
+tests/lang/ffi/error_ffi_block.plum:7:38: error[E0802]: a foreign function has no body: it is the C function 'sin'
+ 7 |     branch sin(x: float) -> float => x
+   |                                      ^
+tests/lang/ffi/error_ffi_block.plum:8:5: error[E0802]: a foreign block holds only functions without a body, like 'branch name(x: int) -> int'
+ 8 |     plant x = 1
+   |     ^~~~~
+tests/lang/ffi/error_ffi_block.plum:11:9: error[E0802]: a library's name is plain text, without {...} in it
+11 | foreign "lib{1}" {
+   |         ^~~~~
+tests/lang/ffi/error_ffi_block.plum:15:9: error[E0802]: a library's name can't be empty, or hold a line break or another control character
+15 | foreign "" {
+   |         ^~
+tests/lang/ffi/error_ffi_block.plum:19:1: error[E0802]: this foreign block declares no functions; add one, like 'branch name(x: int) -> int'
+19 | foreign "libm.so.6" {
+   | ^~~~~~~~~~~~~~~~~~~~~
+6 errors
+For more about this error, run `plum explain E0802`.

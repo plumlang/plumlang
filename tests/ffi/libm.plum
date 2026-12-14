@@ -1,0 +1,15 @@
+# command: run --allow-ffi
+# A real C library on every system: the C runtime's maths, which has a
+# different name on each (docs/ffi.md).
+foreign "libm.so.6", "libm.dylib", "msvcrt" {
+    branch cos(x: float) -> float
+    branch sqrt(x: float) -> float
+    branch pow(x: float, y: float) -> float
+    branch floor(x: float) -> float
+}
+
+drop(cos(0.0))
+drop(sqrt(2.0))
+drop(pow(2.0, 10.0))
+drop(floor(-2.5))
+drop([1.0, 4.0, 9.0].map(sqrt))

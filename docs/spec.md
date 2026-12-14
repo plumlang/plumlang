@@ -208,7 +208,8 @@ These words are reserved and cannot be used as identifiers:
 | `weak` | a non-owning reference |
 
 `step` is a keyword only right after a range, `0..10 step 2` (section
-4.11); everywhere else it is an ordinary name.
+4.11), and `foreign` only at the start of a top-level statement, before a
+string (section 15); everywhere else both are ordinary names.
 
 `true` and `false` are also accepted as spellings of `good` and `bad`, so
 programs from other languages read naturally. The formatter keeps whichever
@@ -1805,7 +1806,9 @@ leak check: 2 objects are still alive in reference cycles:
 
 No Plumlang program can read or write memory it does not own: every index
 is checked, there are no raw pointers, and objects are never used after
-they are freed. A `str` holds at most 1 GiB (2^30 bytes) and a list at
+they are freed. The one way past these guarantees is C code, through
+foreign functions, which run only when the person running the program
+allows it (section 15). A `str` holds at most 1 GiB (2^30 bytes) and a list at
 most 2^27 (134,217,728) items; making a larger one (with `+`, `repeat`,
 `join`, `push`, `list(a..b)`...) throws a `ValueError` before any memory
 is taken. A
@@ -2573,6 +2576,7 @@ the client (`http.get`, `http.post_json`, ...). Some standard modules, like
 plum run program.plum [args...]     # run a program
 plum run --check-leaks program.plum # ...and report objects left in cycles (11.3)
 plum run --mem-stats program.plum   # ...and print the memory it used (11.5)
+plum run --allow-ffi program.plum   # ...and let its foreign functions call C (15)
 plum run - [args...]                # run the program on standard input
 plum program.plum [args...]         # the same as plum run
 plum check program.plum             # check for errors without running
@@ -2696,6 +2700,7 @@ plum test tests src/x_test.plum # those under a directory, and one file by name
 plum test --filter average      # only the tests whose name contains "average"
 plum test --json                # the report as JSON, for editors and CI
 plum test --coverage            # and which lines of the project's modules ran
+plum test --allow-ffi           # and let foreign functions call C (section 15)
 ```
 
 - **Finding tests.** Directories are searched for test files, in name
@@ -2734,7 +2739,100 @@ plum test --coverage            # and which lines of the project's modules ran
   returns the error it threw, for `is` to check its tree; if `f` throws
   nothing, the test fails with an `AssertError`.
 
-## 15. Changes from the Python prototype
+## 15. Unsafe code: foreign functions (C)
+
+A program can call functions written in C, in a shared library (a `.so`
+on Linux, a `.dylib` on macOS, a `.dll` on Windows). This is the one
+**unsafe** part of the language: Plumlang can't see into C, so nothing in
+section 11.4 holds for what the C code does. A foreign function declared
+with the wrong types, or C code with a bug, can crash the program or
+corrupt its memory. That is why foreign functions run only when the
+person running the program allows it (15.3). The guide, with examples
+and how to build a library for them, is [ffi.md](ffi.md).
+
+### 15.1 Declaring foreign functions
+
+```plum
+foreign "libm.so.6", "libm.dylib", "msvcrt" {
+    branch cos(x: float) -> float
+    branch pow(x: float, y: float) -> float
+}
+
+drop(cos(0.0))          # 1.0
+drop(pow(2.0, 10.0))    # 1024.0
+```
+
+A `foreign` block names the libraries to try, in order, as plain strings,
+and declares the C functions it uses, each like a `branch` without a
+body. `foreign` is a keyword only here, at the start of a statement at
+the top level of a file and before a string (E0801 elsewhere, E0802 for a
+block written the wrong way).
+
+- **The library.** The first of the names that loads is used. A name
+  starting with `./` or `../` is a path from the directory of the file
+  that declares it; any other name with a `/` is a path from the current
+  directory, or an absolute path; a name without one is looked for where
+  the system looks for libraries. A file name without a `.` in it gets the
+  system's ending: `"./geometry"` is `geometry.so`, `geometry.dylib` or
+  `geometry.dll`. Several names let one program run everywhere, where the
+  same library has different names.
+- **The functions.** Each is the C function of the same name. They are
+  module functions like the others: called before their declaration,
+  used as values, imported from the module by other modules (section 9).
+  The library is loaded, and the function found in it, at the first call;
+  a library that can't be loaded, or doesn't have the function, is an
+  `IOError` then, naming it.
+
+### 15.2 Types at the border
+
+A foreign function's parameters and result have the types C shares with
+Plumlang; any other is E0803.
+
+| Plumlang | C | |
+|---|---|---|
+| `int` | `int64_t` | |
+| `float` | `double` | |
+| `bool` | `bool` (`_Bool`) | |
+| `str` | `const char *` | an argument is lent for the call; a result is copied |
+| `str?` | `const char *` | `none` is `NULL`, both ways |
+| `Pointer` | `void *` | an address C gave: kept and given back, never read |
+| `Pointer?` | `void *` | `none` is `NULL`, both ways |
+| no result | `void` | |
+
+A foreign function has at most 4 parameters, and none has a default
+(E0804). C's own `int`, `long`, `float` and unsigned types are not these:
+call a function that takes them through a small C function that takes
+the types above.
+
+**Who owns what.** A `str` argument is lent to C for the call only: C
+reads it as NUL-terminated text and copies it if it keeps it. A `str`
+holding a zero byte would be cut short there, so passing one is a
+`ValueError`. A `str` result is copied into a new `str` at once; the text
+stays C's, and Plumlang never frees it. `NULL` for a `str` or `Pointer`
+result is a `ValueError`; declare the result `str?` or `Pointer?` to get
+`none` instead. A `Pointer` is an opaque address: it prints as
+`<Pointer>`, `p.address()` gives it as an `int`, and the only thing a
+program can do with it is give it back to C. Freeing what it points at
+is C's business, through a function of the library's (`close`, `free`).
+
+### 15.3 Allowed only on request
+
+Foreign functions run only with `plum run --allow-ffi` (and `plum test
+--allow-ffi`). Without it, calling one throws an `IOError` that says so,
+before any library is loaded: a program can catch it and do without C.
+They never run in a sandboxed run, such as the browser playground. A
+call into C runs to its end before anything else runs: while it waits,
+every task waits (section 12).
+
+### 15.4 Not in this version
+
+Structs passed by value, callbacks from C into Plumlang, functions with a
+variable number of arguments (`printf`), more than 4 arguments, integer
+types other than `int64_t`, arrays and buffers C writes into, and C's
+global variables. A small C function that wraps the one you need, taking
+the types above, reaches most of these.
+
+## 16. Changes from the Python prototype
 
 The Python prototype (plum-lang v0.1 to v0.10) introduced the garden
 keywords; Plumlang keeps them and changes the rest where the prototype was
@@ -2755,7 +2853,7 @@ hard to read or unsafe:
 | Type errors while running | Type errors before running | Caught early, with a location |
 | Python exceptions leak out | Plumlang errors with a stack trace | Messages about your program, not the interpreter |
 
-## 16. Open questions
+## 17. Open questions
 
 To be settled before the parser (#10) depends on them:
 

@@ -98,6 +98,8 @@ if(WIN32)
   # Winsock for the net module; Crypt32 for the system's trusted certificates (TLS)
   target_link_libraries(plumcore PUBLIC ws2_32 crypt32)
 endif()
+# dlopen, for foreign functions (docs/ffi.md); empty where libc has it
+target_link_libraries(plumcore PUBLIC ${CMAKE_DL_LIBS})
 add_executable(plum ${PLUM_CLI_SOURCES})
 add_executable(plum_unit_tests ${PLUM_UNIT_SOURCES})
 target_link_libraries(plum PRIVATE plumcore)
@@ -162,6 +164,10 @@ if(PLUM_LTO)
   endif()
 endif()
 
+# The C library the tests of foreign functions call (tests/ffi.sh).
+add_library(plumffi_test SHARED tests/ffi/plumffi.c)
+set_target_properties(plumffi_test PROPERTIES OUTPUT_NAME plumffi PREFIX "")
+
 enable_testing()
 add_test(NAME unit COMMAND plum_unit_tests)
 find_program(PLUM_SH sh)
@@ -184,6 +190,8 @@ if(PLUM_SH)
   add_test(NAME stdlib-documented COMMAND ${PLUM_SH} tools/stdlib-docs.sh $<TARGET_FILE:plum> --check
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME examples COMMAND ${PLUM_SH} tests/golden.sh $<TARGET_FILE:plum> examples
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME ffi COMMAND ${PLUM_SH} tests/ffi.sh $<TARGET_FILE:plum> $<TARGET_FILE:plumffi_test>
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME fmt COMMAND ${PLUM_SH} tests/fmt-check.sh $<TARGET_FILE:plum>
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

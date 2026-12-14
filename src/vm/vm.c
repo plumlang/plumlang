@@ -1315,6 +1315,14 @@ const char *plum_native_arg(PlumNative *n, int i) {
     return i >= 0 && i < o->argc ? o->argv[i] : "";
 }
 
+bool plum_native_ffi_allowed(PlumNative *n) {
+    return VM_OF(n)->options->allow_ffi;
+}
+
+bool plum_native_sandboxed(PlumNative *n) {
+    return VM_OF(n)->options->sandbox;
+}
+
 void **plum_native_program_data(PlumNative *n, const void *key, void (*free_fn)(void *)) {
     VM *vm = VM_OF(n);
     for (size_t i = 0; i < vm->data.len; i++) {

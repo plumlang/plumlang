@@ -1,0 +1,5 @@
+plum_no_such_function(): the C library './plumffi' has no function 'plum_no_such_function'
+plum_nothing() returned NULL for its str; declare the result 'str?' to get none instead
+plum_null() returned NULL for its Pointer; declare the result 'Pointer?' to get none instead
+plum_length(): argument 1 holds a zero byte, where C's text would end
+4

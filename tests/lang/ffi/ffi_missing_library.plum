@@ -1,0 +1,14 @@
+# command: run --allow-ffi
+# A library that can't be loaded is an IOError naming each one tried (the
+# system's own reason follows, different on each system).
+foreign "./no_such_library", "no_such_library_either" {
+    branch plum_add(a: int, b: int) -> int
+}
+
+try {
+    drop(plum_add(1, 2))
+} catch e: IOError {
+    drop(e.message.split(": '")[0])
+    drop(e.message.contains("'./no_such_library': "))
+    drop(e.message.contains("; 'no_such_library_either': "))
+}

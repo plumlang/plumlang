@@ -45,6 +45,9 @@ Out of scope (but still please tell us, just lower priority):
 
 - A Plumlang program that deliberately exhausts memory or loops forever.
 - Bugs in third-party programs written in Plumlang.
+- What C code does once a program calls it through foreign functions
+  ([ffi.md](ffi.md)), which run only with `--allow-ffi`. Foreign functions
+  running *without* it, or in a sandboxed run, is in scope.
 
 ## Verifying a release
 

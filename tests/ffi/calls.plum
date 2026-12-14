@@ -1,0 +1,57 @@
+# command: run --allow-ffi
+# Every kind of argument and result, through tests/ffi/plumffi.c.
+foreign "./plumffi" {
+    branch plum_add(a: int, b: int) -> int
+    branch plum_smallest() -> int
+    branch plum_half(x: float) -> float
+    branch plum_mix(a: int, b: float, c: bool, d: str?) -> float
+    branch plum_is_even(n: int) -> bool
+    branch plum_not(b: bool) -> bool
+    branch plum_length(s: str?) -> int
+    branch plum_greeting() -> str
+    branch plum_nothing() -> str?
+    branch plum_echo(s: str) -> str
+    branch plum_counter_new(start: int) -> Pointer
+    branch plum_counter_add(counter: Pointer, by: int) -> int
+    branch plum_counter_free(counter: Pointer)
+    branch plum_null() -> Pointer?
+    branch plum_is_null(p: Pointer?) -> bool
+    branch plum_touch()
+    branch plum_touches() -> int
+}
+
+drop(plum_add(40, 2))
+drop(plum_add(-7, 3))
+drop(plum_smallest())
+drop(plum_half(5.0))
+drop(plum_half(3))
+drop(plum_mix(1, 0.5, good, "abc"))
+drop(plum_mix(1, 0.5, bad, none))
+drop(plum_is_even(10), plum_is_even(7))
+drop(plum_not(good), plum_not(bad))
+drop(plum_length("plum"), plum_length(""), plum_length(none))
+drop(plum_length("héllo"))
+drop(plum_greeting())
+drop(plum_nothing())
+drop(plum_echo("a copy") + "!")
+
+plant counter = plum_counter_new(10)
+drop(plum_counter_add(counter, 5))
+drop(plum_counter_add(counter, -20))
+drop(type_of(counter), counter)
+drop(counter.address() != 0)
+plum_counter_free(counter)
+
+drop(plum_null())
+drop(plum_is_null(none))
+plant other = plum_counter_new(1)
+drop(plum_is_null(other))
+plum_counter_free(other)
+
+# a foreign function is a function like any other
+plant add = plum_add
+drop([1, 2, 3].map((x) => add(x, 100)))
+for _ in 0..3 {
+    plum_touch()
+}
+drop(plum_touches())

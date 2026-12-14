@@ -3,6 +3,7 @@
 
 #include "parser/parser.h"
 
+#include "stdlib/ffi.h"
 #include "stdlib/native.h"
 
 #include "util/alloc.h"
@@ -610,7 +611,8 @@ static PlumTy *sig_type(Checker *c, SigParser *s) {
         t = c->t.str;
     } else if (sig_word(s, "Json")) {
         t = c->t.json;
-    } else if (sig_word(s, "Listener") || sig_word(s, "Connection") || sig_word(s, "UdpSocket")) {
+    } else if (sig_word(s, "Listener") || sig_word(s, "Connection") || sig_word(s, "UdpSocket") ||
+               sig_word(s, "Pointer")) {
         const char *end = s->p;
         const char *start = end;
         while (start > s->src &&
@@ -4230,7 +4232,44 @@ static void check_stmt(Checker *c, PlumStmt *s) {
     }
 }
 
+/* A foreign function's signature: only what C can take (docs/ffi.md). */
+static void check_foreign(Checker *c, const PlumBranch *b, const PlumTy *sig) {
+    if (b->param_count > PLUM_FFI_MAX_ARGS) {
+        plum_diag_error(c->diags, b->params[PLUM_FFI_MAX_ARGS].span, "E0804",
+                        "foreign function '%s' has %zu parameters; a foreign function has at "
+                        "most %d",
+                        b->name, b->param_count, PLUM_FFI_MAX_ARGS);
+    }
+    for (size_t i = 0; i < b->param_count; i++) {
+        const PlumParam *p = &b->params[i];
+        const PlumTy *t = sig->as.func.params[i].ty;
+        char code = plum_ty_is_loose(t) ? 'i' : plum_ty_ffi_code(t);
+        char buf[TYBUF];
+        if (p->fallback != NULL) {
+            plum_diag_error(c->diags, p->fallback->span, "E0804",
+                            "a foreign function's parameter can't have a default; C gets "
+                            "every argument");
+        } else if (code == 0 || code == 'n') {
+            plum_diag_error(c->diags, p->type != NULL ? p->type->span : p->span, "E0803",
+                            "a foreign function's parameter can't have the type %s; C takes "
+                            "int, float, bool, str, str?, Pointer or Pointer?",
+                            tx(t, buf));
+        }
+    }
+    const PlumTy *r = sig->as.func.result;
+    if (!plum_ty_is_loose(r) && plum_ty_ffi_code(r) == 0) {
+        char buf[TYBUF];
+        plum_diag_error(c->diags, b->result != NULL ? b->result->span : b->span, "E0803",
+                        "a foreign function's result can't have the type %s; C gives int, "
+                        "float, bool, str, str?, Pointer, Pointer? or nothing",
+                        tx(r, buf));
+    }
+}
+
 static void check_function(Checker *c, PlumBranch *b, PlumTy *sig, PlumSymbol *self_tree) {
+    if (b->foreign != NULL) {
+        check_foreign(c, b, sig);
+    }
     PlumTy *outer_result = c->result;
     Returns *outer_returns = c->returns;
     c->returns = NULL;

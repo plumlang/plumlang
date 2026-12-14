@@ -1,0 +1,13 @@
+# The refusal is an IOError like any other: a program can catch it and
+# go on without C.
+foreign "./no_such_library" {
+    branch plum_add(a: int, b: int) -> int
+}
+
+plant sum = try plum_add(1, 2) ?? -1
+drop(sum)
+try {
+    plum_add(1, 2)
+} catch e: IOError {
+    drop(e.message)
+}

@@ -118,6 +118,13 @@ bool plum_ty_hashable(const PlumTy *t);
  * strings, and tuples of them? */
 bool plum_ty_ordered(const PlumTy *t);
 
+/*
+ * How a foreign (C) function passes a value of type `t` (docs/ffi.md):
+ * 'i' int, 'f' float, 'b' bool, 's' str, 'S' str?, 'p' Pointer, 'P'
+ * Pointer?, 'n' none (results only); 0 for a type C can't take.
+ */
+char plum_ty_ffi_code(const PlumTy *t);
+
 /* Write a type as it is spelled in source ("list[str]", "int?") into buf. */
 const char *plum_ty_text(const PlumTy *t, char *buf, size_t size);
 

@@ -13,6 +13,7 @@
 #                         tests, and the WebAssembly build's if there is one (make wasm)
 #   make sanitize test    the tests, under the sanitizers
 #   make errors-embed     regenerate src/cli/explain_text.c from docs/errors.md (plum explain)
+#   make ffi-shapes       regenerate src/stdlib/ffi_shapes.c, the C calls of foreign functions
 #   make golden-update    rewrite golden expectations from actual output (and the REPL's)
 #   make format           format the C sources with clang-format
 #   make format-check     fail if anything is not formatted
@@ -191,6 +192,13 @@ ifneq ($(SQLITE),0)
     endif
   endif
 endif
+# dlopen, for foreign functions (docs/ffi.md); part of libc in glibc 2.34
+# and later, and in musl
+ifeq ($(shell uname -s 2>/dev/null),Linux)
+ifneq ($(MODE),wasm)
+LDLIBS  += -ldl
+endif
+endif
 ifeq ($(OS),Windows_NT)
 # Winsock for the net module; BCrypt (random numbers) and Crypt32 (the
 # system's trusted certificates) for TLS
@@ -239,7 +247,7 @@ PLUM      := ./plum
 
 FUZZ_BINS := $(FUZZ_TARGETS:%=$(BUILD)/fuzz-%)
 
-.PHONY: all release release-lto release-pgo debug sanitize fuzz fuzz-build wasm test golden-update bytecode-doc stdlib-doc stdlib-embed errors-embed format format-check clean
+.PHONY: all release release-lto release-pgo debug sanitize fuzz fuzz-build wasm test golden-update bytecode-doc stdlib-doc stdlib-embed errors-embed ffi-shapes format format-check clean
 
 # Always refresh ./plum, so it is the binary of the mode asked for even when
 # another mode's copy is newer.
@@ -334,6 +342,7 @@ test: all $(UNIT_BIN)
 	@sh tests/highlight.sh $(PLUM)
 	@sh tests/golden.sh $(PLUM)
 	@sh tests/golden.sh $(PLUM) examples
+	@CC="$(CC)" sh tests/ffi.sh $(PLUM)
 	@sh tests/fmt-check.sh $(PLUM)
 	@sh tests/repl.sh $(PLUM)
 	@sh tests/reference.sh $(PLUM)
@@ -365,6 +374,11 @@ errors-embed:
 	@sh tools/embed-errors.sh > src/cli/explain_text.c
 	@echo "src/cli/explain_text.c updated"
 
+# Write the C call of every shape of foreign function (docs/ffi.md).
+ffi-shapes:
+	@sh tools/ffi-shapes.sh > src/stdlib/ffi_shapes.c
+	@echo "src/stdlib/ffi_shapes.c updated"
+
 # Regenerate the reference tables in docs/stdlib from the modules themselves.
 stdlib-doc: all
 	@sh tools/stdlib-docs.sh $(PLUM)
@@ -378,7 +392,7 @@ golden-update: all
 
 # Ours only: vendor/ keeps its upstream formatting.
 C_FILES := $(shell find src include tests/unit tests/fuzz -name '*.c' -o -name '*.h' | sort)
-C_FILES := $(filter-out src/stdlib/embedded.c src/cli/explain_text.c,$(C_FILES)) # generated, html_entities
+C_FILES := $(filter-out src/stdlib/embedded.c src/cli/explain_text.c src/stdlib/ffi_shapes.c,$(C_FILES)) # generated, html_entities
 
 format:
 	clang-format -i $(C_FILES)

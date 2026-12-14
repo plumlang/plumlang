@@ -129,6 +129,25 @@ bool plum_os_real_path(const char *path, char *buf, size_t size);
  * (0755); 0 or an errno-style code. Nothing to do on Windows. */
 int plum_os_make_executable(const char *path);
 
+/*
+ * Shared libraries, for foreign functions (docs/ffi.md): dlopen and
+ * dlsym, LoadLibrary and GetProcAddress. A function is found as this
+ * type, and cast to its real one to be called.
+ */
+typedef void (*PlumOsFunction)(void);
+
+/* The ending of a library's file name here: ".so", ".dylib" or ".dll". */
+const char *plum_os_library_suffix(void);
+
+/* Load the library at `path` (or found by the system's search, for a bare
+ * name). NULL if it can't be, with the system's reason in `why`. */
+void *plum_os_library_open(const char *path, char *why, size_t size);
+
+/* The function `name` in a library, or NULL. */
+PlumOsFunction plum_os_library_symbol(void *lib, const char *name);
+
+void plum_os_library_close(void *lib);
+
 /* "linux", "macos", "windows", "unix", or "wasm" (the browser). */
 const char *plum_os_name(void);
 

@@ -1,0 +1,8 @@
+# Without --allow-ffi, calling a foreign function throws an IOError, and
+# nothing is loaded: the library here doesn't even exist.
+foreign "./no_such_library" {
+    branch plum_add(a: int, b: int) -> int
+}
+
+drop("before")
+drop(plum_add(1, 2))
