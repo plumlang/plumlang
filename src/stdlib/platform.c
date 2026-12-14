@@ -68,6 +68,23 @@ int plum_os_remove_dir(const char *path) {
     return _rmdir(path) == 0 ? 0 : errno;
 }
 
+PlumFileKind plum_os_file_kind(const char *path, int64_t *size) {
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    *size = 0;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &data)) {
+        return PLUM_FILE_NONE;
+    }
+    DWORD a = data.dwFileAttributes;
+    if ((a & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+        return PLUM_FILE_LINK;
+    }
+    if ((a & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        return PLUM_FILE_DIR;
+    }
+    *size = (int64_t)(((uint64_t)data.nFileSizeHigh << 32) | data.nFileSizeLow);
+    return (a & FILE_ATTRIBUTE_DEVICE) != 0 ? PLUM_FILE_OTHER : PLUM_FILE_REGULAR;
+}
+
 int plum_os_list_dir(const char *path, void (*add)(void *ctx, const char *name), void *ctx) {
     char pattern[MAX_PATH + 3];
     if (snprintf(pattern, sizeof pattern, "%s\\*", path) >= (int)sizeof pattern) {
@@ -225,6 +242,25 @@ int plum_os_make_dir(const char *path) {
 
 int plum_os_remove_dir(const char *path) {
     return rmdir(path) == 0 ? 0 : errno;
+}
+
+PlumFileKind plum_os_file_kind(const char *path, int64_t *size) {
+    struct stat st;
+    *size = 0;
+    if (lstat(path, &st) != 0) {
+        return PLUM_FILE_NONE;
+    }
+    if (S_ISLNK(st.st_mode)) {
+        return PLUM_FILE_LINK;
+    }
+    if (S_ISDIR(st.st_mode)) {
+        return PLUM_FILE_DIR;
+    }
+    if (S_ISREG(st.st_mode)) {
+        *size = (int64_t)st.st_size;
+        return PLUM_FILE_REGULAR;
+    }
+    return PLUM_FILE_OTHER;
 }
 
 int plum_os_list_dir(const char *path, void (*add)(void *ctx, const char *name), void *ctx) {

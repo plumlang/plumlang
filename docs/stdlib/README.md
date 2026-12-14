@@ -16,7 +16,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`io`](io.md) | standard input, output and error |
 | [`os`](os.md) | the program's arguments, the environment and running commands |
 | [`time`](time.md) | clocks, sleeping and dates |
-| [`fs`](fs.md) | files and directories |
+| [`fs`](fs.md) | files and directories; finding files with `glob` and `walk` |
 | [`json`](json.md) | parse and produce JSON; [`Json` values](json.value.md) |
 | [`Task` and `Channel`](task.methods.md) | waiting for tasks, channels between them (no `seed`) |
 | [`net`](net.md) | TCP and UDP sockets, DNS; [`Listener`](net.listener.md), [`Connection`](net.connection.md), [`UdpSocket`](net.udp.md) |

@@ -1,0 +1,36 @@
+["<dir>/src/a/b/deep.plum", "<dir>/src/a/util.plum", "<dir>/src/main.plum"]
+["<dir>/cafe/menu.plum", "<dir>/node_modules/x/i.plum", "<dir>/src/a/b/deep.plum", "<dir>/src/a/util.plum", "<dir>/src/main.plum"]
+["<dir>/src/a/b/deep.plum", "<dir>/src/a/util.plum", "<dir>/src/main.plum"]
+["<dir>/src/a", "<dir>/src/main.plum"] ["<dir>/src/.env", "<dir>/src/.hidden"]
+["<dir>/src/a/b/[x].txt", "<dir>/src/a/b/deep.plum", "<dir>/src/a/b/notes.txt"] ["<dir>/src/a"]
+["<dir>/src/a/b/deep.plum"] ["<dir>/src/a/b/[x].txt", "<dir>/src/a/b/notes.txt"]
+["<dir>/src/a/b/notes.txt"] ["<dir>/src/a/b/[x].txt"]
+["<dir>/src/a", "<dir>/src/a/b", "<dir>/src/a/b/[x].txt", "<dir>/src/a/b/deep.plum", "<dir>/src/a/b/notes.txt", "<dir>/src/a/util.plum", "<dir>/src/main.plum"]
+["<dir>/src/a/b/deep.plum"]
+["<dir>/src/main.plum"]
+["<dir>/cafe/menu.plum"] [] []
+["<dir>/src/main.plum"]
+<dir>/src/.env file 3
+<dir>/src/.hidden dir 0
+<dir>/src/.hidden/h.plum file 0
+<dir>/src/a dir 0
+<dir>/src/a/b dir 0
+<dir>/src/a/b/[x].txt file 0
+<dir>/src/a/b/deep.plum file 5
+<dir>/src/a/b/notes.txt file 5
+<dir>/src/a/util.plum file 0
+<dir>/src/main.plum file 3
+17 17 []
+<dir>/cafe dir 0
+<dir>/cafe/menu.plum file 2
+<dir>/empty dir 0
+<dir>/src dir 0
+<dir>/src/a dir 0
+<dir>/src/a/util.plum file 0
+<dir>/src/main.plum file 3
+IOError: walk("<dir>/missing"): No such file or directory
+IOError: walk("<dir>/src/main.plum"): this is not a directory
+IOError: walk(""): the path is empty
+IOError: glob(""): the pattern is empty
+ValueError: glob("{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}{m,n}{o,p}{q,r}{s,t}{u,v}"): the {,} alternatives make more than 1024 patterns
+bad

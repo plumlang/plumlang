@@ -1,0 +1,77 @@
+# fs.glob and fs.walk, in a fresh directory under the temp dir.
+seed fs
+seed math
+
+# (with / on Windows too, the way glob and walk write paths)
+plant dir = (fs.temp_dir() + "/plum-glob-test-{math.random_int(0, 1000000000)}").replace("\\", "/")
+for d in ["", "/src", "/src/a", "/src/a/b", "/src/.hidden", "/node_modules", "/node_modules/x", "/empty", "/cafe"] {
+    fs.make_dir(dir + d)
+}
+fs.write(dir + "/src/main.plum", "hi\n")
+fs.write(dir + "/src/a/util.plum", "")
+fs.write(dir + "/src/a/b/deep.plum", "deep\n")
+fs.write(dir + "/src/a/b/notes.txt", "notes")
+fs.write(dir + "/src/a/b/[x].txt", "")
+fs.write(dir + "/src/.hidden/h.plum", "")
+fs.write(dir + "/src/.env", "A=1")
+fs.write(dir + "/node_modules/x/i.plum", "")
+fs.write(dir + "/cafe/menu.plum", "é")
+
+branch show(paths: list[str]) -> list[str] {
+    plant out: list[str] = []
+    for p in paths {
+        out.push(p.replace(dir, "<dir>"))
+    }
+    return out
+}
+
+# glob: ** for any number of directories, * ? and [] within a name, {,} alternatives
+drop(show(fs.glob(dir + "/src/**/*.plum")))
+drop(show(fs.glob(dir + "/**/*.plum")))
+drop(show(fs.glob(dir + "/**/*.plum", ignore: ["node_modules", "cafe"])))
+drop(show(fs.glob(dir + "/src/*")), show(fs.glob(dir + "/src/.*")))
+drop(show(fs.glob(dir + r"/src/a/b/*.{plum,txt}")), show(fs.glob(dir + r"/src/{a,nope}")))
+drop(show(fs.glob(dir + "/src/a/b/[d-m]*")), show(fs.glob(dir + "/src/a/b/[!d]*")))
+drop(show(fs.glob(dir + "/src/a/b/?????.txt")), show(fs.glob(dir + "/src/a/b/[[]x].txt")))
+drop(show(fs.glob(dir + "/src/**")))
+drop(show(fs.glob(dir + "/**/b/*", ignore: ["*.txt"])))
+drop(show(fs.glob(dir + "/src/**/*.plum", ignore: ["src/a/**"])))
+drop(show(fs.glob(dir + "/*/m?nu.plum")), show(fs.glob(dir + "/nope/*")), show(fs.glob(dir + "/src/main.plum/x")))
+drop(show(fs.glob(dir + "//src///main.plum")))
+
+# walk: depth first, sorted, every entry with its kind and size
+for (path, what, size) in fs.walk(dir + "/src") {
+    drop(path.replace(dir, "<dir>"), what, size)
+}
+drop(len(fs.walk(dir + "/")), len(fs.walk(dir)), fs.walk(dir + "/empty"))
+for (path, what, size) in fs.walk(dir, ignore: [".*", "node_modules", "src/a/b", "*.txt"]) {
+    drop(path.replace(dir, "<dir>"), what, size)
+}
+
+# errors
+for p in [dir + "/missing", dir + "/src/main.plum", ""] {
+    try {
+        drop(fs.walk(p))
+    } catch e: IOError {
+        drop("IOError:", e.message.replace(dir, "<dir>"))
+    }
+}
+try {
+    drop(fs.glob(""))
+} catch e: IOError {
+    drop("IOError:", e.message)
+}
+try {
+    drop(fs.glob(r"{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}{m,n}{o,p}{q,r}{s,t}{u,v}"))
+} catch e: ValueError {
+    drop("ValueError:", e.message)
+}
+
+# clean up
+plant all = fs.walk(dir)
+for i in 0..len(all) {
+    plant (path, _, _) = all[len(all) - 1 - i]
+    fs.remove(path)
+}
+fs.remove(dir)
+drop(fs.exists(dir))

@@ -560,7 +560,8 @@ static bool sig_word(SigParser *s, const char *w) {
 }
 
 /* A type in a native signature: int float str bool byte none num, list[T],
- * set[T], map[K, V], each optionally followed by ?. num checks as float. */
+ * set[T], map[K, V], a tuple (A, B), each optionally followed by ?. num
+ * checks as float. */
 static PlumTy *sig_type(Checker *c, SigParser *s) {
     sig_space(s);
     PlumTy *t = c->t.unknown;
@@ -578,6 +579,16 @@ static PlumTy *sig_type(Checker *c, SigParser *s) {
         PlumTy *v = sig_type(c, s);
         sig_word(s, "]");
         t = plum_ty_map(&c->t, k, v);
+    } else if (sig_word(s, "(")) {
+        PlumTy *items[8];
+        size_t count = 0;
+        while (*s->p != ')' && *s->p != '\0' && count < 8) {
+            items[count++] = sig_type(c, s);
+            sig_word(s, ",");
+            sig_space(s);
+        }
+        sig_word(s, ")");
+        t = plum_ty_tuple(&c->t, items, count);
     } else if (sig_word(s, "int")) {
         t = c->t.integer;
     } else if (sig_word(s, "float") || sig_word(s, "num")) {
