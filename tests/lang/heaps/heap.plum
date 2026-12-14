@@ -1,0 +1,66 @@
+# heap[T]: a priority queue, the smallest item first (spec 3.4.2, #323).
+plant h = heap[int]()
+for x in [5, 1, 4, 1, 3] {
+    h.push(x)
+}
+drop(h, len(h), h.peek(), type_of(h))
+drop(h.pop(), h.pop(), h.pop(), h)
+
+# from a list (built in O(n)), from context, and empty
+plant words = heap(["pear", "apple", "fig"])
+plant none_yet: heap[float] = heap()
+drop(words, words.sorted(), none_yet, none_yet.peek(), heap[str]().peek())
+
+# tuples order item by item: (priority, name)
+plant tasks = heap[(int, str)]()
+tasks.push((2, "write"))
+tasks.push((1, "plan"))
+tasks.push((2, "test"))
+while plant next = tasks.peek() {
+    drop(tasks.pop(), next)
+}
+
+# many items, against sorted()
+plant numbers = heap[int]()
+plant r = 7
+for i in 0..200 {
+    r = (r * 31 + 11) % 1009
+    numbers.push(r)
+}
+plant out: list[int] = []
+while len(numbers) > 0 {
+    out.push(numbers.pop())
+}
+drop(len(out), out == out.sorted(), out[0], out[199])
+
+# loops, in, == and printing see the order it pops, and leave it alone
+plant ordered = heap([3, 1, 2])
+for x in ordered {
+    drop(x)
+}
+drop(2 in ordered, 9 in ordered, ordered == heap([2, 3, 1]), ordered != heap([1, 2]), ordered)
+
+# a value: a copy is changed apart from the original (spec 11.1)
+plant a = heap([2, 1])
+plant b = a
+b.push(0)
+a.clear()
+drop(a, b)
+
+# floats and ints
+plant f = heap[float]()
+f.push(2)
+f.push(0.5)
+drop(f, f.pop())
+
+# in a map, a list and an object's field, changed in place
+tree Box {
+    h: heap[str]
+}
+plant box = Box(heap(["b"]))
+box.h.push("a")
+plant hs = {"k": heap([3])}
+hs["k"].push(1)
+plant list_of = [heap([9])]
+list_of[0].push(8)
+drop(box.h, hs, list_of)

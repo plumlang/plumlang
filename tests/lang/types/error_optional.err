@@ -4,7 +4,7 @@ tests/lang/types/error_optional.plum:3:6: error[E0408]: 'nickname' may be none; 
 tests/lang/types/error_optional.plum:4:20: error[E0408]: expected str, found str?, which may be none; use '??' to give a default or 'if plant' to check it first
  4 | plant total: str = nickname
    |                    ^~~~~~~~
-tests/lang/types/error_optional.plum:5:10: error[E0408]: len() needs a str, list, map or set, found str?
+tests/lang/types/error_optional.plum:5:10: error[E0408]: len() needs a str, list, map, set, deque, heap or counter, found str?
  5 | drop(len(nickname))
    |          ^~~~~~~~
 tests/lang/types/error_optional.plum:6:14: error[E0408]: 'if plant' unwraps a value that may be none, but this is always str; use 'plant' instead

@@ -12,3 +12,6 @@ values made:
   tasks                2
   channels             0
   tuples               0
+  deques               0
+  heaps                0
+  counters             0
