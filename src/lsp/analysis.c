@@ -1792,7 +1792,7 @@ static void calls_visit(Walk *w, const Occ *o) {
 static void gather_calls(const PlumLspAnalysis *a, const PlumModule *m, Calls *out) {
     memset(out, 0, sizeof *out);
     out->a = a;
-    Walk w = {m, calls_visit, out, 0};
+    Walk w = {m, calls_visit, out, 0, NULL};
     for (size_t i = 0; i < m->program.count; i++) {
         walk_stmt(&w, m->program.stmts[i]);
     }

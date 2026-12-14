@@ -36,8 +36,8 @@ typedef struct Checker {
         PlumTy *declared;
     } narrowed[32];
     size_t narrowed_count;
-    const PlumExpr *calling;  /* the call whose callee is being checked, for hints */
-    PlumTy *type_param;       /* T in a native signature: the item type of its list[T] argument */
+    const PlumExpr *calling; /* the call whose callee is being checked, for hints */
+    PlumTy *type_param;      /* T in a native signature: the item type of its list[T] argument */
 } Checker;
 
 /*
