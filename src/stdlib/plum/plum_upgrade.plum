@@ -1,0 +1,376 @@
+# module: plum.upgrade, plum upgrade: replace this plum with a release from GitHub.
+#
+# Built into plum and run by `plum upgrade` (src/cli/main.c), with the
+# command and its arguments as os.args(). It does what the install
+# scripts (tools/install/install.sh, install.ps1) do: download the
+# release's archive for this system, check it against the release's
+# SHA256SUMS, unpack it with the system's tar, and put the binary where
+# the running one is, in one rename. A plum that a package manager
+# installed is left to that manager. docs/upgrade.md.
+#
+# PLUM_API and PLUM_DOWNLOAD_BASE, as the install scripts read them, point
+# it elsewhere (tests/upgrade.sh uses file:// URLs).
+
+seed os
+seed fs
+seed io
+seed json
+seed hash
+seed uuid
+seed net.http
+seed plum.pkg as pkg
+seed plum.install as install
+
+root REPO = "plumlang/plumlang"
+root DEFAULT_API = "https://api.github.com/repos/plumlang/plumlang/releases/latest"
+root DEFAULT_BASE = "https://github.com/plumlang/plumlang/releases/download"
+root MAX_REDIRECTS = 5
+
+# A failure of the command: `plum: error: message`, then the hint.
+tree Failure : Error {
+    hint: str = ""
+    usage: bool = bad
+}
+
+branch fail(message: str, hint: str = "") -> Failure => Failure(message, hint)
+
+branch setting(name: str, default: str) -> str {
+    plant value = os.env(name) ?? ""
+    plant v = if value == "" { default } else { value }
+    while v.ends_with("/") {
+        v = v[0..len(v) - 1]
+    }
+    return v
+}
+
+# ------------------------------------------------------------------
+# Downloads
+# ------------------------------------------------------------------
+
+# The bytes at a URL (https, http or file), following redirects; none
+# for a 404.
+branch fetch(start: str) -> str? {
+    if start.starts_with("file://") {
+        plant path = start[7..len(start)].url_decode()
+        if len(path) > 2 and path[0] == "/" and path[2] == ":" {
+            path = path[1..len(path)]
+        }
+        if not fs.exists(path) or fs.is_dir(path) {
+            return none
+        }
+        return fs.read(path)
+    }
+    if not start.starts_with("https://") and not start.starts_with("http://") {
+        throw fail("'{start}' isn't an https://, http:// or file:// URL", "check PLUM_API and PLUM_DOWNLOAD_BASE")
+    }
+    plant url = start
+    for hop in 0..MAX_REDIRECTS + 1 {
+        plant r = http.get(url, timeout: 120.0)
+        match r.status {
+            301, 302, 303, 307, 308 => {
+                plant to = r.header("location") ?? ""
+                if not to.starts_with("https://") and not to.starts_with("http://") {
+                    throw fail("{url} redirects to '{to}'")
+                }
+                url = to
+            }
+            404 => return none
+            else => {
+                if not r.ok() {
+                    throw fail("{url}: the server answered {r.status}")
+                }
+                return r.body
+            }
+        }
+    }
+    throw fail("{start}: more than {MAX_REDIRECTS} redirects")
+}
+
+# The newest release's version, from GitHub's API: an object with a
+# tag_name (releases/latest), or a list of them (releases?per_page=1, as
+# the install scripts ask).
+branch newest() -> str {
+    plant api = setting("PLUM_API", DEFAULT_API)
+    plant text = fetch(api) ?? ""
+    plant tag = ""
+    if plant doc = try json.parse(text) {
+        plant release = doc.at(0)
+        if release.is_null() {
+            release = doc
+        }
+        tag = release.get("tag_name").str() ?? ""
+    }
+    plant version = if tag.starts_with("v") { tag[1..len(tag)] } else { tag }
+    if not pkg.is_version(version) {
+        throw fail("can't find the newest release at {api}", "name one: plum upgrade --version X.Y.Z")
+    }
+    return version
+}
+
+# The archive name of a release for this system.
+branch archive_name(version: str) -> str {
+    plant target = pkg.target()
+    plant name = match target {
+        "linux-x86_64", "linux-arm64", "linux-riscv64", "windows-x86_64", "windows-arm64" => target
+        "macos-x86_64", "macos-arm64" => "macos-universal"
+        else => ""
+    }
+    if name == "" {
+        throw fail("there is no release build for {target}", "build plum from source: https://github.com/{REPO}")
+    }
+    plant ext = if name.starts_with("windows-") { "zip" } else { "tar.gz" }
+    return "plum-{version}-{name}.{ext}"
+}
+
+# The sha256 that SHA256SUMS gives for `file`.
+branch listed_sha256(sums: str, file: str) -> str? {
+    for row in sums.lines() {
+        plant parts = row.trim().split(" ").filter((p) => p != "")
+        if len(parts) >= 2 and (parts[1] == file or parts[1] == "*" + file) {
+            return parts[0].lower()
+        }
+    }
+    return none
+}
+
+# ------------------------------------------------------------------
+# Files
+# ------------------------------------------------------------------
+
+# A path quoted for the shell that os.run uses.
+branch quoted(path: str) -> str {
+    if install.on_windows() {
+        return "\"{path}\""
+    }
+    return "'" + path.replace("'", "'\\''") + "'"
+}
+
+# A command line for os.run. Windows' cmd /c drops the first and last
+# quote of a line that starts with one, so such a line gets a pair more.
+branch command_line(line: str) -> str => if install.on_windows() and line.starts_with("\"") { "\"{line}\"" } else { line }
+
+branch remove_tree(path: str) {
+    if fs.is_dir(path) {
+        for name in fs.list(path) {
+            remove_tree(path + "/" + name)
+        }
+    }
+    try {
+        fs.remove(path)
+    } catch e {}
+}
+
+# Unpack the archive into dir with the system's tar (on Windows, the one
+# Windows has, which reads zip files).
+branch unpack(archive: str, dir: str) {
+    plant command = if install.on_windows() {
+        "%SystemRoot%\\System32\\tar.exe -xf {quoted(archive)} -C {quoted(dir)}"
+    } else {
+        "tar -xzf {quoted(archive)} -C {quoted(dir)}"
+    }
+    if os.run(command) != 0 {
+        throw fail("can't unpack {archive} with tar", "plum upgrade needs tar; or use the install script")
+    }
+}
+
+# Put `fresh` where `exe` is, keeping the old binary if anything fails.
+# A rename replaces a file in one step on Linux and macOS, even a running
+# program. Windows won't replace a running .exe but will rename it: the
+# old one becomes plum.exe.old (removed by the next upgrade).
+branch replace(exe: str, fresh: str) {
+    if not install.on_windows() {
+        fs.rename(fresh, exe)
+        return
+    }
+    plant old = exe + ".old"
+    if fs.exists(old) {
+        fs.remove(old)
+    }
+    fs.rename(exe, old)
+    try {
+        fs.rename(fresh, exe)
+    } catch e {
+        fs.rename(old, exe)
+        throw e
+    }
+}
+
+# ------------------------------------------------------------------
+# The command
+# ------------------------------------------------------------------
+
+tree Options {
+    version: str = ""
+    check: bool = bad
+    force: bool = bad
+    attest: bool = bad
+}
+
+branch parse_options(args: list[str]) -> Options {
+    plant o = Options()
+    plant i = 0
+    while i < len(args) {
+        plant a = args[i]
+        if a == "--check" {
+            o.check = good
+        } else if a == "--force" {
+            o.force = good
+        } else if a == "--attest" {
+            o.attest = good
+        } else if a == "--version" and i + 1 < len(args) {
+            i += 1
+            o.version = args[i]
+        } else if a.starts_with("--version=") {
+            o.version = a[10..len(a)]
+        } else if not a.starts_with("-") and o.version == "" {
+            o.version = a
+        } else {
+            throw Failure("unknown option '{a}'", "plum upgrade [--check] [--force] [--attest] [--version X.Y.Z]", good)
+        }
+        i += 1
+    }
+    if o.version.starts_with("v") {
+        o.version = o.version[1..len(o.version)]
+    }
+    if o.version != "" and not pkg.is_version(o.version) {
+        throw Failure("'{o.version}' isn't a version", "a version is MAJOR.MINOR.PATCH, like 2.5.0", good)
+    }
+    return o
+}
+
+branch upgrade(args: list[str]) {
+    plant o = parse_options(args)
+    plant current = pkg.plum_version()
+    plant exe = install.exe() ?? ""
+    if exe == "" {
+        throw fail("can't find where this plum is, to replace it", "reinstall with the install script: https://plum.elixpo.com/docs/install/")
+    }
+    plant manager = install.manager_of(exe)
+    if not o.check {
+        if plant m = manager {
+            throw fail("this plum ({exe}) was installed by {m.name}; upgrade it with that instead", m.upgrade)
+        }
+    }
+
+    plant version = if o.version != "" { o.version } else { newest() }
+    plant order = pkg.compare(version, current)
+    if o.check {
+        if order > 0 {
+            drop("plum {version} is out; this is {current}.")
+            if plant m = manager {
+                drop("Upgrade with {m.name}: {m.upgrade}")
+            } else {
+                drop("Run `plum upgrade` to install it.")
+            }
+        } else if order == 0 {
+            drop("plum {current} is up to date.")
+        } else {
+            drop("plum {version} is older than this plum, {current}.")
+        }
+        return
+    }
+    if order == 0 and not o.force {
+        drop("plum {current} is up to date; nothing to do (--force reinstalls it).")
+        return
+    }
+    if order < 0 and not o.force {
+        throw fail(
+            "{version} is older than this plum ({current}); plum upgrade doesn't go back unless asked",
+            "plum upgrade --version {version} --force",
+        )
+    }
+
+    plant base = setting("PLUM_DOWNLOAD_BASE", DEFAULT_BASE)
+    plant file = archive_name(version)
+    drop("Downloading plum {version} ({file})")
+    plant sums = fetch("{base}/v{version}/SHA256SUMS")
+    if sums == none {
+        throw fail("there is no release {version} (no {base}/v{version}/SHA256SUMS)", "the releases: https://github.com/{REPO}/releases")
+    }
+    plant want = listed_sha256(sums ?? "", file) ?? ""
+    if want == "" {
+        throw fail("the SHA256SUMS of {version} has no entry for {file}")
+    }
+    plant data = fetch("{base}/v{version}/{file}") ?? ""
+    if data == "" {
+        throw fail("can't download {base}/v{version}/{file}")
+    }
+    plant got = hash.sha256(data)
+    if got != want {
+        throw fail(
+            "{file} doesn't match SHA256SUMS (sha256 {got}, expected {want}); nothing was changed",
+            "try again; if it happens again, report it: https://github.com/{REPO}/security",
+        )
+    }
+    drop("Checked against SHA256SUMS: sha256 {got}")
+
+    plant work = fs.temp_dir() + "/plum-upgrade-" + uuid.v4()
+    fs.make_dir(work)
+    try {
+        install_from(exe, work, file, data, version, o.attest)
+    } catch e {
+        remove_tree(work)
+        throw e
+    }
+    remove_tree(work)
+    plant done = if order > 0 { "Upgraded" } else if order < 0 { "Downgraded" } else { "Reinstalled" }
+    drop("{done} {exe} from {current} to {version}.")
+}
+
+branch install_from(exe: str, work: str, file: str, data: str, version: str, attest: bool) {
+    plant archive = work + "/" + file
+    fs.write(archive, data)
+    if attest {
+        plant command = "gh attestation verify {quoted(archive)} --repo {REPO}"
+        if os.run(command) != 0 {
+            throw fail(
+                "the build attestation of {file} couldn't be verified; nothing was changed",
+                "--attest needs the GitHub CLI (gh), signed in",
+            )
+        }
+    }
+    unpack(archive, work)
+    plant windows = install.on_windows()
+    plant folder = file.replace(".tar.gz", "").replace(".zip", "")
+    plant name = if windows { "plum.exe" } else { "plum" }
+    plant binary = work + "/" + folder + "/" + name
+    if not fs.exists(binary) {
+        throw fail("{file} has no {folder}/{name}")
+    }
+
+    # Next to the old binary, so the rename stays on one file system.
+    plant dir = exe[0..install.last_slash(exe)]
+    plant fresh = if windows { dir + "/plum-upgrade-new.exe" } else { exe + ".new" }
+    try {
+        fs.write(fresh, fs.read(binary))
+    } catch e {
+        throw fail(
+            "can't write to {dir}: {e.message}",
+            if windows { "run it as a user who can write there" } else { "run it as a user who can write there (sudo plum upgrade), or reinstall with the install script" },
+        )
+    }
+    try {
+        pkg.make_executable(fresh)
+        if os.run(command_line("{quoted(fresh)} version")) != 0 {
+            throw fail("the new binary doesn't run here; nothing was changed")
+        }
+        replace(exe, fresh)
+    } catch e {
+        remove_tree(fresh)
+        throw e
+    }
+}
+
+plant argv = os.args()
+try {
+    upgrade(argv[1..len(argv)])
+} catch e: Failure {
+    io.write_err("plum: error: {e.message}\n")
+    if e.hint != "" {
+        io.write_err("  hint: {e.hint}\n")
+    }
+    exit(if e.usage { 2 } else { 1 })
+} catch e {
+    io.write_err("plum: error: {e.message}\n")
+    exit(1)
+}

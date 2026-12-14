@@ -554,6 +554,7 @@ plum stdlib [module]               list the standard library
 plum explain E0402                 explain an error code in full (errors.md)
 plum lsp                           the language server for editors (lsp.md)
 plum doctor [--network]            check the installation (doctor.md)
+plum upgrade [--check]             install the newest release (upgrade.md)
 plum run --check-leaks file.plum   report objects kept alive by cycles
 plum run --mem-stats file.plum     report memory used
 plum version

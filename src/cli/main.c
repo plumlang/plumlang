@@ -19,6 +19,7 @@
  *                            the package commands (src/cli/orchard.c)
  *   plum lsp                 the language server, for editors (src/lsp/)
  *   plum doctor              check the installation (src/stdlib/plum/plum_doctor.plum)
+ *   plum upgrade             install a newer release (src/stdlib/plum/plum_upgrade.plum)
  *
  * Exit codes: 0 success, 1 the program failed, 2 wrong usage,
  * 3 the source file could not be read.
@@ -85,6 +86,8 @@ static void print_help(FILE *out) {
           "  plum lsp                    The language server, for editors (docs/lsp.md)\n"
           "  plum version                Show the version and build\n"
           "  plum doctor [--network]     Check the installation: PATH, cache, TLS, Orchard\n"
+          "  plum upgrade [--check]      Install the newest release over this plum\n"
+          "    --version X.Y.Z           ...that release instead (--force to go back)\n"
           "  plum tokens <file>          Print the tokens of a file (debugging)\n"
           "  plum ast <file>             Print the syntax tree of a file (debugging)\n"
           "  plum dis <file>             Print the compiled bytecode (debugging)\n"
@@ -439,6 +442,9 @@ int main(int argc, char **argv) {
     }
     if (strcmp(cmd, "doctor") == 0) {
         return plum_tool_command("plum.doctor", argc, argv);
+    }
+    if (strcmp(cmd, "upgrade") == 0) {
+        return plum_tool_command("plum.upgrade", argc, argv);
     }
     if (plum_orchard_is_command(cmd)) {
         return plum_orchard_command(argc, argv);

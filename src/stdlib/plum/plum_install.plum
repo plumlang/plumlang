@@ -24,6 +24,18 @@ branch exe() -> str? {
     return none
 }
 
+# Where the last slash or backslash is (0 if there is none):
+# path[0..last_slash(path)] is the directory.
+branch last_slash(path: str) -> int {
+    plant at = 0
+    for i in 0..len(path) {
+        if path[i] == "/" or path[i] == "\\" {
+            at = i
+        }
+    }
+    return at
+}
+
 # A path with forward slashes (and lower case on Windows), for comparing.
 branch same_form(path: str) -> str {
     plant p = path.replace("\\", "/")

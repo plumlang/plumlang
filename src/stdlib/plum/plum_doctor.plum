@@ -71,18 +71,6 @@ branch plums_on_path() -> list[str] {
     return found
 }
 
-# Where the last "/" is (0 if there is none): path[0..last_slash(path)]
-# is the directory.
-branch last_slash(path: str) -> int {
-    plant at = 0
-    for i in 0..len(path) {
-        if path[i] == "/" {
-            at = i
-        }
-    }
-    return at
-}
-
 branch check_path(r: Report, exe: str?) {
     plant found = plums_on_path()
     if exe == none {
@@ -94,7 +82,7 @@ branch check_path(r: Report, exe: str?) {
         return
     }
     plant me = install.same_form(exe ?? "")
-    plant dir = me[0..last_slash(me)]
+    plant dir = me[0..install.last_slash(me)]
     plant mine: list[bool] = []
     for f in found {
         plant real = install.same_form(pkg.real_path(f) ?? f)
@@ -180,7 +168,7 @@ branch check_cache(r: Report) {
     # Not made yet: the nearest directory above it must be writable.
     plant parent = dir.replace("\\", "/")
     while parent != "" and not fs.is_dir(parent) {
-        parent = parent[0..last_slash(parent)]
+        parent = parent[0..install.last_slash(parent)]
     }
     if parent == "" or writable(parent) {
         line(r, "OK", "Orchard cache: {dir}, not made yet (plum install makes it)")

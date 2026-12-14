@@ -388,6 +388,32 @@ static bool pkg_real_path(ARGS) {
     return true;
 }
 
+/* target(): the system and processor plum was built for: "linux-x86_64". */
+static bool pkg_target(ARGS) {
+    (void)argc;
+    (void)args;
+    (void)n;
+    static const char target[] = PLUM_OS "-" PLUM_ARCH;
+    *result = plum_str_value(target, sizeof target - 1);
+    return true;
+}
+
+/* make_executable(path): chmod 755 (nothing on Windows). */
+static bool pkg_make_executable(ARGS) {
+    (void)argc;
+    (void)result;
+    const char *path = text_of(n, "make_executable", args[0]);
+    if (path == NULL) {
+        return false;
+    }
+    int err = plum_os_make_executable(path);
+    if (err != 0) {
+        return plum_native_throw(n, PLUM_ERROR_IO, "can't make %s executable: %s", path,
+                                 strerror(err));
+    }
+    return true;
+}
+
 /* tls_roots(): how many trusted CA certificates a connection would load
  * (-1 without TLS); tls_source(): where from. */
 static bool pkg_tls_roots(ARGS) {
@@ -464,6 +490,8 @@ static const PlumNativeFunction functions[] = {
     {"build", "() -> str", pkg_build, "what plum version prints"},
     {"exe", "() -> str?", pkg_exe, "the path of the running plum"},
     {"real_path", "(path: str) -> str?", pkg_real_path, "absolute, with links resolved"},
+    {"target", "() -> str", pkg_target, "the system and processor: linux-x86_64"},
+    {"make_executable", "(path: str)", pkg_make_executable, "chmod 755 (nothing on Windows)"},
     {"tls_roots", "() -> int", pkg_tls_roots, "how many trusted CA certificates (-1: no TLS)"},
     {"tls_source", "() -> str", pkg_tls_source, "where the trusted CA certificates come from"},
 };
