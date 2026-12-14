@@ -360,7 +360,7 @@ static int cmd_stdlib(int argc, char **argv) {
     if (argc > 0) {
         const PlumNativeModule *m = plum_native_module(argv[0]);
         if (m == NULL) {
-            m = plum_method_reference(argv[0]); /* list, map, set */
+            m = plum_method_reference(argv[0]); /* list, map, set, deque, heap, counter */
         }
         const PlumEmbeddedModule *e = m == NULL ? plum_embedded_module(argv[0]) : NULL;
         if (e != NULL && plum_reference_listed(e)) {
@@ -384,7 +384,7 @@ static int cmd_stdlib(int argc, char **argv) {
         print_module(plum_native_module_at(i), markdown);
         if (plum_native_module_at(i) == &plum_module_str) {
             /* the other built-in types' methods, beside str's */
-            for (int r = PLUM_RECEIVER_LIST; r <= PLUM_RECEIVER_SET; r++) {
+            for (int r = PLUM_RECEIVER_LIST; r < PLUM_RECEIVER_COUNT; r++) {
                 putchar('\n');
                 print_module(plum_method_reference_of((PlumMethodReceiver)r), markdown);
             }

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0 */
 #include "check/types.h"
 
+#include "vm/methods.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -88,6 +90,9 @@ bool plum_ty_equal(const PlumTy *a, const PlumTy *b) {
     case PLUM_TY_OPTIONAL:
     case PLUM_TY_TASK:
     case PLUM_TY_CHANNEL:
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_HEAP:
+    case PLUM_TY_COUNTER:
         return plum_ty_equal(a->as.elem, b->as.elem);
     case PLUM_TY_MAP:
         return plum_ty_equal(a->as.map.key, b->as.map.key) &&
@@ -387,11 +392,17 @@ static void text(const PlumTy *t, char *buf, size_t size, size_t *len) {
     case PLUM_TY_SET:
     case PLUM_TY_TASK:
     case PLUM_TY_CHANNEL:
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_HEAP:
+    case PLUM_TY_COUNTER:
         put(buf, size, len,
-            t->kind == PLUM_TY_LIST   ? "list["
-            : t->kind == PLUM_TY_SET  ? "set["
-            : t->kind == PLUM_TY_TASK ? "Task["
-                                      : "Channel[");
+            t->kind == PLUM_TY_LIST      ? "list["
+            : t->kind == PLUM_TY_SET     ? "set["
+            : t->kind == PLUM_TY_TASK    ? "Task["
+            : t->kind == PLUM_TY_DEQUE   ? "deque["
+            : t->kind == PLUM_TY_HEAP    ? "heap["
+            : t->kind == PLUM_TY_COUNTER ? "counter["
+                                         : "Channel[");
         text(t->as.elem, buf, size, len);
         put(buf, size, len, "]");
         return;
@@ -438,6 +449,25 @@ static void text(const PlumTy *t, char *buf, size_t size, size_t *len) {
     case PLUM_TY_KIND:
         put(buf, size, len, t->as.decl->name);
         return;
+    }
+}
+
+int plum_ty_receiver(const PlumTy *t) {
+    switch (t != NULL ? t->kind : PLUM_TY_ERROR) {
+    case PLUM_TY_LIST:
+        return PLUM_RECEIVER_LIST;
+    case PLUM_TY_MAP:
+        return PLUM_RECEIVER_MAP;
+    case PLUM_TY_SET:
+        return PLUM_RECEIVER_SET;
+    case PLUM_TY_DEQUE:
+        return PLUM_RECEIVER_DEQUE;
+    case PLUM_TY_HEAP:
+        return PLUM_RECEIVER_HEAP;
+    case PLUM_TY_COUNTER:
+        return PLUM_RECEIVER_COUNTER;
+    default:
+        return -1;
     }
 }
 

@@ -166,10 +166,13 @@ static PlumTy *named_type(Checker *c, PlumSymbol *sym, PlumTy **args, size_t n, 
     if (want == 2) {
         return plum_ty_map(&c->t, args[0], args[1]);
     }
-    PlumTyKind kind = strcmp(sym->name, "list") == 0   ? PLUM_TY_LIST
-                      : strcmp(sym->name, "set") == 0  ? PLUM_TY_SET
-                      : strcmp(sym->name, "Task") == 0 ? PLUM_TY_TASK
-                                                       : PLUM_TY_CHANNEL;
+    PlumTyKind kind = strcmp(sym->name, "list") == 0      ? PLUM_TY_LIST
+                      : strcmp(sym->name, "set") == 0     ? PLUM_TY_SET
+                      : strcmp(sym->name, "Task") == 0    ? PLUM_TY_TASK
+                      : strcmp(sym->name, "deque") == 0   ? PLUM_TY_DEQUE
+                      : strcmp(sym->name, "heap") == 0    ? PLUM_TY_HEAP
+                      : strcmp(sym->name, "counter") == 0 ? PLUM_TY_COUNTER
+                                                          : PLUM_TY_CHANNEL;
     return plum_ty_wrap(&c->t, kind, args[0]);
 }
 
@@ -536,6 +539,64 @@ static PlumTy *table_method(Checker *c, PlumExpr *e, PlumTy *t, const char *name
     return NULL;
 }
 
+/* The type of a deque, heap or counter method (vm/methods.h), or NULL
+ * with an error. */
+static PlumTy *collection_method(Checker *c, PlumExpr *e, PlumTy *t, const char *name) {
+    char a[TYBUF];
+    PlumTy *item = t->as.elem;
+    PlumTy *maybe = plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, item);
+    PlumTy *items = plum_ty_wrap(&c->t, PLUM_TY_LIST, item);
+    switch (plum_method_find((PlumMethodReceiver)plum_ty_receiver(t), name)) {
+    case PLUM_METHOD_DEQUE_PUSH_BACK:
+    case PLUM_METHOD_DEQUE_PUSH_FRONT:
+    case PLUM_METHOD_HEAP_PUSH:
+        return method_type(c, c->t.none, "value", item, false, NULL, NULL);
+    case PLUM_METHOD_DEQUE_POP_BACK:
+    case PLUM_METHOD_DEQUE_POP_FRONT:
+    case PLUM_METHOD_HEAP_POP:
+        return method_type(c, item, NULL, NULL, false, NULL, NULL);
+    case PLUM_METHOD_DEQUE_FIRST:
+    case PLUM_METHOD_DEQUE_LAST:
+    case PLUM_METHOD_HEAP_PEEK:
+        return method_type(c, maybe, NULL, NULL, false, NULL, NULL);
+    case PLUM_METHOD_DEQUE_CLEAR:
+    case PLUM_METHOD_HEAP_CLEAR:
+    case PLUM_METHOD_COUNTER_CLEAR:
+        return method_type(c, c->t.none, NULL, NULL, false, NULL, NULL);
+    case PLUM_METHOD_DEQUE_TO_LIST:
+    case PLUM_METHOD_HEAP_SORTED:
+        return method_type(c, items, NULL, NULL, false, NULL, NULL);
+    case PLUM_METHOD_COUNTER_ADD: {
+        PlumTy *f = method_type(c, c->t.none, "value", item, false, "times", c->t.integer);
+        f->as.func.params[1].has_default = true; /* 1 */
+        return f;
+    }
+    case PLUM_METHOD_COUNTER_REMOVE:
+        return method_type(c, c->t.integer, "value", item, false, NULL, NULL);
+    case PLUM_METHOD_COUNTER_MOST_COMMON: {
+        PlumTy *pair[2] = {item, c->t.integer};
+        PlumTy *pairs = plum_ty_wrap(&c->t, PLUM_TY_LIST, plum_ty_tuple(&c->t, pair, 2));
+        return method_type(c, pairs, "n", plum_ty_wrap(&c->t, PLUM_TY_OPTIONAL, c->t.integer), true,
+                           NULL, NULL);
+    }
+    case PLUM_METHOD_COUNTER_TOTAL:
+        return method_type(c, c->t.integer, NULL, NULL, false, NULL, NULL);
+    case PLUM_METHOD_COUNTER_TO_MAP:
+        return method_type(c, plum_ty_map(&c->t, item, c->t.integer), NULL, NULL, false, NULL,
+                           NULL);
+    default:
+        break;
+    }
+    plum_diag_error(c->diags, e->span, "E0415", "%s has no method '%s'%s", tx(t, a), name,
+                    t->kind == PLUM_TY_DEQUE &&
+                            (strcmp(name, "push") == 0 || strcmp(name, "pop") == 0)
+                        ? "; a deque has push_back/push_front and pop_back/pop_front"
+                    : t->kind == PLUM_TY_COUNTER && strcmp(name, "get") == 0
+                        ? "; c[value] is its count, 0 if it hasn't been counted"
+                        : "");
+    return NULL;
+}
+
 /* ------------------------------------------------------------------ */
 /* The standard library's signatures                                   */
 /* ------------------------------------------------------------------ */
@@ -733,6 +794,12 @@ static const char *in_place_reason(const PlumExpr *e, char *buf, size_t size) {
         r = PLUM_RECEIVER_SET;
         what = "set";
         break;
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_HEAP:
+    case PLUM_TY_COUNTER:
+        r = (PlumMethodReceiver)plum_ty_receiver(t);
+        what = t->kind == PLUM_TY_DEQUE ? "deque" : t->kind == PLUM_TY_HEAP ? "heap" : "counter";
+        break;
     default:
         return NULL;
     }
@@ -752,12 +819,10 @@ static const char *in_place_reason(const PlumExpr *e, char *buf, size_t size) {
     return buf;
 }
 
-/* Is `name` a method of the list, map or set type `t` that changes it in place? */
+/* Is `name` a method of the collection type `t` that changes it in place? */
 static bool changes_in_place(const PlumTy *t, const char *name) {
-    PlumMethodReceiver r = t->kind == PLUM_TY_MAP   ? PLUM_RECEIVER_MAP
-                           : t->kind == PLUM_TY_SET ? PLUM_RECEIVER_SET
-                                                    : PLUM_RECEIVER_LIST;
-    int m = plum_method_find(r, name);
+    int r = plum_ty_receiver(t);
+    int m = plum_method_find(r >= 0 ? (PlumMethodReceiver)r : PLUM_RECEIVER_LIST, name);
     return m >= 0 && plum_method_mutates((PlumMethod)m);
 }
 
@@ -899,9 +964,7 @@ static PlumTy *check_field(Checker *c, PlumExpr *e) {
             plum_diag_error(c->diags, e->span, "E0415", "'%s' has no method '%s'", tx(t, a), name);
             return c->t.error;
         }
-    } else if (optional &&
-               (t->kind == PLUM_TY_LIST || t->kind == PLUM_TY_MAP || t->kind == PLUM_TY_SET) &&
-               changes_in_place(t, name)) {
+    } else if (optional && plum_ty_receiver(t) >= 0 && changes_in_place(t, name)) {
         /* A list, map or set is a value: ?. would change a copy (spec 3.3). */
         const char *n = name_of(obj);
         plum_diag_error(c->diags, e->span, "E0408",
@@ -916,6 +979,11 @@ static PlumTy *check_field(Checker *c, PlumExpr *e) {
         }
     } else if (t->kind == PLUM_TY_MAP || t->kind == PLUM_TY_SET) {
         result = table_method(c, e, t, name);
+        if (result == NULL) {
+            return c->t.error;
+        }
+    } else if (t->kind == PLUM_TY_DEQUE || t->kind == PLUM_TY_HEAP || t->kind == PLUM_TY_COUNTER) {
+        result = collection_method(c, e, t, name);
         if (result == NULL) {
             return c->t.error;
         }
@@ -1144,12 +1212,11 @@ static PlumTy *call_builtin_func(Checker *c, PlumExpr *call, const char *name) {
             return c->t.integer;
         }
         PlumTy *t = check_expr(c, args[0].value, NULL);
-        if (!plum_ty_is_loose(t) && t->kind != PLUM_TY_STR && t->kind != PLUM_TY_LIST &&
-            t->kind != PLUM_TY_MAP && t->kind != PLUM_TY_SET) {
+        if (!plum_ty_is_loose(t) && t->kind != PLUM_TY_STR && plum_ty_receiver(t) < 0) {
             char a[TYBUF];
-            plum_diag_error(c->diags, args[0].value->span,
-                            t->kind == PLUM_TY_OPTIONAL ? "E0408" : "E0402",
-                            "len() needs a str, list, map or set, found %s", tx(t, a));
+            plum_diag_error(
+                c->diags, args[0].value->span, t->kind == PLUM_TY_OPTIONAL ? "E0408" : "E0402",
+                "len() needs a str, list, map, set, deque, heap or counter, found %s", tx(t, a));
         }
         return c->t.integer;
     }
@@ -1172,10 +1239,132 @@ static PlumTy *call_builtin_func(Checker *c, PlumExpr *call, const char *name) {
     return c->t.never; /* the program ends here */
 }
 
+/* deque, heap or counter: the kind of type the name makes, or ERROR. */
+static PlumTyKind collection_kind(const char *name) {
+    return strcmp(name, "deque") == 0     ? PLUM_TY_DEQUE
+           : strcmp(name, "heap") == 0    ? PLUM_TY_HEAP
+           : strcmp(name, "counter") == 0 ? PLUM_TY_COUNTER
+                                          : PLUM_TY_ERROR;
+}
+
+static const char *collection_name(PlumTyKind kind) {
+    return kind == PLUM_TY_DEQUE ? "deque" : kind == PLUM_TY_HEAP ? "heap" : "counter";
+}
+
+/* Can a deque, heap or counter hold `item`? A heap without a key orders
+ * its items, a counter counts values that can be map keys. */
+static void check_collection_items(Checker *c, PlumTyKind kind, PlumTy *item, bool keyed,
+                                   PlumSpan span) {
+    char a[TYBUF];
+    if (plum_ty_is_loose(item)) {
+        return;
+    }
+    if (kind == PLUM_TY_HEAP && !keyed && !plum_ty_ordered(item)) {
+        plum_diag_error(c->diags, span, "E0414",
+                        "a heap without a key orders its items, so they must be numbers, strings "
+                        "or tuples of them, not %s; give it a key to order them by, like "
+                        "heap[%s](key: (x) => ...)",
+                        tx(item, a), a);
+    } else if (kind == PLUM_TY_COUNTER && !plum_ty_hashable(item)) {
+        plum_diag_error(c->diags, span, "E0414",
+                        "a counter can't count %s; its values are int, str, bool, byte, a kind, "
+                        "or a tuple of them",
+                        tx(item, a));
+    }
+}
+
+/* heap(key: f): f takes an item and gives what the heap orders by. */
+static void check_heap_key(Checker *c, PlumExpr *fn, PlumTy *item) {
+    char a[TYBUF], b[TYBUF];
+    PlumTy *f = check_expr(c, fn, method_type(c, c->t.unknown, "item", item, false, NULL, NULL));
+    if (plum_ty_is_loose(f)) {
+        return;
+    }
+    if (f->kind != PLUM_TY_FUNC || f->as.func.param_count != 1) {
+        plum_diag_error(c->diags, fn->span, "E0402",
+                        "a heap's key is a function of one item, like (x) => x.priority; this "
+                        "is %s",
+                        tx(f, a));
+        return;
+    }
+    if (!plum_ty_assignable(item, f->as.func.params[0].ty)) {
+        plum_diag_error(c->diags, fn->span, "E0402",
+                        "the heap's key takes %s, but the heap holds %s",
+                        tx(f->as.func.params[0].ty, a), tx(item, b));
+        return;
+    }
+    if (!plum_ty_ordered(f->as.func.result)) {
+        plum_diag_error(
+            c->diags, fn->span, "E0415",
+            "a heap orders by numbers, strings or tuples of them, but this key gives %s",
+            tx(f->as.func.result, a));
+    }
+}
+
+/* Is argument `i` of `call` the heap's `key: f`? */
+static bool is_key_arg(const PlumExpr *call, size_t i) {
+    const char *name = call->as.call.args[i].name;
+    return name != NULL && strcmp(name, "key") == 0;
+}
+
+/* deque(xs), heap(xs), counter(xs): a list's items; deque(), heap(),
+ * counter() and heap(key: f): empty, their type from context like set(). */
+static PlumTy *call_collection(Checker *c, PlumExpr *call, PlumTyKind kind, PlumTy *expected) {
+    const char *name = collection_name(kind);
+    size_t n = call->as.call.arg_count;
+    char a[TYBUF];
+    PlumTy *want = expected;
+    if (want != NULL && want->kind == PLUM_TY_OPTIONAL) {
+        want = want->as.elem;
+    }
+    if (want != NULL && want->kind != kind) {
+        want = NULL;
+    }
+    bool keyed = kind == PLUM_TY_HEAP && n == 1 && is_key_arg(call, 0);
+    if (n == 0 || keyed) {
+        if (want == NULL) {
+            plum_diag_error(c->diags, call->span, "E0409",
+                            "can't tell what this empty %s holds; give the type, like 'plant x: "
+                            "%s[int] = %s()', or write %s[int]()",
+                            name, name, name, name);
+            args_loose(c, call);
+            return c->t.error;
+        }
+        if (keyed) {
+            check_heap_key(c, call->as.call.args[0].value, want->as.elem);
+        }
+        check_collection_items(c, kind, want->as.elem, keyed, call->span);
+        return want;
+    }
+    if (n != 1 || call->as.call.args[0].name != NULL) {
+        plum_diag_error(c->diags, call->span, "E0406", "%s() takes a list, or nothing%s", name,
+                        kind == PLUM_TY_HEAP ? "; to order a list's items by a key, push them "
+                                               "into heap[T](key: f)"
+                                             : "");
+        args_loose(c, call);
+        return plum_ty_wrap(&c->t, kind, c->t.unknown);
+    }
+    PlumExpr *arg = call->as.call.args[0].value;
+    PlumTy *t =
+        check_expr(c, arg, want != NULL ? plum_ty_wrap(&c->t, PLUM_TY_LIST, want->as.elem) : NULL);
+    if (t->kind != PLUM_TY_LIST) {
+        if (!plum_ty_is_loose(t)) {
+            plum_diag_error(c->diags, arg->span, "E0416", "%s() makes a %s from a list, not %s",
+                            name, name, tx(t, a));
+        }
+        return plum_ty_wrap(&c->t, kind, c->t.unknown);
+    }
+    check_collection_items(c, kind, t->as.elem, false, arg->span);
+    return plum_ty_wrap(&c->t, kind, t->as.elem);
+}
+
 /* int(x), float(x), str(x), byte(x), set(list) */
 static PlumTy *call_conversion(Checker *c, PlumExpr *call, PlumSymbol *type, PlumTy *expected) {
     const char *name = type->name;
     size_t n = call->as.call.arg_count;
+    if (collection_kind(name) != PLUM_TY_ERROR) {
+        return call_collection(c, call, collection_kind(name), expected);
+    }
     if (strcmp(name, "set") == 0 && n == 0) {
         /* set(): an empty set, its type from context like [] (spec 3.4) */
         if (expected != NULL && expected->kind == PLUM_TY_SET) {
@@ -1594,6 +1783,32 @@ static PlumTy *check_call(Checker *c, PlumExpr *e, PlumTy *expected) {
         return plum_ty_wrap(&c->t, PLUM_TY_SET, elem);
     }
 
+    /* deque[int](), heap[int](), heap[Job](key: f), counter[str]() */
+    if (callee->kind == PLUM_EXPR_INDEX && callee->as.index.object->kind == PLUM_EXPR_NAME &&
+        callee->as.index.object->symbol != NULL &&
+        callee->as.index.object->symbol->kind == PLUM_SYM_BUILTIN_TYPE &&
+        collection_kind(callee->as.index.object->symbol->name) != PLUM_TY_ERROR) {
+        PlumTyKind kind = collection_kind(callee->as.index.object->symbol->name);
+        const char *name = collection_name(kind);
+        PlumTy *item = type_from_expr(c, callee->as.index.index);
+        callee->ty = c->t.unknown;
+        size_t n = e->as.call.arg_count;
+        bool keyed = kind == PLUM_TY_HEAP && n == 1 && is_key_arg(e, 0);
+        if (n > 0 && !keyed) {
+            plum_diag_error(c->diags, e->span, "E0406",
+                            "%s[T]() makes an empty %s and takes no arguments%s; for a %s of a "
+                            "list's items write %s(xs)",
+                            name, name, kind == PLUM_TY_HEAP ? " but a key, heap[T](key: f)" : "",
+                            name, name);
+            args_loose(c, e);
+        }
+        if (keyed) {
+            check_heap_key(c, e->as.call.args[0].value, item);
+        }
+        check_collection_items(c, kind, item, keyed, callee->as.index.index->span);
+        return plum_ty_wrap(&c->t, kind, item);
+    }
+
     /* Channel[int]() */
     if (callee->kind == PLUM_EXPR_INDEX && callee->as.index.object->kind == PLUM_EXPR_NAME &&
         callee->as.index.object->symbol != NULL &&
@@ -1717,6 +1932,9 @@ static const char *truthiness_hint(const PlumTy *t) {
     case PLUM_TY_LIST:
     case PLUM_TY_MAP:
     case PLUM_TY_SET:
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_HEAP:
+    case PLUM_TY_COUNTER:
         return "check its length, like 'len(xs) > 0'";
     case PLUM_TY_OPTIONAL:
         return "check it with 'x != none' or unwrap it with 'if plant'";
@@ -2149,7 +2367,8 @@ static PlumTy *binary_type(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, P
     case PLUM_TOK_OR:
         return c->t.boolean; /* operands checked by the caller */
     case PLUM_TOK_IN:
-        if ((r->kind == PLUM_TY_LIST || r->kind == PLUM_TY_SET) &&
+        if ((r->kind == PLUM_TY_LIST || r->kind == PLUM_TY_SET || r->kind == PLUM_TY_DEQUE ||
+             r->kind == PLUM_TY_HEAP || r->kind == PLUM_TY_COUNTER) &&
             plum_ty_assignable(l, r->as.elem)) {
             return c->t.boolean;
         }
@@ -2985,6 +3204,23 @@ static PlumTy *check_index(Checker *c, PlumExpr *e) {
                             tx(obj, a), tx(obj->as.map.key, k), tx(i, b));
         }
         return obj->as.map.value;
+    case PLUM_TY_COUNTER:
+        /* c[value]: its count, 0 if it hasn't been counted */
+        if (slice || !plum_ty_assignable(i, obj->as.elem)) {
+            char k[TYBUF];
+            plum_diag_error(c->diags, idx->span, "E0410", "%s counts %s, not %s", tx(obj, a),
+                            tx(obj->as.elem, k), tx(i, b));
+        }
+        return c->t.integer;
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_HEAP:
+        plum_diag_error(c->diags, e->span, "E0410",
+                        "%s can't be indexed with [ ]; %s, or turn it into a list with %s()",
+                        tx(obj, a),
+                        obj->kind == PLUM_TY_DEQUE ? "read its ends with first() and last()"
+                                                   : "read its smallest item with peek()",
+                        obj->kind == PLUM_TY_DEQUE ? "to_list" : "sorted");
+        return c->t.error;
     case PLUM_TY_OPTIONAL:
         plum_diag_error(c->diags, e->as.index.object->span, "E0408",
                         "this may be none; check it with 'if plant' before indexing");
@@ -3237,6 +3473,9 @@ static bool holds_object(const PlumTy *t) {
     case PLUM_TY_LIST:
     case PLUM_TY_SET:
     case PLUM_TY_OPTIONAL:
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_HEAP:
+    case PLUM_TY_COUNTER:
         return holds_object(t->as.elem);
     case PLUM_TY_MAP:
         return holds_object(t->as.map.key) || holds_object(t->as.map.value);
@@ -3751,6 +3990,18 @@ static void check_assign(Checker *c, PlumStmt *s) {
         check_expr(c, s->as.assign.value, NULL);
         return;
     }
+    if (target->kind == PLUM_EXPR_INDEX && target->as.index.object->ty != NULL &&
+        target->as.index.object->ty->kind == PLUM_TY_COUNTER) {
+        /* c[x] = n: counts change through add() and remove(), which keep
+         * every count 1 or more */
+        const char *n = name_of(target->as.index.object);
+        plum_diag_error(c->diags, target->span, "E0410",
+                        "a counter's counts can't be assigned; count with %s.add(value, times), "
+                        "or take a value out with %s.remove(value)",
+                        n != NULL ? n : "c", n != NULL ? n : "c");
+        check_expr(c, s->as.assign.value, NULL);
+        return;
+    }
     if (op == PLUM_TOK_EQ) {
         expect_type(c, s->as.assign.value, tt);
         return;
@@ -3869,7 +4120,13 @@ static void check_for(Checker *c, PlumStmt *s) {
     case PLUM_TY_LIST:
     case PLUM_TY_SET:
     case PLUM_TY_CHANNEL:
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_HEAP:
         first = it->as.elem;
+        break;
+    case PLUM_TY_COUNTER:
+        first = it->as.elem;
+        second = c->t.integer; /* for value, count in c */
         break;
     case PLUM_TY_STR:
         first = c->t.str;
@@ -4060,10 +4317,13 @@ static void warn_param_changes(Checker *c, const PlumBranch *b) {
         if (param == NULL || param->ty == NULL) {
             continue;
         }
-        const char *what = param->ty->kind == PLUM_TY_LIST  ? "list"
-                           : param->ty->kind == PLUM_TY_MAP ? "map"
-                           : param->ty->kind == PLUM_TY_SET ? "set"
-                                                            : NULL;
+        const char *what = param->ty->kind == PLUM_TY_LIST      ? "list"
+                           : param->ty->kind == PLUM_TY_MAP     ? "map"
+                           : param->ty->kind == PLUM_TY_SET     ? "set"
+                           : param->ty->kind == PLUM_TY_DEQUE   ? "deque"
+                           : param->ty->kind == PLUM_TY_HEAP    ? "heap"
+                           : param->ty->kind == PLUM_TY_COUNTER ? "counter"
+                                                                : NULL;
         if (what == NULL) {
             continue;
         }

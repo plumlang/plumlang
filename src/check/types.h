@@ -31,12 +31,15 @@ typedef enum PlumTyKind {
     PLUM_TY_FUNC,
     PLUM_TY_TASK,
     PLUM_TY_CHANNEL,
-    PLUM_TY_TREE,   /* an object of a tree */
-    PLUM_TY_TRAIT,  /* a value of any tree implementing the trait */
-    PLUM_TY_KIND,   /* a value of a kind */
-    PLUM_TY_JSON,   /* any JSON value: none, bool, numbers, str, lists and maps of them */
-    PLUM_TY_HANDLE, /* a resource from the runtime: Listener, Connection, UdpSocket */
-    PLUM_TY_TUPLE,  /* (A, B): two or more values of their own types */
+    PLUM_TY_TREE,    /* an object of a tree */
+    PLUM_TY_TRAIT,   /* a value of any tree implementing the trait */
+    PLUM_TY_KIND,    /* a value of a kind */
+    PLUM_TY_JSON,    /* any JSON value: none, bool, numbers, str, lists and maps of them */
+    PLUM_TY_HANDLE,  /* a resource from the runtime: Listener, Connection, UdpSocket */
+    PLUM_TY_TUPLE,   /* (A, B): two or more values of their own types */
+    PLUM_TY_DEQUE,   /* deque[T] (spec 3.4) */
+    PLUM_TY_HEAP,    /* heap[T] */
+    PLUM_TY_COUNTER, /* counter[T]: how many times each T was counted */
 } PlumTyKind;
 
 typedef struct PlumTyParam {
@@ -48,7 +51,7 @@ typedef struct PlumTyParam {
 struct PlumTy {
     PlumTyKind kind;
     union {
-        PlumTy *elem; /* LIST, SET, OPTIONAL, TASK, CHANNEL */
+        PlumTy *elem; /* LIST, SET, OPTIONAL, TASK, CHANNEL, DEQUE, HEAP, COUNTER */
         struct {
             PlumTy *key;
             PlumTy *value;
@@ -124,6 +127,10 @@ bool plum_ty_ordered(const PlumTy *t);
  * Pointer?, 'n' none (results only); 0 for a type C can't take.
  */
 char plum_ty_ffi_code(const PlumTy *t);
+
+/* The receiver (vm/methods.h: PlumMethodReceiver) of the built-in methods
+ * of a list, map, set, deque, heap or counter type; -1 for any other. */
+int plum_ty_receiver(const PlumTy *t);
 
 /* Write a type as it is spelled in source ("list[str]", "int?") into buf. */
 const char *plum_ty_text(const PlumTy *t, char *buf, size_t size);
