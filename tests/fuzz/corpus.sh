@@ -11,7 +11,7 @@ here=$(dirname "$0")
 root="$here/../.."
 
 rm -rf "$dir"
-for t in lexer parser check run json format http inflate bigint regex; do
+for t in lexer parser check run json format http inflate bigint regex decimal; do
     mkdir -p "$dir/$t"
 done
 
@@ -102,4 +102,10 @@ for case in 'a(b|c)*d\nxabcbd' '(?i)ПРИВЕТ\nпривет' '^(\\w+)@(?<host
     '(|a)+?(?s:.)\naa' '(?P<n>a)|b{0,2}?\nbbba'; do
     i=$((i + 1))
     printf '%b' "$case" >"$dir/regex/$i"
+# Decimal numbers, for Decimal(text).
+i=0
+for num in '0' '-0.00' '12.30' '+.5' '5.' '1_000.000_1' '1e3' '-1.5E-7' '0.1' '2.675' \
+    '99999999999999999999.999999999' '1e10001' '1.2.3' '12,30' 'inf' ''; do
+    i=$((i + 1))
+    printf '%s' "$num" >"$dir/decimal/$i"
 done

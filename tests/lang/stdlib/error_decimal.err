@@ -1,0 +1,3 @@
+<stdlib decimal>:41: ParseError: Decimal: "12,30" is not a number
+  in Decimal.init, line 41 of <stdlib decimal>
+  in <main>, line 2

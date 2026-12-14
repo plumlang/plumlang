@@ -17,6 +17,7 @@ or corrupt memory; every failure must be a clear error.
 | `inflate` | gzip, zlib or DEFLATE data (the first byte picks the format) | the inflater of `compress` and `archive`, under a 1 MiB output limit; what decompresses must compress and read back the same |
 | `bigint` | the text of an integer | `bigint.parse` in bases 2 to 36, printing and reading back, and the arithmetic on what parses |
 | `regex` | a pattern line, then text | every `regex` function, which must agree with each other |
+| `decimal` | the text of a decimal number | `Decimal(text)`, printing and reading back, the arithmetic and every rounding mode on what parses |
 
 Run them with clang (Linux or macOS):
 

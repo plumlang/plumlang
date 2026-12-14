@@ -4130,6 +4130,11 @@ static void check_special_method(Checker *c, const PlumSymbol *tree, const PlumB
         if (f->as.func.param_count != 0 || f->as.func.result->kind != PLUM_TY_STR) {
             want = "to_str() -> str";
         }
+    } else if (strcmp(m->name, "to_str_precision") == 0) {
+        if (f->as.func.param_count != 1 || f->as.func.params[0].ty->kind != PLUM_TY_INT ||
+            f->as.func.result->kind != PLUM_TY_STR) {
+            want = "to_str_precision(precision: int) -> str";
+        }
     } else if (strcmp(m->name, "equals") == 0) {
         const PlumTy *p = f->as.func.param_count == 1 ? f->as.func.params[0].ty : NULL;
         if (!own_type(tree, p) || f->as.func.result->kind != PLUM_TY_BOOL) {

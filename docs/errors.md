@@ -791,7 +791,8 @@ makes one (spec 8.2).
 ### E0424
 
 A method the language calls itself, written with the wrong shape:
-`to_str() -> str` (for printing), `equals(other: <this tree>) -> bool`
+`to_str() -> str` (for printing), `to_str_precision(precision: int) ->
+str` (for `"{x:.2}"`), `equals(other: <this tree>) -> bool`
 (for `==`), `compare(other: <this tree>) -> int` (for `<`, `<=`, `>`,
 `>=` and sorting), the operator methods `plus`, `minus` (`+`, `-`),
 `times`, `divided_by` (`*`, `/`) taking `<this tree>` (`times` and

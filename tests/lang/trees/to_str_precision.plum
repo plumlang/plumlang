@@ -1,0 +1,40 @@
+# "{x:.2}" on an object calls its to_str_precision(2) (spec 4.10, 8.5);
+# width and alignment then apply to that text. Without a precision, or
+# without the method, the object prints with to_str() as before.
+tree Money {
+    cents: int
+    branch to_str() -> str => "{self.cents // 100}.{self.cents % 100:02}"
+    branch to_str_precision(precision: int) -> str {
+        if precision > 2 {
+            return "{self}" + "0".repeat(precision - 2)
+        }
+        return "{self.cents // 100}"
+    }
+}
+
+tree Plain {
+    x: int
+    branch to_str() -> str => "Plain({self.x})"
+}
+
+tree Loud {
+    branch to_str_precision(precision: int) -> str {
+        if precision == 0 {
+            throw ValueError("no digits to show")
+        }
+        return "loud {precision}"
+    }
+}
+
+plant m = Money(1234)
+drop("{m}", "{m:.0}", "{m:.4}", "{m:>10.4}|", "{m:*<8.0}|")
+plant digits = 3
+drop("{m:.{digits}}", "{m:>{digits + 9}.{digits}}|")
+drop(str(m), [m], "{[m]:.4}")       # in a list, items print with to_str()
+drop("{Plain(7):.2}", "{Plain(7):>12.2}|")
+drop("{Loud():.1}", "{Loud()}")    # no to_str: the tree's name
+try {
+    drop("{Loud():.0}")
+} catch e: ValueError {
+    drop("caught: {e.message}")
+}

@@ -76,6 +76,7 @@ bool plum_native_is_methods(const PlumNativeModule *m);
 /*
  * Is `m` internal: a helper of plum's own tools written in Plumlang
  * (plum.pkg), or the C under one (plum.bigint), which only modules built
+ * (plum.pkg), or the C under one (plum.decimal), which only modules built
  * into plum may seed, and which
  * `plum stdlib` doesn't list?
  */
@@ -206,5 +207,6 @@ extern const PlumNativeModule plum_module_archive;
 extern const PlumNativeModule plum_module_bigint_core; /* plum.bigint, internal: under bigint */
 extern const PlumNativeModule plum_module_random;
 extern const PlumNativeModule plum_module_regex;
+extern const PlumNativeModule plum_module_decimal_core; /* plum.decimal, internal: under decimal */
 
 #endif /* PLUM_STDLIB_NATIVE_H */

@@ -44,6 +44,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`bigint`](bigint.md) | integers of any size: arithmetic, `pow`, `mod_pow`, `gcd`, text in bases 2 to 36; written in Plumlang |
 | [`log`](log.md) | levelled messages on standard error, written in Plumlang |
 | [`cli`](cli.md) | command-line flags, options, positionals, subcommands and `--help`, written in Plumlang |
+| [`decimal`](decimal.md) | exact decimal numbers for money: rounding modes, `quantize`, division to places; written in Plumlang |
 
 `plum stdlib` lists every module's functions with their signatures, and
 `plum stdlib math` one module's (`plum stdlib list` the methods of lists). The reference table on each page is

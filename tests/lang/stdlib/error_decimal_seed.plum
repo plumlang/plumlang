@@ -1,0 +1,2 @@
+# plum.decimal, the C under decimal, is for modules built into plum only
+seed plum.decimal

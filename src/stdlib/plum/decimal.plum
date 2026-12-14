@@ -1,0 +1,94 @@
+# module: decimal, exact decimal numbers, for money and other amounts a float can't hold exactly.
+#
+# A Decimal keeps the digits it was written with: Decimal("12.30") is
+# exactly 12.30, with its two places, where the float 12.3 is a binary
+# fraction near it. + - and * are exact; / rounds to DIVISION_DIGITS
+# significant digits, and div rounds to the places asked for. The
+# operators, == and <, and "{x}" and "{x:.2}" work through the tree's
+# methods (spec 8.5). Rounding is half-even unless a Rounding is given.
+#
+# Written in Plumlang on plum.decimal (src/stdlib/decimal.c), which does
+# the arithmetic on the digits. The source is
+# src/stdlib/plum/decimal.plum; `make stdlib-embed` builds it into the
+# binary.
+
+seed plum.decimal as core
+
+## the significant digits a / b keeps, as Python's decimal does by default
+root DIVISION_DIGITS: int = 28
+
+## how to round away digits: to the nearest (a tie to the even digit, or away from zero), toward zero, or away from zero
+kind Rounding {
+    HalfEven  # to the nearest; a tie to the even digit: 2.5 to 2, 3.5 to 4 (banker's rounding)
+    HalfUp    # to the nearest; a tie away from zero: 2.5 to 3, -2.5 to -3
+    Down      # toward zero: 2.99 to 2, -2.99 to -2
+    Up        # away from zero: 2.01 to 3, -2.01 to -3
+}
+
+branch _mode(mode: Rounding) -> int => match mode {
+    HalfEven => 0
+    HalfUp => 1
+    Down => 2
+    Up => 3
+}
+
+## An exact decimal number: Decimal("12.30").
+tree Decimal {
+    _v: str  # the number's text, as plum.decimal writes it: "-12.30"
+
+    ## a sign, digits with an optional point (`_` between digits), and an optional exponent: "12.30", "-0.5", "1e3"
+    branch init(text: str) {
+        self._v = core.parse(text)
+    }
+
+    ## a + b, exact, with the places of the one with more
+    branch plus(other: Decimal) -> Decimal => Decimal(core.add(self._v, other._v))
+    ## a - b, exact
+    branch minus(other: Decimal) -> Decimal => Decimal(core.sub(self._v, other._v))
+    ## a * b, exact, with the places of both added up
+    branch times(other: Decimal) -> Decimal => Decimal(core.mul(self._v, other._v))
+    ## a / b to DIVISION_DIGITS significant digits, half-even; an exact quotient keeps only the places it needs
+    branch divided_by(other: Decimal) -> Decimal {
+        return Decimal(core.quotient(self._v, other._v, DIVISION_DIGITS))
+    }
+    ## -a
+    branch negate() -> Decimal => Decimal(core.negate(self._v))
+    ## a == b: the same number, whatever the places (1.0 == 1.00)
+    branch equals(other: Decimal) -> bool => core.compare(self._v, other._v) == 0
+    ## a < b, a <= b, a > b, a >= b: -1, 0 or 1
+    branch compare(other: Decimal) -> int => core.compare(self._v, other._v)
+    ## the number with its places, as drop and "{x}" print it: "12.30"
+    branch to_str() -> str => self._v
+    ## "{x:.2}": the number rounded half-even to that many places
+    branch to_str_precision(precision: int) -> str => core.quantize(self._v, precision, 0)
+
+    ## a / b rounded to places places
+    branch div(other: Decimal, places: int, mode: Rounding = Rounding.HalfEven) -> Decimal {
+        return Decimal(core.div(self._v, other._v, places, _mode(mode)))
+    }
+    ## the number rounded, or padded with zeros, to places places: Decimal("2.675").quantize(2) is 2.68
+    branch quantize(places: int, mode: Rounding = Rounding.HalfEven) -> Decimal {
+        return Decimal(core.quantize(self._v, places, _mode(mode)))
+    }
+    ## the number without its sign
+    branch abs() -> Decimal => Decimal(core.abs(self._v))
+    ## -1, 0 or 1
+    branch sign() -> int => core.sign(self._v)
+    ## how many digits it has after the point: 2 for 12.30
+    branch places() -> int => core.places(self._v)
+    ## the number in units of 10^-places, exactly: Decimal("12.30").to_units(2) is 1230
+    branch to_units(places: int) -> int => core.to_units(self._v, places)
+    ## the whole part, toward zero: 12 for 12.99, -12 for -12.99
+    branch to_int() -> int => core.to_int(self._v)
+    ## the nearest float
+    branch to_float() -> float => core.to_float(self._v)
+}
+
+## text as a Decimal, the same as Decimal(text)
+branch parse(text: str) -> Decimal => Decimal(text)
+
+## an int as a Decimal with no places
+branch of(value: int) -> Decimal => Decimal(core.from_int(value))
+
+## units of 10^-places as a Decimal: decimal.from_units(1230, 2) is 12.30
+branch from_units(units: int, places: int) -> Decimal => Decimal(core.from_units(units, places))
