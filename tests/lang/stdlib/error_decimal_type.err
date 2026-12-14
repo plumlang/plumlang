@@ -1,7 +1,7 @@
-tests/lang/stdlib/error_decimal_type.plum:3:6: error[E0403]: '*' on Decimal calls times(other: Decimal), which can't take int
+tests/lang/stdlib/error_decimal_type.plum:3:6: error[E0403]: '*' on Decimal calls times(other: Decimal), which can't take int; convert it, or give Decimal a method from_int(n: int) -> Decimal
 3 | drop(d * 2)
   |      ^~~~~
-tests/lang/stdlib/error_decimal_type.plum:4:6: error[E0403]: '+' on Decimal calls plus(other: Decimal), which can't take float
+tests/lang/stdlib/error_decimal_type.plum:4:6: error[E0403]: '+' on Decimal calls plus(other: Decimal), which can't take float; convert it, or give Decimal a method from_float(x: float) -> Decimal
 4 | drop(d + 0.5)
   |      ^~~~~~~
 tests/lang/stdlib/error_decimal_type.plum:5:18: error[E0402]: expected float, found Decimal
@@ -10,7 +10,8 @@ tests/lang/stdlib/error_decimal_type.plum:5:18: error[E0402]: expected float, fo
 tests/lang/stdlib/error_decimal_type.plum:6:20: error[E0402]: 'mode' expects Rounding, found str
 6 | drop(d.quantize(2, "half_up"))
   |                    ^~~~~~~~~
-tests/lang/stdlib/error_decimal_type.plum:7:6: error[E0403]: '//' can't be used on Decimal and Decimal
+tests/lang/stdlib/error_decimal_type.plum:7:6: error[E0403]: '//' can't be used on Decimal; give Decimal a method floor_divided_by(other: Decimal) -> Decimal
 7 | drop(d // d)
   |      ^~~~~~
 5 errors
+For more about these errors, run `plum explain E0403` (also E0402).

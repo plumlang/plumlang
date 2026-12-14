@@ -8,3 +8,4 @@ tests/lang/stdlib/error_websocket_type.plum:10:10: error[E0402]: 'code' expects 
 10 | ws.close("normal")
    |          ^~~~~~~~
 3 errors
+For more about this error, run `plum explain E0402`.

@@ -2,3 +2,4 @@ tests/lang/tasks/error_channel_type.plum:2:12: error[E0402]: 'value' expects (in
 2 | pairs.send((1, 2))
   |            ^~~~~~
 1 error
+For more about this error, run `plum explain E0402`.

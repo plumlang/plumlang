@@ -8,3 +8,4 @@ tests/lang/stdlib/error_markdown.plum:4:6: error[E0415]: the module 'markdown' h
 4 | drop(markdown.render("*a*"))
   |      ^~~~~~~~~~~~~~~
 3 errors
+For more about these errors, run `plum explain E0402` (also E0407, E0415).

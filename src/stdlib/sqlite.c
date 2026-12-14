@@ -465,6 +465,7 @@ static bool bind_one(PlumNative *n, sqlite3_stmt *stmt, int i, const char *name,
         break;
     default:
         if (plum_is_json_null(v)) {
+            /* none inside the Json parameters is JSON null: SQL NULL */
             rc = sqlite3_bind_null(stmt, i);
             break;
         }

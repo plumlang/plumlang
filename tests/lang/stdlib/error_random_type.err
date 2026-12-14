@@ -8,3 +8,4 @@ tests/lang/stdlib/error_random_type.plum:5:20: error[E0402]: 'items' expects a l
 5 | drop(random.choice("Ada"))
   |                    ^~~~~
 3 errors
+For more about this error, run `plum explain E0402`.

@@ -14,3 +14,4 @@ tests/lang/tuples/error_match_exhaustive.plum:26:35: error[E0503]: a match on (i
 26 | branch e(t: (int, str)) -> int => match t {
    |                                   ^~~~~~~~~
 5 errors
+For more about this error, run `plum explain E0503`.

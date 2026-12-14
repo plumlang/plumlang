@@ -3242,6 +3242,11 @@ static void check_function(Checker *c, PlumBranch *b, PlumTy *sig, PlumSymbol *s
 static PlumTy *check_lambda_body(Checker *c, PlumExpr *e, PlumTy *expected);
 
 static PlumTy *check_lambda(Checker *c, PlumExpr *e, PlumTy *expected) {
+    /* a lambda stored where an optional function goes takes its
+     * parameter types from the function inside */
+    if (expected != NULL && expected->kind == PLUM_TY_OPTIONAL) {
+        expected = expected->as.elem;
+    }
     swap_narrowed_vars(c);
     PlumTy *t = check_lambda_body(c, e, expected);
     swap_narrowed_vars(c);

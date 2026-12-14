@@ -14,3 +14,4 @@ tests/lang/modules/error_private_construct.plum:6:29: error[E0423]: '_count' is 
 6 | plant d = Counter("clicks", _count: 5)
   |                             ^~~~~~~~~
 5 errors
+For more about this error, run `plum explain E0423`.
