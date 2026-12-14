@@ -1,0 +1,2 @@
+seed terminal
+terminal.progress(3, 2, label: "files")

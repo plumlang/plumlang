@@ -1,0 +1,66 @@
+# terminal, as the tests run it: no terminal anywhere (output to files,
+# input at its end) and NO_COLOR set. Styles leave text alone until
+# set_color, prompts take their defaults, and strip takes sequences out.
+# The progress bar is in terminal_progress.
+seed terminal
+
+drop(terminal.is_tty(), terminal.is_tty("stdin"), terminal.is_tty("stdout"), terminal.is_tty("stderr"))
+plant (columns, rows) = terminal.size()
+drop(columns > 0, rows > 0, type_of(terminal.size()))
+drop(terminal.color_enabled(), terminal.color_enabled("stderr"))
+
+# no colour: the text as it is
+drop(terminal.color("ok", "green"), terminal.background("ok", "red"), terminal.bold("b"), terminal.dim("d"))
+drop(terminal.italic("i"), terminal.underline("u"), terminal.style("s", color: "red", bold: good))
+
+# colour on: the sequences, shown with ESC for the escape character
+branch show(text: str) -> str => text.replace("\u{1b}", "ESC")
+terminal.set_color(good)
+drop(terminal.color_enabled(), terminal.color_enabled("stdin"))
+for name in ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "gray", "grey", "bright_red", "bright_white"] {
+    drop(name, show(terminal.color("x", name)), show(terminal.background("x", name)))
+}
+drop(show(terminal.bold("b")), show(terminal.dim("d")), show(terminal.italic("i")), show(terminal.underline("u")))
+drop(show(terminal.style("s", color: "bright_red", background: "gray", bold: good, dim: good, italic: good, underline: good)))
+drop(show(terminal.style("plain")), show(terminal.style("e", color: "", background: "")), show(terminal.bold("")))
+plant fancy = terminal.style("plums", color: "magenta", underline: good) + " and " + terminal.bold("pears")
+drop(terminal.strip(fancy), len(terminal.strip(fancy)))
+drop(terminal.strip("a\u{1b}[2Kb\u{1b}[1;31mc\u{1b}]8;;https://x\u{7}link\u{1b}]8;;\u{1b}\\d\u{1b}7e"), terminal.strip("\u{1b}["), terminal.strip("no escapes"))
+terminal.set_color(bad)
+drop(terminal.color_enabled(), terminal.color("off again", "red"))
+
+# prompts at the end of input give their defaults
+drop(terminal.confirm("Delete it?"))
+drop(terminal.confirm("Keep it?", default: good))
+drop(terminal.choose("Which fruit?", ["plum", "pear", "fig"]))
+drop(terminal.choose("Which fruit?", ["plum", "pear", "fig"], default: 3))
+drop(terminal.password())
+drop(terminal.password("Token: "))
+
+# without a terminal, the spinner and clear_line draw nothing
+terminal.spinner(0, "working")
+terminal.spinner(-7)
+terminal.clear_line()
+
+# every error
+plant attempts: list[() -> none] = [
+    () => { drop(terminal.is_tty("stdio")) },
+    () => { drop(terminal.color_enabled("") ) },
+    () => { drop(terminal.color("x", "purple")) },
+    () => { drop(terminal.background("x", "bright_gray")) },
+    () => { drop(terminal.style("x", background: "Red")) },
+    () => { drop(terminal.choose("?", [])) },
+    () => { drop(terminal.choose("?", ["a"], default: 2)) },
+    () => { drop(terminal.choose("?", ["a"], default: 0)) },
+    () => { terminal.progress(4, 3) },
+    () => { terminal.progress(-1, 3) },
+    () => { terminal.progress(0, 0) },
+    () => { terminal.progress(1, 2, width: 0) },
+]
+for f in attempts {
+    try {
+        f()
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}

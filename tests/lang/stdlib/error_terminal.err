@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_terminal.plum:2: ValueError: terminal.progress: 3 of 2; give 0 to total, and a total above 0
+  in <main>, line 2

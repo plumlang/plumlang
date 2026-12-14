@@ -100,6 +100,23 @@ int plum_os_set_env(const char *name, const char *value);
 /* Each variable of the environment as "NAME=value", passed to `add`. */
 void plum_os_each_env(void (*add)(void *ctx, const char *entry), void *ctx);
 
+/* The terminal. `fd` is 0 for standard input, 1 for output, 2 for error. */
+
+/* Is it a terminal (a console on Windows), not a pipe, a file or NUL? */
+bool plum_os_is_terminal(int fd);
+
+/* The size of the terminal on standard output (else error) in columns and
+ * rows; false if neither is one. */
+bool plum_os_terminal_size(int *columns, int *rows);
+
+/* Make the console understand ANSI escape sequences (Windows 10 and
+ * later; elsewhere terminals do already). False if it can't. */
+bool plum_os_enable_ansi(int fd);
+
+/* Show what is typed on standard input, or not (for passwords); false if
+ * it isn't a terminal. */
+bool plum_os_set_echo(bool on);
+
 /* "linux", "macos", "windows", "unix", or "wasm" (the browser). */
 const char *plum_os_name(void);
 
