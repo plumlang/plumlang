@@ -146,15 +146,17 @@ requests a second on one thread, and 10,000 idle connections open in 0.16 s.
 
 ## Releases
 
-The current release, **2.4.0**, is on [Releases](https://github.com/plumlang/plumlang/releases):
-eight builds for Linux, macOS and Windows, with `SHA256SUMS` and build
+The current release, **2.5.0**, is on [Releases](https://github.com/plumlang/plumlang/releases):
+eight builds for Linux, macOS and Windows, `.deb` and `.rpm` packages, with
+`SHA256SUMS`, its Sigstore signature, an SPDX bill of materials and build
 attestations, plus the WebAssembly build on npm and a container image on
-[Docker Hub](https://hub.docker.com/r/elixpo/plumlang). It is the
-language-polish release: tuples, `throw` as an expression, ranges that count
-down or step, raw strings, one-line `match`, the list helpers people reach for
-first, clearer errors, and a fix for header injection in `net.http`. The next
-milestone is [2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9). Changes are
-recorded in [CHANGELOG.md](CHANGELOG.md). What a release may change, and for how long
+[Docker Hub](https://hub.docker.com/r/elixpo/plumlang). It is the batteries
+release: 24 new standard modules (`regex`, `datetime`, `decimal`, `sqlite`,
+`websocket`, `yaml`, `template`, `process`, `cli` and more), `deque`, `heap`
+and `counter`, foreign functions, Orchard 1.0, `plum explain`, `plum doc`,
+`plum test --coverage`, `plum upgrade` and `plum doctor`. JSON's `null` is now
+a value of its own; [CHANGELOG.md](CHANGELOG.md) lists that and the other
+deliberate behaviour changes. What a release may change, and for how long
 each release gets fixes, is in the [stability policy](docs/stability.md).
 
 ## Roadmap
@@ -167,7 +169,8 @@ next is staged in milestones, each a set of issues with a "done when":
 | [2.2: Ship and polish](https://github.com/plumlang/plumlang/milestone/7) | The 2.2.0 release, `plum test`, a deeper language server, benchmarks in CI |
 | [2.3: Fast VM](https://github.com/plumlang/plumlang/milestone/8) | Typed opcodes, fixed field offsets, cheaper calls: at least 5x Python |
 | [2.4: Language polish](https://github.com/plumlang/plumlang/milestone/11) | `throw` as an expression, tuples, ranges that count down, raw strings, list helpers, clearer errors |
-| [2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9) | `regex`, `datetime`, `process`, `crypto` and a dozen more modules, a C FFI, embedding, Orchard 1.0, `plum doc` |
+| [2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9) | `regex`, `datetime`, `process`, `crypto` and twenty more modules, a C FFI, Orchard 1.0, `plum doc` |
+| [2.6: Embedding and trust](https://github.com/plumlang/plumlang/milestone/12) | The embedding API (libplum), stdlib reference pages from `plum doc`, a stability policy and RFC process, Chocolatey, OpenSSF badges, OSS-Fuzz, a chat server |
 | [3.0: Native and ready](https://github.com/plumlang/plumlang/milestone/10) | A native compiler, multicore tasks, a debugger and profiler, a frozen spec |
 
 [#137](https://github.com/plumlang/plumlang/issues/137) is the checklist for

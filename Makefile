@@ -332,6 +332,7 @@ $(BUILD)/%.o: %.c
 test: all $(UNIT_BIN)
 	@$(UNIT_BIN)
 	@sh tests/smoke.sh $(PLUM)
+	@CC="$(CC)" sh tests/ffi.sh $(PLUM)
 	@sh tests/harness/self-test.sh
 	@sh tests/errors-documented.sh
 	@sh tests/explain.sh $(PLUM)
@@ -342,7 +343,6 @@ test: all $(UNIT_BIN)
 	@sh tests/highlight.sh $(PLUM)
 	@sh tests/golden.sh $(PLUM)
 	@sh tests/golden.sh $(PLUM) examples
-	@CC="$(CC)" sh tests/ffi.sh $(PLUM)
 	@sh tests/fmt-check.sh $(PLUM)
 	@sh tests/repl.sh $(PLUM)
 	@sh tests/reference.sh $(PLUM)
