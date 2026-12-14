@@ -142,6 +142,13 @@ bool plum_native_sleep(PlumNative *n, double seconds);
 int plum_native_wait_io(PlumNative *n, intptr_t fd, bool write, double timeout);
 
 /*
+ * The number of the task making the call: different for each task of the
+ * run (never reused), never 0. For a module that has to know which task
+ * holds something it shares between them.
+ */
+uint64_t plum_native_task_id(PlumNative *n);
+
+/*
  * A place a native call can keep things across its waits (how much of a
  * write is sent, a connection under way). Starts NULL; when the call ends,
  * `free_fn` is called on what's there.

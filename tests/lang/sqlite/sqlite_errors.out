@@ -15,6 +15,8 @@ ValueError: sqlite: the statement has 1 parameter but 2 were given
 ValueError: sqlite: the statement has 0 parameters but 1 were given
 ValueError: sqlite: no value for :id
 ValueError: sqlite: the statement has no parameter named extra
+ValueError: sqlite: the statement has no parameter named b
+ValueError: sqlite: a parameter's name has a zero byte
 ValueError: sqlite: the statement has ? parameters; give their values as a list, or name them (:name) to use a map
 ValueError: sqlite: parameter 1 is a list; a parameter is an int, float, str, bool or none
 ValueError: sqlite: parameter 1 is a map; a parameter is an int, float, str, bool or none

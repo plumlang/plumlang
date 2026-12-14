@@ -1,4 +1,4 @@
 <stdlib sqlite>:104: SqlError: sqlite.execute: NOT NULL constraint failed: t.x
   in _execute, line 104 of <stdlib sqlite>
-  in Database.execute, line 158 of <stdlib sqlite>
+  in Database.execute, line 157 of <stdlib sqlite>
   in <main>, line 6

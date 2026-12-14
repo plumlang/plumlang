@@ -1,0 +1,8 @@
+failing: fails later
+writer committed
+writer
+good
+plain inserted
+plain, writer
+good: sqlite.execute: another task's transaction on this connection is still open after 0.05 seconds
+0

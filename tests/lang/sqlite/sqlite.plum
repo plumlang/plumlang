@@ -80,6 +80,10 @@ drop(db.query_value("SELECT round(sqrt(16.0))"))
 drop(db.query_one("SELECT 1 AS x, 2 AS x"))
 drop(db.query_one("SELECT 1 AS a, 2 AS b"))
 
+# One key for :a and $a; a list gives named parameters by position too
+drop(db.query_one("SELECT :a AS x, $a AS y", {"a": 1}))
+drop(db.query_one("SELECT :a AS x, :b AS y", [1, 2]))
+
 db.close()
 db.close()
 drop("closed")
