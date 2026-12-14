@@ -63,6 +63,11 @@ branch manager_of(path: str) -> Manager? {
     if lower.contains("/microsoft/winget/") {
         return Manager("winget", "winget upgrade Elixpo.Plumlang")
     }
+    # The Chocolatey package unzips plum into its lib folder; the shim on
+    # PATH starts that copy, so the running binary is the one in lib.
+    if lower.contains("/chocolatey/lib/plum/") {
+        return Manager("Chocolatey", "choco upgrade plum")
+    }
     if lower.contains("/scoop/apps/") {
         return Manager("Scoop", "scoop update plum")
     }

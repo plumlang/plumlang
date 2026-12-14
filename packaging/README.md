@@ -19,6 +19,7 @@ LicenseRef-Plumlang-Commercial-1.0`.
 |---|---|---|---|
 | `homebrew/` | Homebrew tap `plumlang/tap` | The release workflow's `homebrew` job | Each release |
 | `winget/` | winget `Elixpo.Plumlang` | The release workflow's `winget` job | Each release |
+| `chocolatey/` | Chocolatey `plum` | The release workflow's `chocolatey` job, then the community repository's moderation (below) | Each release |
 | `npm/` | npm `@plumlang/plumlang` | `.github/workflows/npm.yml` | Each release |
 | `aur/` | AUR `plum-bin` | Pushed by hand (below) | By hand, each release |
 | `scoop/` | Scoop | The Extras bucket, once it accepts Plumlang (below) | Scoop's `checkver` / `autoupdate` |
@@ -27,6 +28,48 @@ LicenseRef-Plumlang-Commercial-1.0`.
 | `docker/` | Docker Hub `elixpo/plumlang`, GHCR `ghcr.io/plumlang/plum` | `.github/workflows/docker.yml`, after each release | Each release |
 | `nix/` | nixpkgs `plum` | NixOS/nixpkgs#592489 (approved, waiting for a merge) | nixpkgs' update bot |
 | [asdf-plumlang](https://github.com/plumlang/asdf-plumlang) | asdf and mise plugin `plumlang` | Its own repository; the asdf-vm/asdf-plugins short name is requested by pull request | Reads the release tags, no update needed |
+
+## Chocolatey
+
+`chocolatey/plum.nuspec.in` and `chocolatey/tools/chocolateyinstall.ps1.in`
+become the `plum` package on the
+[Chocolatey community repository](https://community.chocolatey.org). The
+package holds no binary: its install script downloads the release zip from
+GitHub over HTTPS, checks it against the SHA-256 from `SHA256SUMS`, and
+unzips it into the package folder; Chocolatey puts a `plum` shim on the
+PATH, and removes both on `choco uninstall plum`, so there is no uninstall
+script. Windows on ARM gets the native `windows-arm64` build (the script
+reads the machine's architecture from the registry, so an x64-emulated
+PowerShell still picks arm64); other 64-bit Windows gets `windows-x86_64`.
+32-bit Windows isn't supported, and Chocolatey says so if asked for it
+(`--x86`). The licence (`LICENSE`, `LICENSES/`) comes in the zip, next to
+`plum.exe`. `plum upgrade` sees a Chocolatey install and points to
+`choco upgrade plum`.
+
+The release workflow tests the package before publishing (the Windows
+`install` job packs it, installs it from the new builds, runs `plum` and
+uninstalls it), then the `chocolatey` job packs it again from the release
+and pushes it when the `CHOCOLATEY_API_KEY` secret is set. The `.nupkg` is
+attached to the run as the `chocolatey` artifact either way. To pack or
+push it by hand, on Windows with Chocolatey installed:
+
+```powershell
+gh release download vX.Y.Z -R plumlang/plumlang -p SHA256SUMS -D out
+sh tools/release/packaging.sh X.Y.Z out/SHA256SUMS out    # Git Bash
+choco pack out\chocolatey\plum\plum.nuspec --output-directory out
+choco install plum --source out -y                        # try it
+choco push out\plum.X.Y.Z.nupkg --source https://push.chocolatey.org/ --api-key KEY
+```
+
+Every pushed version goes through the community repository's
+[moderation](https://docs.chocolatey.org/en-us/community-repository/moderation/):
+the package validator checks the metadata and scripts, the verifier
+installs and uninstalls it on a clean Windows machine, and for a new
+package a moderator reviews it before it is listed. Messages come by email
+to the account that pushed it. To fix a version that was sent back, push
+the exact same version again. The Chocolatey team can later mark the
+package as trusted; then a version is approved as soon as the automated
+checks pass.
 
 ## AUR: `plum-bin`
 
