@@ -749,7 +749,11 @@ static void walk_stmt(Walk *w, const PlumStmt *s) {
         walk_stmt(w, s->as.if_.otherwise);
         break;
     case PLUM_STMT_WHILE:
+        if (s->as.while_.name != NULL) {
+            visit_name(w, OCC_SYMBOL, s->as.while_.name, start, end, s->symbol, NULL, NULL);
+        }
         walk_expr(w, s->as.while_.cond);
+        walk_expr(w, s->as.while_.value);
         walk_stmt(w, s->as.while_.body);
         break;
     case PLUM_STMT_FOR: {
@@ -2249,6 +2253,10 @@ static void scope_stmt(Items *items, const PlumLspAnalysis *a, const PlumStmt *s
         scope_stmt(items, a, s->as.if_.otherwise, offset, depth + 1);
         break;
     case PLUM_STMT_WHILE:
+        if (s->as.while_.name != NULL && s->as.while_.body != NULL &&
+            contains(s->as.while_.body->span, offset)) {
+            add_symbol(items, a, s->symbol); /* while plant x = ... */
+        }
         scope_stmt(items, a, s->as.while_.body, offset, depth + 1);
         break;
     case PLUM_STMT_FOR:

@@ -57,6 +57,10 @@ typedef struct Fmt {
     size_t line_start; /* where the line being written starts in out */
     bool line_open;    /* something is on it (its indentation, at least) */
     int indent;
+    /* A method chain whose links the source starts on lines of their own,
+     * `xs\n    .map(f)`, keeps them there, one level in (spec 2.3). */
+    bool spine;        /* the expression about to be written is a link's object */
+    bool chain_bumped; /* the chain being written has raised the indent */
 } Fmt;
 
 /* ------------------------------------------------------------------ */
@@ -132,6 +136,9 @@ static size_t inner_first(const Fmt *f, const PlumExpr *e) {
     case PLUM_EXPR_BINARY:
         return outer_first(f, e->as.binary.left);
     case PLUM_EXPR_RANGE:
+        if (e->as.range.low == NULL) {
+            return token_at(f, e->span.offset); /* xs[..3] starts at its '..' */
+        }
         return outer_first(f, e->as.range.low);
     case PLUM_EXPR_IS:
     case PLUM_EXPR_AS:
@@ -152,6 +159,9 @@ static size_t inner_last(const Fmt *f, const PlumExpr *e) {
     case PLUM_EXPR_BINARY:
         return outer_last(f, e->as.binary.right);
     case PLUM_EXPR_RANGE:
+        if (e->as.range.step == NULL && e->as.range.high == NULL) {
+            return token_before(f, span_end(e->span)); /* xs[1..] ends at its '..' */
+        }
         return outer_last(f, e->as.range.step != NULL ? e->as.range.step : e->as.range.high);
     case PLUM_EXPR_UNARY:
         return outer_last(f, e->as.unary.operand);
@@ -482,6 +492,8 @@ typedef struct Items {
 } Items;
 
 static void expr(Fmt *f, const PlumExpr *e);
+static void link_object(Fmt *f, const PlumExpr *e);
+static void link_break(Fmt *f, const PlumExpr *object);
 static void expr_skip(Fmt *f, const PlumExpr *e, int skip);
 static void stmt(Fmt *f, const PlumStmt *s);
 static void block(Fmt *f, const PlumStmt *b);
@@ -881,9 +893,13 @@ static void expr_bare(Fmt *f, const PlumExpr *e) {
         expr(f, e->as.binary.right);
         break;
     case PLUM_EXPR_RANGE:
-        expr(f, e->as.range.low);
+        if (e->as.range.low != NULL) {
+            expr(f, e->as.range.low);
+        }
         put(f, e->as.range.inclusive ? "..=" : "..");
-        expr(f, e->as.range.high);
+        if (e->as.range.high != NULL) {
+            expr(f, e->as.range.high); /* xs[1..] has none */
+        }
         if (e->as.range.step != NULL) {
             put(f, " step ");
             expr(f, e->as.range.step);
@@ -896,14 +912,14 @@ static void expr_bare(Fmt *f, const PlumExpr *e) {
         type(f, e->as.cast.type);
         break;
     case PLUM_EXPR_CALL: {
-        expr(f, e->as.call.callee);
+        link_object(f, e->as.call.callee);
         Items it = {ITEM_ARG, e->as.call.args, e->as.call.arg_count};
         items(f, &it, outer_last(f, e->as.call.callee) + 1, token_before(f, span_end(e->span)),
               false, true);
         break;
     }
     case PLUM_EXPR_INDEX:
-        expr(f, e->as.index.object);
+        link_object(f, e->as.index.object);
         put(f, "[");
         if (e->as.index.type != NULL) {
             type(f, e->as.index.type);
@@ -913,7 +929,8 @@ static void expr_bare(Fmt *f, const PlumExpr *e) {
         put(f, "]");
         break;
     case PLUM_EXPR_FIELD:
-        expr(f, e->as.field.object);
+        link_object(f, e->as.field.object);
+        link_break(f, e->as.field.object);
         put(f, e->as.field.optional ? "?." : ".");
         put(f, e->as.field.name);
         break;
@@ -998,6 +1015,14 @@ static void expr_bare(Fmt *f, const PlumExpr *e) {
 static void expr_skip(Fmt *f, const PlumExpr *e, int skip) {
     size_t first;
     size_t last;
+    /* An expression that isn't the object of a chain link starts a chain
+     * of its own: the arguments of a call in a chain, say. */
+    bool on_spine = f->spine;
+    bool outer_bumped = f->chain_bumped;
+    f->spine = false;
+    if (!on_spine) {
+        f->chain_bumped = false;
+    }
     bool parens = extent(f, e, skip, &first, &last);
     if (parens) {
         put(f, "(");
@@ -1007,6 +1032,36 @@ static void expr_skip(Fmt *f, const PlumExpr *e, int skip) {
         put(f, ")");
     }
     reach(f, token_end(f, last));
+    if (!on_spine) {
+        if (f->chain_bumped) {
+            f->indent--;
+        }
+        f->chain_bumped = outer_bumped;
+    }
+}
+
+/* The object of a chain link: `xs` in `xs.map(f)`, `xs[0]`, `f(x)`. */
+static void link_object(Fmt *f, const PlumExpr *e) {
+    f->spine = true;
+    expr(f, e);
+}
+
+/* Before a link's `.` or `?.`: a new line, one level in, if the source
+ * starts the link on a line of its own. */
+static void link_break(Fmt *f, const PlumExpr *object) {
+    size_t dot = outer_last(f, object) + 1;
+    if (dot >= f->token_count || dot == 0 ||
+        (f->tokens[dot].kind != PLUM_TOK_DOT && f->tokens[dot].kind != PLUM_TOK_QUESTION_DOT) ||
+        first_line(f, dot) <= last_line(f, dot - 1)) {
+        return;
+    }
+    end_line(f);
+    if (!f->chain_bumped) {
+        f->indent++;
+        f->chain_bumped = true;
+    }
+    uint32_t prev = 0;
+    leading_comments(f, f->tokens[dot].span.offset, &prev);
 }
 
 static void expr(Fmt *f, const PlumExpr *e) {
@@ -1241,7 +1296,14 @@ static void stmt(Fmt *f, const PlumStmt *s) {
         break;
     case PLUM_STMT_WHILE:
         put(f, "while ");
-        expr(f, s->as.while_.cond);
+        if (s->as.while_.name != NULL) {
+            put(f, "plant ");
+            put(f, s->as.while_.name);
+            put(f, " = ");
+            expr(f, s->as.while_.value);
+        } else {
+            expr(f, s->as.while_.cond);
+        }
         put(f, " ");
         block(f, s->as.while_.body);
         break;

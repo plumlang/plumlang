@@ -734,9 +734,11 @@ static bool call_builtin(VM *vm, PlumBuiltin id, int argc) {
         break;
     case PLUM_BUILTIN_SET: {
         PlumTable *s = plum_table_new(true, vm->seed);
-        PlumList *items = plum_as_list(args[0]);
-        for (size_t i = 0; i < items->len; i++) {
-            plum_table_put(s, plum_retain(items->items[i]), plum_none());
+        if (argc > 0) { /* set() and set[T]() are empty */
+            PlumList *items = plum_as_list(args[0]);
+            for (size_t i = 0; i < items->len; i++) {
+                plum_table_put(s, plum_retain(items->items[i]), plum_none());
+            }
         }
         result = plum_obj(&s->obj);
         break;
@@ -3570,15 +3572,24 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             break;
         }
         case PLUM_OP_SLICE: {
-            uint16_t inclusive = READ_U16();
+            uint16_t flags = READ_U16();
+            bool inclusive = (flags & 1) != 0;
             int64_t hi = pop_int(vm);
             int64_t lo = pop_int(vm);
             PlumValue v = pop(vm);
             bool text = plum_is_obj(v, PLUM_OBJ_STRING);
             size_t size = text ? plum_string_length(plum_as_string(v)) : plum_as_list(v)->len;
+            if ((flags & 2) != 0) {
+                hi = (int64_t)size; /* xs[1..]: to the end */
+            }
             int64_t end = inclusive ? hi + (hi < INT64_MAX) : hi;
             if (lo < 0 || lo > end || (uint64_t)end > size || (inclusive && hi == INT64_MAX)) {
                 plum_release(v);
+                if ((flags & 2) != 0) { /* no buffer here: it would slow the whole loop */
+                    FAIL(PLUM_ERROR_INDEX, "slice %lld.. is out of range for a %s of %zu %s%s",
+                         (long long)lo, text ? "string" : "list", size, text ? "character" : "item",
+                         size == 1 ? "" : "s");
+                }
                 FAIL(PLUM_ERROR_INDEX, "slice %lld..%s%lld is out of range for a %s of %zu %s%s",
                      (long long)lo, inclusive ? "=" : "", (long long)hi, text ? "string" : "list",
                      size, text ? "character" : "item", size == 1 ? "" : "s");

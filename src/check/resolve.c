@@ -948,6 +948,18 @@ static void resolve_stmt(Resolver *r, PlumStmt *s) {
         break;
     }
     case PLUM_STMT_WHILE:
+        if (s->as.while_.name != NULL) {
+            /* while plant x = value: x is new each time round */
+            resolve_expr(r, s->as.while_.value);
+            Scope scope;
+            push(r, &scope, SCOPE_BLOCK);
+            PlumSymbol *sym = new_symbol(r, PLUM_SYM_BINDING, s->as.while_.name, s->span, s);
+            declare(r, sym);
+            s->symbol = sym;
+            resolve_block(r, s->as.while_.body);
+            pop(r);
+            break;
+        }
         resolve_expr(r, s->as.while_.cond);
         resolve_block(r, s->as.while_.body);
         break;

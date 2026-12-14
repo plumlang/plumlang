@@ -145,6 +145,23 @@ The operator goes at the end of the line, not the start of the next one: a
 line that starts with `+` is a new statement, and `+ tax` on its own is an
 error (E0201).
 
+The one exception is a method chain: a line that starts with `.name` or
+`?.name` continues the line before it, past any blank or comment lines in
+between, so each link of a long chain can have a line of its own:
+
+```plum
+plant total = orders
+    .filter((o) => o.paid)
+    .map((o) => o.amount)
+    .sum()
+```
+
+*Why only `.`.* A line can't begin a statement with `.` followed by a name,
+so reading it as a continuation never changes what a program meant, and
+it is how chains are written in Kotlin, Swift, Rust and JavaScript. A line
+starting with `-` or `+` could be a new statement, so those stay at the end
+of the line.
+
 A trailing comma is allowed in every list of items.
 
 ### 2.4 Identifiers
@@ -424,14 +441,20 @@ a narrowed name can't be none when it is read.
 |---|---|---|
 | `list[T]` | `[1, 2, 3]`, `[]`, `[x].repeat(n)`, `list(a..b)` | Ordered, growable. Index from 0 |
 | `map[K, V]` | `{"a": 1}`, `{:}` | Keys are `int`, `str`, `bool`, `byte`, a `kind`, or a tuple of them (3.8); insertion order is kept |
-| `set[T]` | `set([1, 2])` | Unique values, insertion order kept |
+| `set[T]` | `set([1, 2])`, `set()`, `set[int]()` | Unique values, insertion order kept |
 
-The empty literals `[]` and `{:}` need a type from context:
+The empty literals `[]` and `{:}`, and the empty set `set()`, need a type
+from context; `set[T]()` says it:
 
 ```plum
 plant names: list[str] = []
 plant ages: map[str, int] = {:}
+plant seen: set[str] = set()
+plant ids = set[int]()             # the same, with the type written
 ```
+
+Without one, they are E0409. `set[T]()` takes no arguments, like
+`Channel[T]()` (12.3); `set(xs)` is a set of a list's items.
 
 Reading a list out of bounds, or a missing map key with `m[k]`, is a
 runtime error; `m.get(k)` returns `V?` instead.
@@ -801,9 +824,15 @@ passed:
 for i in 0..5 { }          # 0 1 2 3 4
 plant middle = items[1..3] # a new list of items 1 and 2
 plant word = text[0..5]    # characters 0 to 4
+plant rest = items[1..]    # from item 1 to the end
+plant head = text[..3]     # characters 0 to 2
 if age in 13..=19 { }      # 13 <= age and age <= 19
 plant indexes = list(0..5) # [0, 1, 2, 3, 4]
 ```
+
+A slice may leave out an end: `xs[a..]` goes to the end, as
+`xs[a..len(xs)]` does, and `xs[..b]` and `xs[..=b]` start at 0. Only a
+slice may; a range anywhere else needs both ends (E0418).
 
 A range counts up by 1. In a `for` loop or `list(...)` it can take a
 step, an `int` written after `step`, to skip or to count down; the end is
@@ -907,6 +936,20 @@ while n > 0 {
     n -= 3
 }
 ```
+
+`while plant name = value` computes `value`, an optional, before each time
+round, and runs the body with `name` holding it until it is none, as
+`if plant` (3.3) does once:
+
+```plum
+while plant line = ask() {         # until the end of input
+    drop(line.upper())
+}
+```
+
+The name is new each time round, so a lambda in the body keeps the value
+of its own time round. A `value` that is never none is E0408: the loop
+could only end with `break`, which `while good` says better.
 
 ### 5.5 for
 
@@ -2438,6 +2481,9 @@ The layout:
   several lines gets one item per line, with a trailing comma (kind cases
   go without); one on a single line stays on one line. An `if` expression
   over several lines puts each branch on lines of its own;
+- a method chain whose links the source starts on lines of their own
+  (`.map(f)` at the start of a line, 2.3) keeps each such link on a line
+  of its own, one level in; other continued lines are joined;
 - a `match` the source writes on one line stays on one line, as
   `match x { a => 1, b => 2 }` (no trailing comma), if no arm's body is a
   block, no comment is inside it, and its line, up to the closing `}`, is

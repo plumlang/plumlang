@@ -1,0 +1,13 @@
+# A slice may leave out an end: xs[1..] to the end, xs[..3] from the
+# start (spec 4.11, #276).
+plant xs = [10, 20, 30, 40]
+drop(xs[1..], xs[..2], xs[..=1], xs[4..], xs[..0], xs[0..])
+plant word = "héllo"
+drop(word[1..], word[..2], word[..=0])
+plant from = 2
+drop(xs[from..], xs[..from + 1], xs[len(xs) - 1..])
+try {
+    drop(xs[5..])
+} catch e: IndexError {
+    drop(e.message)
+}

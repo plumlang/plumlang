@@ -23,6 +23,7 @@ typedef struct Checker {
     PlumSymbol *self_tree;    /* the tree whose method is being checked */
     const PlumExpr *range_ok; /* the one range expression allowed right now */
     const PlumExpr *step_ok;  /* the one range that may have a step: a for loop's, list(...)'s */
+    const PlumExpr *slice_ok; /* the one range that may leave out an end: a slice's, xs[1..] */
     const PlumExpr *echoed;   /* the REPL prints this statement's value: it is used */
     PlumTy *num_list;         /* list[num] in a native signature: a list of any numbers */
     struct Returns *returns;  /* a block lambda whose result comes from its returns, or NULL */
@@ -1064,9 +1065,23 @@ static PlumTy *call_builtin_func(Checker *c, PlumExpr *call, const char *name) {
 }
 
 /* int(x), float(x), str(x), byte(x), set(list) */
-static PlumTy *call_conversion(Checker *c, PlumExpr *call, PlumSymbol *type) {
+static PlumTy *call_conversion(Checker *c, PlumExpr *call, PlumSymbol *type, PlumTy *expected) {
     const char *name = type->name;
     size_t n = call->as.call.arg_count;
+    if (strcmp(name, "set") == 0 && n == 0) {
+        /* set(): an empty set, its type from context like [] (spec 3.4) */
+        if (expected != NULL && expected->kind == PLUM_TY_SET) {
+            return expected;
+        }
+        if (expected != NULL && expected->kind == PLUM_TY_OPTIONAL &&
+            expected->as.elem->kind == PLUM_TY_SET) {
+            return expected->as.elem;
+        }
+        plum_diag_error(c->diags, call->span, "E0409",
+                        "can't tell what this empty set holds; give the type, like 'plant s: "
+                        "set[int] = set()', or write set[int]()");
+        return c->t.error;
+    }
     if (n != 1 || call->as.call.args[0].name != NULL) {
         plum_diag_error(c->diags, call->span, "E0406", "%s() takes 1 argument", name);
         args_loose(c, call);
@@ -1091,7 +1106,11 @@ static PlumTy *call_conversion(Checker *c, PlumExpr *call, PlumSymbol *type) {
         check_expr(c, arg, NULL);
         return plum_ty_wrap(&c->t, PLUM_TY_LIST, c->t.integer);
     }
-    PlumTy *t = check_expr(c, arg, NULL);
+    PlumTy *want = NULL; /* set([]) takes its item type from context */
+    if (strcmp(name, "set") == 0 && expected != NULL && expected->kind == PLUM_TY_SET) {
+        want = plum_ty_wrap(&c->t, PLUM_TY_LIST, expected->as.elem);
+    }
+    PlumTy *t = check_expr(c, arg, want);
     if (strcmp(name, "set") == 0) {
         if (t->kind == PLUM_TY_LIST) {
             return plum_ty_wrap(&c->t, PLUM_TY_SET, t->as.elem);
@@ -1388,7 +1407,30 @@ static bool optional_call(Checker *c, const PlumExpr *callee) {
     return true;
 }
 
-static PlumTy *check_call(Checker *c, PlumExpr *e) {
+/* A type written where an expression goes, `int` or `list[str]` in
+ * `set[int]()`. */
+static PlumTy *type_from_expr(Checker *c, const PlumExpr *e) {
+    if (e->kind == PLUM_EXPR_NAME && e->symbol != NULL) {
+        return named_type(c, e->symbol, NULL, 0, e->span);
+    }
+    if (e->kind == PLUM_EXPR_INDEX && e->as.index.object->kind == PLUM_EXPR_NAME &&
+        e->as.index.object->symbol != NULL) {
+        PlumTy *arg = type_from_expr(c, e->as.index.index);
+        return named_type(c, e->as.index.object->symbol, &arg, 1, e->span);
+    }
+    if (e->kind == PLUM_EXPR_TUPLE && e->as.list.count >= 2) {
+        size_t n = e->as.list.count;
+        PlumTy **items = plum_arena_alloc_zeroed(c->arena, n * sizeof(PlumTy *));
+        for (size_t i = 0; i < n; i++) {
+            items[i] = type_from_expr(c, e->as.list.items[i]);
+        }
+        return plum_ty_tuple(&c->t, items, n);
+    }
+    plum_diag_error(c->diags, e->span, "E0414", "write a type here, like set[int]() or set[str]()");
+    return c->t.error;
+}
+
+static PlumTy *check_call(Checker *c, PlumExpr *e, PlumTy *expected) {
     PlumExpr *callee = e->as.call.callee;
     PlumSymbol *sym = callee->kind == PLUM_EXPR_NAME ? callee->symbol : NULL;
     char a[TYBUF];
@@ -1404,7 +1446,7 @@ static PlumTy *check_call(Checker *c, PlumExpr *e) {
             return call_builtin_func(c, e, sym->name);
         case PLUM_SYM_BUILTIN_TYPE:
             callee->ty = c->t.unknown;
-            return call_conversion(c, e, sym);
+            return call_conversion(c, e, sym, expected);
         case PLUM_SYM_TREE:
             callee->ty = c->t.unknown;
             return call_constructor(c, e, sym);
@@ -1419,6 +1461,29 @@ static PlumTy *check_call(Checker *c, PlumExpr *e) {
         default:
             break;
         }
+    }
+
+    /* set[int](): an empty set of that type */
+    if (callee->kind == PLUM_EXPR_INDEX && callee->as.index.object->kind == PLUM_EXPR_NAME &&
+        callee->as.index.object->symbol != NULL &&
+        callee->as.index.object->symbol->kind == PLUM_SYM_BUILTIN_TYPE &&
+        strcmp(callee->as.index.object->symbol->name, "set") == 0) {
+        PlumTy *elem = type_from_expr(c, callee->as.index.index);
+        callee->ty = c->t.unknown;
+        if (e->as.call.arg_count > 0) {
+            plum_diag_error(c->diags, e->span, "E0406",
+                            "set[T]() makes an empty set and takes no arguments; for a set of a "
+                            "list's items write set(xs)");
+            args_loose(c, e);
+        }
+        if (!plum_ty_is_loose(elem) && !plum_ty_hashable(elem)) {
+            char held[TYBUF];
+            plum_diag_error(c->diags, callee->as.index.index->span, "E0414",
+                            "a set can't hold %s; its items are int, str, bool, byte, a kind, or "
+                            "a tuple of them",
+                            tx(elem, held));
+        }
+        return plum_ty_wrap(&c->t, PLUM_TY_SET, elem);
     }
 
     /* Channel[int]() */
@@ -2604,6 +2669,7 @@ static PlumTy *check_index(Checker *c, PlumExpr *e) {
     PlumExpr *idx = e->as.index.index;
     bool slice = idx->kind == PLUM_EXPR_RANGE;
     c->range_ok = idx;
+    c->slice_ok = idx;
     PlumTy *i = check_expr(c, idx, NULL);
     if (plum_ty_is_loose(obj)) {
         return c->t.unknown;
@@ -2613,8 +2679,12 @@ static PlumTy *check_index(Checker *c, PlumExpr *e) {
     case PLUM_TY_LIST:
     case PLUM_TY_STR:
         if (slice) {
-            check_not_negative(c, idx->as.range.low, obj);
-            check_not_negative(c, idx->as.range.high, obj);
+            if (idx->as.range.low != NULL) {
+                check_not_negative(c, idx->as.range.low, obj);
+            }
+            if (idx->as.range.high != NULL) {
+                check_not_negative(c, idx->as.range.high, obj);
+            }
             return obj;
         }
         check_not_negative(c, idx, obj);
@@ -3108,7 +3178,12 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
         t = check_binary(c, e);
         break;
     case PLUM_EXPR_RANGE: {
-        if (e != c->range_ok) {
+        bool open_ended = e->as.range.low == NULL || e->as.range.high == NULL;
+        if (open_ended && e != c->slice_ok) {
+            plum_diag_error(c->diags, e->span, "E0418",
+                            "only a slice can leave out an end of its range, like xs[1..] or "
+                            "xs[..3]; a range anywhere else needs both");
+        } else if (e != c->range_ok) {
             plum_diag_error(c->diags, e->span, "E0418",
                             "a range can only be used in a for loop, a slice, with 'in', as a "
                             "match pattern or in list(...); it isn't a value of its own");
@@ -3118,8 +3193,10 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
          * second for its step */
         bool counts = e == c->step_ok;
         bool step_ok = counts || e != c->range_ok;
-        PlumTy *lo = check_expr(c, e->as.range.low, c->t.integer);
-        PlumTy *hi = check_expr(c, e->as.range.high, c->t.integer);
+        PlumTy *lo =
+            e->as.range.low != NULL ? check_expr(c, e->as.range.low, c->t.integer) : c->t.integer;
+        PlumTy *hi =
+            e->as.range.high != NULL ? check_expr(c, e->as.range.high, c->t.integer) : c->t.integer;
         if ((!plum_ty_is_loose(lo) && !is_int_like(lo)) ||
             (!plum_ty_is_loose(hi) && !is_int_like(hi))) {
             char b[TYBUF];
@@ -3153,7 +3230,7 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
         break;
     }
     case PLUM_EXPR_CALL:
-        t = check_call(c, e);
+        t = check_call(c, e, expected);
         break;
     case PLUM_EXPR_INDEX:
         t = check_index(c, e);
@@ -3797,6 +3874,27 @@ static void check_stmt(Checker *c, PlumStmt *s) {
         break;
     }
     case PLUM_STMT_WHILE:
+        if (s->as.while_.name != NULL) {
+            /* while plant x = value: x is the value's T while it isn't none */
+            PlumTy *t = check_expr(c, s->as.while_.value, NULL);
+            PlumTy *inner = c->t.error;
+            if (t->kind == PLUM_TY_OPTIONAL) {
+                inner = t->as.elem;
+            } else if (!plum_ty_is_loose(t)) {
+                char a[TYBUF];
+                plum_diag_error(c->diags, s->as.while_.value->span, "E0408",
+                                "'while plant' unwraps a value that may be none, but this is "
+                                "always %s, so the loop would never end; use 'while good' and "
+                                "'break'",
+                                tx(t, a));
+                inner = t;
+            }
+            if (s->symbol != NULL) {
+                s->symbol->ty = inner;
+            }
+            check_stmt(c, s->as.while_.body);
+            break;
+        }
         expect_bool(c, s->as.while_.cond, "the condition of 'while'");
         check_stmt(c, s->as.while_.body);
         break;

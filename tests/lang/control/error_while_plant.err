@@ -1,0 +1,7 @@
+tests/lang/control/error_while_plant.plum:3:17: error[E0408]: 'while plant' unwraps a value that may be none, but this is always int, so the loop would never end; use 'while good' and 'break'
+3 | while plant x = n {
+  |                 ^
+tests/lang/control/error_while_plant.plum:6:17: error[E0408]: 'while plant' unwraps a value that may be none, but this is always int, so the loop would never end; use 'while good' and 'break'
+6 | while plant y = len("abc") {
+  |                 ^~~~~~~~~~
+2 errors
