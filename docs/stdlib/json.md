@@ -38,8 +38,17 @@ How JSON and Plumlang values match:
 | an array | `list[Json]` |
 | an object | `map[str, Json]`, keys in their order |
 
-Writing also takes sets (as arrays) and tree objects (as objects of their
-fields; a weak field is written as what it refers to, or null).
+Writing also takes sets and tuples (as arrays) and tree objects (as
+objects of their fields; a weak field is written as what it refers to, or
+null).
+
+Reading gives a `Json`, never a tuple: build the tuple from the array's
+items, with a default for each in case the JSON isn't what you expect:
+
+```plum
+plant v = json.parse("[3, \"three\"]")
+plant pair = (v.at(0).int() ?? 0, v.at(1).str() ?? "")
+```
 
 JSON `null` is `none`, so a `Json` that is null and a missing value are
 the same to `??`, `?.` and `if plant`. In particular `try json.parse(text)`
