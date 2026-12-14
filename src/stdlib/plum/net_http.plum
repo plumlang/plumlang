@@ -158,6 +158,7 @@ branch status(code: int, message: str = "") -> Response {
 # Names given more than once
 # ------------------------------------------------------------------
 
+## Internal: not part of the API, and it may change in any release.
 ## Every value of a name: the earlier ones, then the last.
 branch all_values(last: map[str, str], earlier: map[str, list[str]], name: str) -> list[str] {
     if plant value = last.get(name) {
@@ -168,6 +169,7 @@ branch all_values(last: map[str, str], earlier: map[str, list[str]], name: str) 
     return []
 }
 
+## Internal: not part of the API, and it may change in any release.
 ## Names and their values as they arrive: the last value of each name, and
 ## the earlier values of a name given more than once.
 tree Fields {
@@ -191,6 +193,7 @@ tree Fields {
 # Checking what is sent
 # ------------------------------------------------------------------
 
+## Internal: not part of the API, and it may change in any release.
 ## The characters besides letters and digits that a token may hold.
 root TOKEN_EXTRA = "!#$%&'*+-.^_`|~"
 
@@ -226,6 +229,7 @@ branch check_header(name: str, value: str) {
     }
 }
 
+## Internal: not part of the API, and it may change in any release.
 ## `check_header` on every header and every earlier value of a repeated one.
 branch check_headers(headers: map[str, str], repeated: map[str, list[str]]) {
     for name, value in headers {
@@ -240,6 +244,7 @@ branch check_headers(headers: map[str, str], repeated: map[str, list[str]]) {
 # Reading and writing the protocol
 # ------------------------------------------------------------------
 
+## Internal: not part of the API, and it may change in any release.
 ## "a=1&b=two&a=3" with %XX and + decoded: the last value of each key, and
 ## the earlier ones of a key given more than once.
 branch parse_query_fields(text: str) -> Fields {
@@ -262,6 +267,7 @@ branch parse_query_fields(text: str) -> Fields {
 ## has its last value.
 branch parse_query(text: str) -> map[str, str] => parse_query_fields(text).last
 
+## Internal: not part of the API, and it may change in any release.
 ## Header lines up to the empty one; none if the connection ends first.
 branch read_headers(conn: Connection, timeout: float) -> Fields? {
     plant headers = Fields()
@@ -285,6 +291,7 @@ branch read_headers(conn: Connection, timeout: float) -> Fields? {
     }
 }
 
+## Internal: not part of the API, and it may change in any release.
 ## Exactly `size` bytes of body.
 branch read_exactly(conn: Connection, size: int, timeout: float) -> str {
     if size > MAX_BODY {
@@ -304,6 +311,7 @@ branch read_exactly(conn: Connection, size: int, timeout: float) -> str {
     return parts.join()
 }
 
+## Internal: not part of the API, and it may change in any release.
 ## A body sent in chunks: each a hex size line, the bytes, and a line break.
 branch read_chunked(conn: Connection, timeout: float) -> str {
     plant parts: list[str] = []
@@ -336,6 +344,7 @@ branch read_chunked(conn: Connection, timeout: float) -> str {
     }
 }
 
+## Internal: not part of the API, and it may change in any release.
 ## A message's body from `conn`: chunked, as long as its content-length says, or, with `to_end`, up to the end of the connection.
 branch read_body(conn: Connection, headers: map[str, str], timeout: float, to_end: bool) -> str {
     if (headers.get("transfer-encoding") ?? "").lower().contains("chunked") {
@@ -361,6 +370,7 @@ branch read_body(conn: Connection, headers: map[str, str], timeout: float, to_en
     return parts.join()
 }
 
+## Internal: not part of the API, and it may change in any release.
 ## Each header a line, a repeated one a line per value; a ValueError (and
 ## nothing sent) if a name or value could split the message. A message
 ## without a body (a 101) can leave out its content-length.
@@ -392,6 +402,7 @@ branch write_message(
 # The server
 # ------------------------------------------------------------------
 
+## Internal: not part of the API, and it may change in any release.
 ## A route of a server: the method, the pattern split at /, and its handler.
 tree Route {
     ## The method in capitals.
@@ -402,6 +413,7 @@ tree Route {
     handler: (Request) -> Response
 }
 
+## Internal: not part of the API, and it may change in any release.
 ## The pattern /users/:id against /users/7: the params, or none.
 branch match_route(parts: list[str], path: str) -> map[str, str]? {
     plant given = path.split("/")
@@ -420,6 +432,7 @@ branch match_route(parts: list[str], path: str) -> map[str, str]? {
     return params
 }
 
+## Internal: not part of the API, and it may change in any release.
 ## The content type for a file name's extension (text/css for .css), or application/octet-stream.
 branch content_type(path: str) -> str {
     plant dot = path.split(".")
@@ -442,12 +455,16 @@ branch content_type(path: str) -> str {
 
 ## An HTTP server: routes, middleware and static directories. Make one with `server()`.
 tree Server {
+    ## Internal: not part of the API, and it may change in any release.
     ## The routes, in the order they were added; the first that matches answers.
     routes: list[Route] = []
+    ## Internal: not part of the API, and it may change in any release.
     ## The middleware, in the order `use` added it; the first runs outermost.
     middleware: list[(Request, (Request) -> Response) -> Response] = []
+    ## Internal: not part of the API, and it may change in any release.
     ## The prefixes `static` serves, beside their directories in `static_dirs`.
     static_prefixes: list[str] = []
+    ## Internal: not part of the API, and it may change in any release.
     ## The directories `static` serves.
     static_dirs: list[str] = []
     ## Print handlers' errors to standard error (the default).
@@ -530,6 +547,7 @@ tree Server {
         return res
     }
 
+    ## Internal: not part of the API, and it may change in any release.
     ## The routes' response; a handler's error is a 500 that the middleware
     ## sees, with the error in its `error` field.
     branch dispatch_or_500(req: Request) -> Response {
@@ -540,6 +558,7 @@ tree Server {
         }
     }
 
+    ## Internal: not part of the API, and it may change in any release.
     ## The 500 for a handler's error `e`, which it logs when `log_errors` is on.
     branch failed(req: Request, e: Error) -> Response {
         if self.log_errors {
@@ -550,6 +569,7 @@ tree Server {
         return res
     }
 
+    ## Internal: not part of the API, and it may change in any release.
     ## The routes' response, or a static file: 404 if no route matches the path, 405 if one does with another method.
     branch dispatch(req: Request) -> Response {
         plant allowed = bad
@@ -573,6 +593,7 @@ tree Server {
         return status(if allowed { 405 } else { 404 })
     }
 
+    ## Internal: not part of the API, and it may change in any release.
     ## The file `rest` under `dir` (index.html for a directory), or a 404; nothing outside `dir` is served.
     branch serve_file(dir: str, rest: str) -> Response {
         plant name = rest.url_decode()
@@ -589,6 +610,7 @@ tree Server {
         return Response(200, fs.read(path), {"content-type": content_type(path)})
     }
 
+    ## Internal: not part of the API, and it may change in any release.
     ## Serve one connection: requests one after another while it's kept alive.
     branch serve(conn: Connection) {
         try {
@@ -653,6 +675,7 @@ tree Server {
         conn.close()
     }
 
+    ## Internal: not part of the API, and it may change in any release.
     ## Send a 101 response, then give the connection to the new protocol,
     ## which has it until it returns; its error is logged like a handler's.
     branch switch(conn: Connection, req: Request, res: Response, takeover: (Connection) -> none) {
@@ -670,6 +693,7 @@ tree Server {
         }
     }
 
+    ## Internal: not part of the API, and it may change in any release.
     ## Take connections on l, each served by a task of its own. (Over TLS,
     ## the handshake is made in that task, so a slow client holds up nobody.)
     branch accept_all(l: Listener) {
@@ -679,6 +703,7 @@ tree Server {
         }
     }
 
+    ## Internal: not part of the API, and it may change in any release.
     ## Serve on `l` in a task of its own; the port it listens on.
     branch run_in_background(l: Listener) -> int {
         self.listener = l
@@ -729,6 +754,7 @@ tree Server {
 ## A server with no routes yet.
 branch server() -> Server => Server()
 
+## Internal: not part of the API, and it may change in any release.
 ## Write a line to standard error.
 branch io_log(line: str) {
     io.write_err(line + "\n")

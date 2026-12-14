@@ -207,6 +207,12 @@ storing notes in a file, with an API-key middleware).
 
 ## Reference
 
+Entries whose description starts with "Internal" are helpers that the
+server and `websocket` use. A program can call them, but they aren't part
+of the API: they may change or go in any release. The server's fields
+`routes`, `middleware`, `static_prefixes` and `static_dirs` are internal
+too; use `route`, `use` and `static` to set them.
+
 <!-- reference:begin -->
 | Name | Signature | What it does |
 |---|---|---|
@@ -248,34 +254,34 @@ storing notes in a file, with an API-key middleware).
 | `json` | `json(value: Json, status: int = 200) -> Response` | A JSON response: `value` as JSON text, with content-type application/json. |
 | `redirect` | `redirect(to: str, status: int = 302) -> Response` | A redirect to `to`: 302 Found, unless `status` is another. |
 | `status` | `status(code: int, message: str = "") -> Response` | A text response with the status `code` and `message`, or the status's reason when there is none: `status(404)`. |
-| `all_values` | `all_values(last: map[str, str], earlier: map[str, list[str]], name: str) -> list[str]` | Every value of a name: the earlier ones, then the last. |
-| `Fields` | `tree Fields` | Names and their values as they arrive: the last value of each name, and the earlier values of a name given more than once. |
+| `all_values` | `all_values(last: map[str, str], earlier: map[str, list[str]], name: str) -> list[str]` | Internal: not part of the API, and it may change in any release. Every value of a name: the earlier ones, then the last. |
+| `Fields` | `tree Fields` | Internal: not part of the API, and it may change in any release. Names and their values as they arrive: the last value of each name, and the earlier values of a name given more than once. |
 | `Fields.last` | `Fields.last: map[str, str] = {:}` | The last value of each name. |
 | `Fields.earlier` | `Fields.earlier: map[str, list[str]] = {:}` | The values before the last of each name given more than once. |
 | `Fields.add` | `Fields.add(name: str, value: str)` | Add a value of `name`, keeping the ones it had in `earlier`. |
-| `TOKEN_EXTRA` | `` TOKEN_EXTRA: str = "!#$%&'*+-.^_`\|~" `` | The characters besides letters and digits that a token may hold. |
+| `TOKEN_EXTRA` | `` TOKEN_EXTRA: str = "!#$%&'*+-.^_`\|~" `` | Internal: not part of the API, and it may change in any release. The characters besides letters and digits that a token may hold. |
 | `is_token` | `is_token(text: str) -> bool` | Is `text` an HTTP token (RFC 9110 5.6.2), as header names and methods are? |
 | `breaks_line` | `breaks_line(text: str) -> bool` | Is there a CR, LF or NUL in `text`? Any of them would end a line of the message early, and let the text after it add headers or a body. |
 | `check_header` | `check_header(name: str, value: str)` | A ValueError unless `name` is a token and `value` has no CR, LF or NUL. Nothing is stripped: a header that would split the message isn't sent. |
-| `check_headers` | `check_headers(headers: map[str, str], repeated: map[str, list[str]])` | `check_header` on every header and every earlier value of a repeated one. |
-| `parse_query_fields` | `parse_query_fields(text: str) -> Fields` | "a=1&b=two&a=3" with %XX and + decoded: the last value of each key, and the earlier ones of a key given more than once. |
+| `check_headers` | `check_headers(headers: map[str, str], repeated: map[str, list[str]])` | Internal: not part of the API, and it may change in any release. `check_header` on every header and every earlier value of a repeated one. |
+| `parse_query_fields` | `parse_query_fields(text: str) -> Fields` | Internal: not part of the API, and it may change in any release. "a=1&b=two&a=3" with %XX and + decoded: the last value of each key, and the earlier ones of a key given more than once. |
 | `parse_query` | `parse_query(text: str) -> map[str, str]` | "a=1&b=two" as a map, with %XX and + decoded; a key given more than once has its last value. |
-| `read_headers` | `read_headers(conn: Connection, timeout: float) -> Fields?` | Header lines up to the empty one; none if the connection ends first. |
-| `read_exactly` | `read_exactly(conn: Connection, size: int, timeout: float) -> str` | Exactly `size` bytes of body. |
-| `read_chunked` | `read_chunked(conn: Connection, timeout: float) -> str` | A body sent in chunks: each a hex size line, the bytes, and a line break. |
-| `read_body` | `read_body(conn: Connection, headers: map[str, str], timeout: float, to_end: bool) -> str` | A message's body from `conn`: chunked, as long as its content-length says, or, with `to_end`, up to the end of the connection. |
-| `write_message` | `write_message(conn: Connection, first_line: str, headers: map[str, str], body: str, repeated: map[str, list[str]] = {:}, with_length: bool = good)` | Each header a line, a repeated one a line per value; a ValueError (and nothing sent) if a name or value could split the message. A message without a body (a 101) can leave out its content-length. |
-| `Route` | `tree Route` | A route of a server: the method, the pattern split at /, and its handler. |
+| `read_headers` | `read_headers(conn: Connection, timeout: float) -> Fields?` | Internal: not part of the API, and it may change in any release. Header lines up to the empty one; none if the connection ends first. |
+| `read_exactly` | `read_exactly(conn: Connection, size: int, timeout: float) -> str` | Internal: not part of the API, and it may change in any release. Exactly `size` bytes of body. |
+| `read_chunked` | `read_chunked(conn: Connection, timeout: float) -> str` | Internal: not part of the API, and it may change in any release. A body sent in chunks: each a hex size line, the bytes, and a line break. |
+| `read_body` | `read_body(conn: Connection, headers: map[str, str], timeout: float, to_end: bool) -> str` | Internal: not part of the API, and it may change in any release. A message's body from `conn`: chunked, as long as its content-length says, or, with `to_end`, up to the end of the connection. |
+| `write_message` | `write_message(conn: Connection, first_line: str, headers: map[str, str], body: str, repeated: map[str, list[str]] = {:}, with_length: bool = good)` | Internal: not part of the API, and it may change in any release. Each header a line, a repeated one a line per value; a ValueError (and nothing sent) if a name or value could split the message. A message without a body (a 101) can leave out its content-length. |
+| `Route` | `tree Route` | Internal: not part of the API, and it may change in any release. A route of a server: the method, the pattern split at /, and its handler. |
 | `Route.method` | `Route.method: str` | The method in capitals. |
 | `Route.parts` | `Route.parts: list[str]` | The pattern's parts: /users/:id is ["", "users", ":id"]. |
 | `Route.handler` | `Route.handler: (Request) -> Response` | What answers a request on this route. |
-| `match_route` | `match_route(parts: list[str], path: str) -> map[str, str]?` | The pattern /users/:id against /users/7: the params, or none. |
-| `content_type` | `content_type(path: str) -> str` | The content type for a file name's extension (text/css for .css), or application/octet-stream. |
+| `match_route` | `match_route(parts: list[str], path: str) -> map[str, str]?` | Internal: not part of the API, and it may change in any release. The pattern /users/:id against /users/7: the params, or none. |
+| `content_type` | `content_type(path: str) -> str` | Internal: not part of the API, and it may change in any release. The content type for a file name's extension (text/css for .css), or application/octet-stream. |
 | `Server` | `tree Server` | An HTTP server: routes, middleware and static directories. Make one with `server()`. |
-| `Server.routes` | `Server.routes: list[Route] = []` | The routes, in the order they were added; the first that matches answers. |
-| `Server.middleware` | `Server.middleware: list[(Request, (Request) -> Response) -> Response] = []` | The middleware, in the order `use` added it; the first runs outermost. |
-| `Server.static_prefixes` | `Server.static_prefixes: list[str] = []` | The prefixes `static` serves, beside their directories in `static_dirs`. |
-| `Server.static_dirs` | `Server.static_dirs: list[str] = []` | The directories `static` serves. |
+| `Server.routes` | `Server.routes: list[Route] = []` | Internal: not part of the API, and it may change in any release. The routes, in the order they were added; the first that matches answers. |
+| `Server.middleware` | `Server.middleware: list[(Request, (Request) -> Response) -> Response] = []` | Internal: not part of the API, and it may change in any release. The middleware, in the order `use` added it; the first runs outermost. |
+| `Server.static_prefixes` | `Server.static_prefixes: list[str] = []` | Internal: not part of the API, and it may change in any release. The prefixes `static` serves, beside their directories in `static_dirs`. |
+| `Server.static_dirs` | `Server.static_dirs: list[str] = []` | Internal: not part of the API, and it may change in any release. The directories `static` serves. |
 | `Server.log_errors` | `Server.log_errors: bool = good` | Print handlers' errors to standard error (the default). |
 | `Server.listener` | `Server.listener: Listener? = none` | What the server listens on once started; none before. |
 | `Server.route` | `Server.route(method: str, pattern: str, handler: (Request) -> Response)` | A route for any method: `pattern` like /users/:id, and the handler that answers it. |
@@ -287,21 +293,21 @@ storing notes in a file, with an API-key middleware).
 | `Server.use` | `Server.use(m: (Request, (Request) -> Response) -> Response)` | use(m): m(req, next) runs around every request; call next(req) to go on. |
 | `Server.static` | `Server.static(prefix: str, dir: str)` | static("/files", "public"): GET /files/a.css serves public/a.css. |
 | `Server.handle` | `Server.handle(req: Request) -> Response` | The response to a request: middleware, then the routes. A path with "?a=1" has its query split off, as one from the network does. A response with a header that can't be sent (a CR, LF or NUL in a value, or a name that isn't a token) becomes a 500. |
-| `Server.dispatch_or_500` | `Server.dispatch_or_500(req: Request) -> Response` | The routes' response; a handler's error is a 500 that the middleware sees, with the error in its `error` field. |
-| `Server.failed` | `Server.failed(req: Request, e: Error) -> Response` | The 500 for a handler's error `e`, which it logs when `log_errors` is on. |
-| `Server.dispatch` | `Server.dispatch(req: Request) -> Response` | The routes' response, or a static file: 404 if no route matches the path, 405 if one does with another method. |
-| `Server.serve_file` | `Server.serve_file(dir: str, rest: str) -> Response` | The file `rest` under `dir` (index.html for a directory), or a 404; nothing outside `dir` is served. |
-| `Server.serve` | `Server.serve(conn: Connection)` | Serve one connection: requests one after another while it's kept alive. |
-| `Server.switch` | `Server.switch(conn: Connection, req: Request, res: Response, takeover: (Connection) -> none)` | Send a 101 response, then give the connection to the new protocol, which has it until it returns; its error is logged like a handler's. |
-| `Server.accept_all` | `Server.accept_all(l: Listener)` | Take connections on l, each served by a task of its own. (Over TLS, the handshake is made in that task, so a slow client holds up nobody.) |
-| `Server.run_in_background` | `Server.run_in_background(l: Listener) -> int` | Serve on `l` in a task of its own; the port it listens on. |
+| `Server.dispatch_or_500` | `Server.dispatch_or_500(req: Request) -> Response` | Internal: not part of the API, and it may change in any release. The routes' response; a handler's error is a 500 that the middleware sees, with the error in its `error` field. |
+| `Server.failed` | `Server.failed(req: Request, e: Error) -> Response` | Internal: not part of the API, and it may change in any release. The 500 for a handler's error `e`, which it logs when `log_errors` is on. |
+| `Server.dispatch` | `Server.dispatch(req: Request) -> Response` | Internal: not part of the API, and it may change in any release. The routes' response, or a static file: 404 if no route matches the path, 405 if one does with another method. |
+| `Server.serve_file` | `Server.serve_file(dir: str, rest: str) -> Response` | Internal: not part of the API, and it may change in any release. The file `rest` under `dir` (index.html for a directory), or a 404; nothing outside `dir` is served. |
+| `Server.serve` | `Server.serve(conn: Connection)` | Internal: not part of the API, and it may change in any release. Serve one connection: requests one after another while it's kept alive. |
+| `Server.switch` | `Server.switch(conn: Connection, req: Request, res: Response, takeover: (Connection) -> none)` | Internal: not part of the API, and it may change in any release. Send a 101 response, then give the connection to the new protocol, which has it until it returns; its error is logged like a handler's. |
+| `Server.accept_all` | `Server.accept_all(l: Listener)` | Internal: not part of the API, and it may change in any release. Take connections on l, each served by a task of its own. (Over TLS, the handshake is made in that task, so a slow client holds up nobody.) |
+| `Server.run_in_background` | `Server.run_in_background(l: Listener) -> int` | Internal: not part of the API, and it may change in any release. Serve on `l` in a task of its own; the port it listens on. |
 | `Server.start` | `Server.start(port: int = 8080, host: str = "0.0.0.0") -> int` | Start serving in the background; the port (0 picks a free one). |
 | `Server.start_tls` | `Server.start_tls(port: int, cert_file: str, key_file: str, host: str = "0.0.0.0") -> int` | start, over HTTPS: the certificate chain and private key are PEM files. |
 | `Server.listen` | `Server.listen(port: int = 8080, host: str = "0.0.0.0")` | Serve until the program ends. |
 | `Server.listen_tls` | `Server.listen_tls(port: int, cert_file: str, key_file: str, host: str = "0.0.0.0")` | listen, over HTTPS. |
 | `Server.stop` | `Server.stop()` | Stop taking connections: close the listener. |
 | `server` | `server() -> Server` | A server with no routes yet. |
-| `io_log` | `io_log(line: str)` | Write a line to standard error. |
+| `io_log` | `io_log(line: str)` | Internal: not part of the API, and it may change in any release. Write a line to standard error. |
 | `Url` | `tree Url` | An http:// or https:// URL, taken apart by `parse_url`. |
 | `Url.host` | `Url.host: str` | The host name or address. |
 | `Url.port` | `Url.port: int` | The port: the one given, else 80, or 443 for https://. |
