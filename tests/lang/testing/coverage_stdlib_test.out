@@ -1,0 +1,8 @@
+tests/lang/testing/coverage_stdlib_test.plum
+  ok   test_throws_returns_the_error
+  ok   test_throws_fails_without_an_error
+
+2 passed, 0 failed
+
+coverage: lines run by the tests
+  src/stdlib/plum/test.plum      4/4     100.0%

@@ -23,7 +23,12 @@ bool plum_cli_check(PlumModules *modules) {
     return ok;
 }
 
-PlumCompiled plum_cli_compile(PlumModules *modules) {
+bool plum_cli_module_covered(const PlumModules *modules, size_t index) {
+    const PlumModule *m = modules->items[index];
+    return index + 1 < modules->count && m->package == 0 && m->path[0] != '<';
+}
+
+static PlumCompiled compile(PlumModules *modules, bool cover) {
     PlumCompiled compiled = {0};
     PlumCompileModule *list = calloc(modules->count, sizeof *list);
     if (list == NULL) {
@@ -34,8 +39,17 @@ PlumCompiled plum_cli_compile(PlumModules *modules) {
         list[i].program = &m->program;
         list[i].diags = &m->diags;
         list[i].path = i + 1 < modules->count ? m->path : NULL;
+        list[i].cover = cover && plum_cli_module_covered(modules, i);
     }
     compiled = plum_compile_modules(list, modules->count, &modules->names);
     free(list);
     return compiled;
+}
+
+PlumCompiled plum_cli_compile(PlumModules *modules) {
+    return compile(modules, false);
+}
+
+PlumCompiled plum_cli_compile_covered(PlumModules *modules) {
+    return compile(modules, true);
 }

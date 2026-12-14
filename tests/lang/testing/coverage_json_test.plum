@@ -1,0 +1,8 @@
+# command: test --json --coverage
+# With --json, the coverage is in the report too: each file's lines with a
+# statement, how many ran, and the ones that didn't.
+seed ./coverage/shapes { describe }
+
+branch test_describe() {
+    assert(describe(-1) == "negative")
+}

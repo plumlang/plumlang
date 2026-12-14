@@ -1,0 +1,18 @@
+# command: test --coverage
+# Which lines of the modules the tests import ran: the test file itself
+# and the standard library (math) aren't counted.
+seed ./coverage/shapes { Shape, area, describe, parse }
+
+branch test_area() {
+    assert(area(Shape.Square(2.0)) == 4.0)
+    assert(area(Shape.Point) == 0.0)
+}
+
+branch test_describe() {
+    assert(describe(3) == "***")
+    assert(describe(0) == "zero")
+}
+
+branch test_parse() {
+    assert(parse("12") == 12)
+}

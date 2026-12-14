@@ -87,6 +87,12 @@ typedef struct Compiler {
     PlumTy *result;       /* the current function's result type, for return */
     const char *path;     /* the module being compiled; NULL for the program's own file */
     uint32_t inline_line; /* while inlining a call: its line, which the code gets */
+    /* Coverage (PlumCompileModule.cover): the probes so far, the number of
+     * the module being compiled if it has them (-1 if not), and whether
+     * any module has them (then no call is inlined). */
+    PLUM_ARRAY(PlumCoverProbe) probes;
+    int cover_module;
+    bool covering;
 } Compiler;
 
 static void compile_expr(Compiler *c, const PlumExpr *e);
@@ -126,6 +132,18 @@ static void op1(Compiler *c, PlumOpcode o, uint16_t a, uint32_t line) {
 static void op2(Compiler *c, PlumOpcode o, uint16_t a, uint16_t b, uint32_t line) {
     op1(c, o, a, line);
     plum_chunk_write_u16(chunk(c), b, line);
+}
+
+/* A coverage probe for a statement on `line`, if this module counts its
+ * lines: COVER n, with n's high and low 16 bits as its operands. */
+static void cover(Compiler *c, uint32_t line) {
+    if (c->cover_module < 0 || c->inline_line != 0 || c->probes.len >= UINT32_MAX) {
+        return;
+    }
+    uint32_t id = (uint32_t)c->probes.len;
+    PlumCoverProbe probe = {(uint32_t)c->cover_module, line};
+    plum_array_push(&c->probes, probe);
+    op2(c, PLUM_OP_COVER, (uint16_t)(id >> 16), (uint16_t)(id & 0xFFFF), line);
 }
 
 static void unsupported(Compiler *c, PlumSpan span, const char *what, int issue) {
@@ -2180,6 +2198,7 @@ static void compile_match_as(Compiler *c, const PlumExpr *e, bool tail) {
         }
         plum_array_free(&to_body);
         if (value && arm->body->kind == PLUM_STMT_EXPR) {
+            cover(c, arm->body->span.line); /* compile_stmt counts the other arms */
             if (tail) {
                 compile_return(c, arm->body->as.expr, line);
             } else {
@@ -2702,7 +2721,7 @@ static bool compile_inline_call(Compiler *c, const PlumExpr *e, const PlumBranch
                                 const PlumTy *fty) {
     const PlumExpr *body = returned_expr(b);
     int nodes = 0;
-    if (body == NULL || b->param_count > 8 || !inlinable(body, b, &nodes) ||
+    if (c->covering || body == NULL || b->param_count > 8 || !inlinable(body, b, &nodes) ||
         fty->as.func.result == NULL || !plain_number(fty->as.func.result)) {
         return false;
     }
@@ -3987,8 +4006,26 @@ static void compile_function(Compiler *c, PlumFunction *fn, const PlumBranch *b,
 
 static void compile_return(Compiler *c, const PlumExpr *e, uint32_t line);
 
+/* Does a statement of this kind run code of its own on its first line? */
+static bool runs_code(PlumStmtKind kind) {
+    switch (kind) {
+    case PLUM_STMT_BLOCK:
+    case PLUM_STMT_TREE:
+    case PLUM_STMT_TRAIT:
+    case PLUM_STMT_KIND:
+    case PLUM_STMT_SEED:
+    case PLUM_STMT_ERROR:
+        return false;
+    default:
+        return true;
+    }
+}
+
 static void compile_stmt(Compiler *c, const PlumStmt *s) {
     uint32_t line = s->span.line;
+    if (c->cover_module >= 0 && runs_code(s->kind)) {
+        cover(c, line);
+    }
     switch (s->kind) {
     case PLUM_STMT_EXPR:
         compile_expr(c, s->as.expr);
@@ -4209,6 +4246,9 @@ static void compile_function_body(Compiler *c, PlumFunction *fn, const PlumParam
         box_if_captured(c, params[i].symbol, params[i].span); /* shared with closures */
     }
     bool returns_value = result != NULL && result->kind != PLUM_TY_NONE;
+    if (arrow != NULL) {
+        cover(c, arrow->span.line); /* `=> expression`: no statement to count */
+    }
     if (arrow != NULL && returns_value) {
         compile_return(c, arrow, arrow->span.line);
     } else if (arrow != NULL) {
@@ -4250,7 +4290,7 @@ static void compile_method_body(Compiler *c, PlumFunction *fn, const PlumBranch 
 }
 
 PlumCompiled plum_compile(const PlumProgram *program, PlumInterner *names, PlumDiagList *diags) {
-    PlumCompileModule one = {program, diags, NULL};
+    PlumCompileModule one = {program, diags, NULL, false};
     return plum_compile_modules(&one, 1, names);
 }
 
@@ -4274,6 +4314,7 @@ static const char *module_function_name(Compiler *c, const char *path) {
 static void compiler_init(Compiler *c, PlumInterner *names) {
     memset(c, 0, sizeof *c);
     c->names = names;
+    c->cover_module = -1;
     plum_map_init(&c->trees);
     plum_map_init(&c->method_ids);
 }
@@ -4342,6 +4383,9 @@ static void global_pattern(Compiler *c, const PlumExpr *p, PlumDiagList *diags) 
 static PlumFunction *compile_program(Compiler *c, const PlumCompileModule *modules, size_t count,
                                      bool echo) {
     size_t errors_before = error_count(modules, count);
+    for (size_t m = 0; m < count; m++) {
+        c->covering = c->covering || modules[m].cover;
+    }
 
     PlumFunction *main = plum_function_new("<main>", 0);
     FnState fs;
@@ -4389,6 +4433,7 @@ static PlumFunction *compile_program(Compiler *c, const PlumCompileModule *modul
         const PlumProgram *program = modules[m].program;
         c->diags = modules[m].diags;
         c->path = modules[m].path;
+        c->cover_module = modules[m].cover ? (int)m : -1;
         for (size_t i = 0; i < program->count; i++) {
             const PlumStmt *s = program->stmts[i];
             if (s->kind != PLUM_STMT_BRANCH || s->symbol == NULL || !s->symbol->has_slot) {
@@ -4419,6 +4464,7 @@ static PlumFunction *compile_program(Compiler *c, const PlumCompileModule *modul
         const PlumProgram *program = modules[m].program;
         c->diags = modules[m].diags;
         c->path = modules[m].path;
+        c->cover_module = modules[m].cover ? (int)m : -1;
         bool last = m + 1 == count;
         PlumFunction *body = main;
         FnState module_fs;
@@ -4444,12 +4490,14 @@ static PlumFunction *compile_program(Compiler *c, const PlumCompileModule *modul
         if (!last) {
             c->fs = &fs;
             c->path = NULL;
+            c->cover_module = -1;
             emit_const(c, plum_obj(&body->obj), (PlumSpan){0, 0, 1, 1}); /* the constant owns it */
             op1(c, PLUM_OP_CALL, 0, 1);
             op(c, PLUM_OP_POP, 1);
         }
     }
     c->path = NULL;
+    c->cover_module = -1;
     c->fs = NULL;
 
     /* The built-in error trees, and the numbers of the methods printing,
@@ -4503,6 +4551,12 @@ PlumCompiled plum_compile_modules(const PlumCompileModule *modules, size_t count
         out.methods[i] = c.methods.items[i].fn;
     }
     plum_array_free(&c.methods);
+    if (main != NULL && c.probes.len > 0) {
+        out.probe_count = c.probes.len;
+        out.probes = c.probes.items; /* the program keeps the array */
+    } else {
+        plum_array_free(&c.probes);
+    }
     plum_array_free(&c.program_trees);
     plum_array_free(&c.user_trees);
     plum_map_free(&c.method_ids);
@@ -4527,6 +4581,9 @@ void plum_compiled_free(PlumCompiled *compiled) {
     plum_free(compiled->methods);
     compiled->methods = NULL;
     compiled->method_count = 0;
+    plum_free(compiled->probes);
+    compiled->probes = NULL;
+    compiled->probe_count = 0;
     for (int k = 0; k < PLUM_ERROR_COUNT; k++) {
         if (compiled->errors[k] != NULL) {
             plum_release(plum_obj(&compiled->errors[k]->obj));

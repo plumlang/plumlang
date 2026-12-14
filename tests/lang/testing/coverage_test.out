@@ -1,0 +1,9 @@
+tests/lang/testing/coverage_test.plum
+  ok   test_area
+  ok   test_describe
+  ok   test_parse
+
+3 passed, 0 failed
+
+coverage: lines run by the tests
+  tests/lang/testing/coverage/shapes.plum     16/21     76.2%   not run: 9, 17, 34-41

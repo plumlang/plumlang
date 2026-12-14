@@ -2,7 +2,7 @@
 /*
  * The `plum test` command (spec 14.3, docs/test.md):
  *
- *   plum test [paths...] [--filter TEXT] [--json]
+ *   plum test [paths...] [--filter TEXT] [--json] [--coverage[=lcov FILE]]
  *
  * A test file is a file whose name ends in _test.plum (directories are
  * searched for them; a file named on the command line is a test file
@@ -14,6 +14,12 @@
  * VM, so the module's top-level code runs before every test and nothing
  * the test changes reaches the next one. What the test prints is kept and
  * shown only if it fails.
+ *
+ * With --coverage, the user's own modules the tests import are compiled
+ * with a COVER instruction before each statement (compiler/compiler.h),
+ * which counts its runs into an array of this runner's; after each test
+ * the counts are added up per file and line. Code compiled without it has
+ * no such instructions, so a plain run costs nothing.
  */
 #include "cli/test.h"
 
@@ -45,6 +51,14 @@ enum {
 
 typedef PLUM_ARRAY(char *) Strings;
 
+/* The lines of one file the tests ran, by line number. */
+typedef struct CoverFile {
+    char *path;
+    PLUM_ARRAY(uint8_t) code;  /* 1: a statement starts on the line */
+    PLUM_ARRAY(uint64_t) hits; /* how many times it ran, over every test */
+    PLUM_ARRAY(uint64_t) now;  /* in the test running now */
+} CoverFile;
+
 typedef struct TestRun {
     const char *filter; /* run only the tests whose name contains this */
     bool json;
@@ -54,6 +68,9 @@ typedef struct TestRun {
     int status;
     bool first_json; /* nothing written into "tests" yet */
     Strings broken_files;
+    bool coverage;    /* --coverage */
+    const char *lcov; /* --coverage=lcov FILE: write it there */
+    PLUM_ARRAY(CoverFile) cover;
 } TestRun;
 
 static void fail(TestRun *run, int status) {
@@ -192,6 +209,171 @@ static void capture_close(Capture *c) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Coverage                                                            */
+/* ------------------------------------------------------------------ */
+
+static CoverFile *cover_file(TestRun *run, const char *path) {
+    for (size_t i = 0; i < run->cover.len; i++) {
+        if (strcmp(run->cover.items[i].path, path) == 0) {
+            return &run->cover.items[i];
+        }
+    }
+    CoverFile f;
+    memset(&f, 0, sizeof f);
+    f.path = plum_strdup(path);
+    plum_array_push(&run->cover, f);
+    return &plum_array_last(&run->cover);
+}
+
+/* Make line `line` of `f` one to count. */
+static void cover_grow(CoverFile *f, uint32_t line) {
+    while (f->code.len <= line) {
+        plum_array_push(&f->code, 0);
+        plum_array_push(&f->hits, 0);
+        plum_array_push(&f->now, 0);
+    }
+}
+
+/* Add up what one test's probes counted: a line counts as many runs as
+ * its busiest statement (two statements on a line are one line run). */
+static void cover_add(TestRun *run, const PlumModules *modules, const PlumCompiled *compiled,
+                      const uint64_t *hits) {
+    for (size_t i = 0; i < compiled->probe_count; i++) {
+        const PlumCoverProbe *p = &compiled->probes[i];
+        CoverFile *f = cover_file(run, modules->items[p->module]->path);
+        cover_grow(f, p->line);
+        f->code.items[p->line] = 1;
+        if (hits[i] > f->now.items[p->line]) {
+            f->now.items[p->line] = hits[i];
+        }
+    }
+    for (size_t i = 0; i < run->cover.len; i++) {
+        CoverFile *f = &run->cover.items[i];
+        for (size_t line = 0; line < f->now.len; line++) {
+            f->hits.items[line] += f->now.items[line];
+            f->now.items[line] = 0;
+        }
+    }
+}
+
+static int compare_cover_files(const void *a, const void *b) {
+    return strcmp(((const CoverFile *)a)->path, ((const CoverFile *)b)->path);
+}
+
+static void cover_count(const CoverFile *f, unsigned *lines, unsigned *ran) {
+    *lines = 0;
+    *ran = 0;
+    for (size_t line = 0; line < f->code.len; line++) {
+        if (f->code.items[line]) {
+            ++*lines;
+            *ran += f->hits.items[line] > 0;
+        }
+    }
+}
+
+static double percent(unsigned ran, unsigned lines) {
+    return lines == 0 ? 100.0 : 100.0 * ran / lines;
+}
+
+/* The lines of `f` that never ran, as "3, 7-9, 12", into `out`. */
+static void print_missed(FILE *out, const CoverFile *f) {
+    bool first = true;
+    size_t line = 0;
+    while (line < f->code.len) {
+        if (!f->code.items[line] || f->hits.items[line] > 0) {
+            line++;
+            continue;
+        }
+        /* a run of lines not run, skipping lines with no statement */
+        size_t last = line;
+        for (size_t next = line + 1; next < f->code.len; next++) {
+            if (!f->code.items[next]) {
+                continue;
+            }
+            if (f->hits.items[next] > 0) {
+                break;
+            }
+            last = next;
+        }
+        fprintf(out, "%s%zu", first ? "" : ", ", line);
+        if (last > line) {
+            fprintf(out, "-%zu", last);
+        }
+        first = false;
+        line = last + 1;
+    }
+}
+
+/* The table after the tests: each file, then the total. */
+static void cover_summary(const TestRun *run) {
+    if (run->cover.len == 0) {
+        printf("\ncoverage: the tests ran no files of yours (test files, the standard library\n"
+               "and installed packages aren't counted)\n");
+        return;
+    }
+    int width = 5; /* "total" */
+    for (size_t i = 0; i < run->cover.len; i++) {
+        int n = (int)strlen(run->cover.items[i].path);
+        width = n > width ? n : width;
+    }
+    printf("\ncoverage: lines run by the tests\n");
+    unsigned all_lines = 0;
+    unsigned all_ran = 0;
+    for (size_t i = 0; i < run->cover.len; i++) {
+        const CoverFile *f = &run->cover.items[i];
+        unsigned lines;
+        unsigned ran;
+        cover_count(f, &lines, &ran);
+        all_lines += lines;
+        all_ran += ran;
+        printf("  %-*s  %5u/%-5u %5.1f%%", width, f->path, ran, lines, percent(ran, lines));
+        if (ran < lines) {
+            printf("   not run: ");
+            print_missed(stdout, f);
+        }
+        printf("\n");
+    }
+    if (run->cover.len > 1) {
+        printf("  %-*s  %5u/%-5u %5.1f%%\n", width, "total", all_ran, all_lines,
+               percent(all_ran, all_lines));
+    }
+}
+
+/* An LCOV tracefile (geninfo(1)), which editors and CI services read. */
+static bool cover_lcov(const TestRun *run, const char *path) {
+    FILE *out = fopen(path, "wb");
+    if (out == NULL) {
+        return false;
+    }
+    fprintf(out, "TN:\n");
+    for (size_t i = 0; i < run->cover.len; i++) {
+        const CoverFile *f = &run->cover.items[i];
+        unsigned lines;
+        unsigned ran;
+        cover_count(f, &lines, &ran);
+        fprintf(out, "SF:%s\n", f->path);
+        for (size_t line = 0; line < f->code.len; line++) {
+            if (f->code.items[line]) {
+                fprintf(out, "DA:%zu,%llu\n", line, (unsigned long long)f->hits.items[line]);
+            }
+        }
+        fprintf(out, "LF:%u\nLH:%u\nend_of_record\n", lines, ran);
+    }
+    return fclose(out) == 0;
+}
+
+static void cover_free(TestRun *run) {
+    for (size_t i = 0; i < run->cover.len; i++) {
+        CoverFile *f = &run->cover.items[i];
+        plum_free(f->path);
+        plum_array_free(&f->code);
+        plum_array_free(&f->hits);
+        plum_array_free(&f->now);
+    }
+    plum_array_free(&run->cover);
+}
+
+/* ------------------------------------------------------------------ */
 /* Running one test                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -209,7 +391,7 @@ typedef struct Outcome {
 } Outcome;
 
 /* Run `test` from the file `path`, whose text is `text`. */
-static void run_test(const char *path, const char *text, size_t len, const Test *test,
+static void run_test(TestRun *run, const char *path, const char *text, size_t len, const Test *test,
                      Outcome *result) {
     result->passed = false;
     result->output = NULL;
@@ -242,7 +424,7 @@ static void run_test(const char *path, const char *text, size_t len, const Test 
     bool ok = plum_cli_check(&modules);
     PlumCompiled compiled = {0};
     if (ok) {
-        compiled = plum_cli_compile(&modules);
+        compiled = run->coverage ? plum_cli_compile_covered(&modules) : plum_cli_compile(&modules);
     }
     if (compiled.main == NULL) {
         /* The file checked on its own, so this is rare: report it all. */
@@ -253,8 +435,18 @@ static void run_test(const char *path, const char *text, size_t len, const Test 
         PlumRunOptions options = {0};
         options.argc = 1;
         options.argv = argv;
+        uint64_t *hits = NULL;
+        if (run->coverage && compiled.probe_count > 0) {
+            hits = plum_alloc_zeroed(compiled.probe_count, sizeof *hits);
+            options.cover_hits = hits;
+            options.cover_count = compiled.probe_count;
+        }
         result->code = plum_vm_run(&compiled, &program->source, &options, out.file, err.file);
         result->passed = result->code == 0;
+        if (hits != NULL) {
+            cover_add(run, &modules, &compiled, hits);
+            plum_free(hits);
+        }
     }
     plum_compiled_free(&compiled);
     plum_modules_free(&modules);
@@ -447,6 +639,29 @@ static void json_string(const char *s) {
     putchar('"');
 }
 
+/* "coverage": each file's lines with a statement and the ones never run. */
+static void cover_json(const TestRun *run) {
+    printf("  \"coverage\": [");
+    for (size_t i = 0; i < run->cover.len; i++) {
+        const CoverFile *f = &run->cover.items[i];
+        unsigned lines;
+        unsigned ran;
+        cover_count(f, &lines, &ran);
+        printf("%s\n    {\"file\": ", i > 0 ? "," : "");
+        json_string(f->path);
+        printf(", \"lines\": %u, \"run\": %u, \"not_run\": [", lines, ran);
+        bool first = true;
+        for (size_t line = 0; line < f->code.len; line++) {
+            if (f->code.items[line] && f->hits.items[line] == 0) {
+                printf("%s%zu", first ? "" : ", ", line);
+                first = false;
+            }
+        }
+        printf("]}");
+    }
+    printf("%s],\n", run->cover.len > 0 ? "\n  " : "");
+}
+
 /* Each line of `text` with `indent` before it. */
 static void print_indented(const char *text, const char *indent) {
     while (*text != '\0') {
@@ -593,7 +808,7 @@ static void test_file(TestRun *run, const char *path) {
         const Test *t = &tests.items[i];
         Outcome o = {0};
         if (t->well_formed) {
-            run_test(path, text, len, t, &o);
+            run_test(run, path, text, len, t, &o);
         } else {
             char msg[512];
             snprintf(msg, sizeof msg, "%s:%u: a test takes no parameters and returns nothing\n",
@@ -624,7 +839,8 @@ static void test_file(TestRun *run, const char *path) {
 static int usage(const char *problem, const char *arg) {
     fprintf(stderr,
             "plum: error: %s '%s'\n"
-            "  hint: plum test [files or directories...] [--filter TEXT] [--json]\n",
+            "  hint: plum test [files or directories...] [--filter TEXT] [--json] "
+            "[--coverage[=lcov FILE]]\n",
             problem, arg);
     return EXIT_USAGE;
 }
@@ -645,6 +861,19 @@ int plum_test_command(int argc, char **argv) {
             run.filter = argv[++i];
         } else if (strncmp(a, "--filter=", 9) == 0) {
             run.filter = a + 9;
+        } else if (strcmp(a, "--coverage") == 0) {
+            run.coverage = true;
+        } else if (strcmp(a, "--coverage=lcov") == 0) {
+            if (i + 1 >= argc) {
+                plum_array_free(&paths);
+                return usage("give the file to write the LCOV report to after", a);
+            }
+            run.coverage = true;
+            run.lcov = argv[++i];
+        } else if (strncmp(a, "--coverage=", 11) == 0) {
+            plum_array_free(&paths);
+            return usage("unknown coverage format (there is --coverage, and --coverage=lcov FILE)",
+                         a);
         } else if (a[0] == '-' && a[1] != '\0') {
             plum_array_free(&paths);
             return usage("unknown option", a);
@@ -676,13 +905,20 @@ int plum_test_command(int argc, char **argv) {
     }
     plum_array_free(&files);
 
+    if (run.cover.len > 1) {
+        qsort(run.cover.items, run.cover.len, sizeof(CoverFile), compare_cover_files);
+    }
     if (run.json) {
         printf("%s],\n  \"broken\": [", run.first_json ? "" : "\n  ");
         for (size_t i = 0; i < run.broken_files.len; i++) {
             printf("%s", i > 0 ? ", " : "");
             json_string(run.broken_files.items[i]);
         }
-        printf("],\n  \"passed\": %d,\n  \"failed\": %d\n}\n", run.passed, run.failed);
+        printf("],\n");
+        if (run.coverage) {
+            cover_json(&run);
+        }
+        printf("  \"passed\": %d,\n  \"failed\": %d\n}\n", run.passed, run.failed);
     } else if (run.passed + run.failed + run.broken == 0) {
         if (run.filter != NULL) {
             printf("no tests match '%s'\n", run.filter);
@@ -696,7 +932,15 @@ int plum_test_command(int argc, char **argv) {
             printf(", %d %s with errors", run.broken, run.broken == 1 ? "file" : "files");
         }
         printf("\n");
+        if (run.coverage) {
+            cover_summary(&run);
+        }
     }
+    if (run.lcov != NULL && !cover_lcov(&run, run.lcov)) {
+        fprintf(stderr, "plum: error: cannot write '%s': %s\n", run.lcov, strerror(errno));
+        fail(&run, EXIT_NOINPUT);
+    }
+    cover_free(&run);
     for (size_t i = 0; i < run.broken_files.len; i++) {
         plum_free(run.broken_files.items[i]);
     }

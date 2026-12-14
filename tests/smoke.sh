@@ -86,6 +86,20 @@ check "test a directory without tests" 0 "no tests found"  out -- test "$tmp"
 check "test a missing file"         3 "cannot read"         err -- test "$tmp/missing_test.plum"
 check "test an unknown option"      2 "unknown option"      err -- test --fast
 check "test --filter without text"  2 "after '--filter'"    err -- test --filter
+check "test --coverage=lcov without a file" 2 "after '--coverage=lcov'" err -- test --coverage=lcov
+check "test an unknown coverage format" 2 "unknown coverage format" err -- test --coverage=html
+check "test --coverage=lcov to a missing directory" 3 "cannot write" err -- test --coverage=lcov "$tmp/no/such.lcov" "$here/lang/testing/coverage_test.plum"
+check "test --coverage=lcov prints the table" 0 "^coverage: lines run" out -- test --coverage=lcov "$tmp/cov.lcov" "$here/lang/testing/coverage_test.plum"
+# The LCOV file, with the path of its one source file left out (SF:shapes.plum)
+sed 's|^SF:.*/|SF:|' "$tmp/cov.lcov" | tr -d '\r' >"$tmp/cov.got"
+tr -d '\r' <"$here/lang/testing/coverage/shapes.lcov" >"$tmp/cov.want"
+if [ "$(cat "$tmp/cov.got"; printf .)" = "$(cat "$tmp/cov.want"; printf .)" ]; then
+    pass=$((pass + 1))
+else
+    echo "FAIL test --coverage=lcov writes tests/lang/testing/coverage/shapes.lcov"
+    sed 's/^/    /' "$tmp/cov.got"
+    fail=$((fail + 1))
+fi
 plum_abs=$(cd "$(dirname "$PLUM")" && pwd)/$(basename "$PLUM")
 if (cd "$here/../examples/garden" && "$plum_abs" test >"$tmp/out" 2>&1) &&
     grep -q "^5 passed" "$tmp/out"; then

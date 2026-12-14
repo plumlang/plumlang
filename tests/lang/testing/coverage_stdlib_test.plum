@@ -1,0 +1,20 @@
+# command: test --coverage
+# Dogfooding: the standard library's test module, written in Plumlang,
+# measured by seeding its source file instead of the built-in copy.
+seed ../../../src/stdlib/plum/test as testing
+
+branch test_throws_returns_the_error() {
+    plant e = testing.throws(() => {
+        int("abc")
+    })
+    assert(e is ParseError)
+}
+
+branch test_throws_fails_without_an_error() {
+    plant e = testing.throws(() => {
+        testing.throws(() => {
+            drop("no error here")
+        })
+    })
+    assert(e is AssertError)
+}

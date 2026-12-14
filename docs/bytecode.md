@@ -220,6 +220,22 @@ stored, all of them before any name changes, so a swap works. A match
 on a tuple reads each item with `TUPLE_ITEM` into a hidden local and
 tries the item's own pattern on it.
 
+## Coverage
+
+`plum test --coverage` ([test.md](test.md#coverage)) compiles the user's
+own modules with a `COVER` instruction before each statement, before the
+expression of a `=> expression` function, and before each `match` arm's
+value. Its two operands are the high and low 16 bits of a probe number;
+the compiled program lists each probe's module and line, and the VM adds
+one to the probe's counter in the run's options each time it runs. Calls
+aren't inlined in such a build, so a small function's lines are counted
+where it is written.
+
+Every other build has no `COVER` instruction at all: the code the
+interpreter runs, and so its speed, is the same as if coverage didn't
+exist. The only trace in the run loop is one more `case`, which a jump
+table dispatches at no cost to the others.
+
 ## Instructions
 
 Jump distances are relative to the instruction after the jump. Generated
@@ -450,4 +466,5 @@ from `src/compiler/opcodes.h` by `make bytecode-doc`; `make test` checks it.
 | 219 | `RETURN_LOCAL` | 1 | return local slot [a] |
 | 220 | `RETURN_ADD_INT` | 0 | return a + b |
 | 221 | `RETURN_NONE` | 0 | return none |
+| 222 | `COVER` | 2 | count a run of coverage probe [a] * 65536 + [b] (plum test --coverage) |
 <!-- opcodes:end -->

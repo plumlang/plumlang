@@ -2590,6 +2590,7 @@ plum test                       # every *_test.plum under the current directory
 plum test tests src/x_test.plum # those under a directory, and one file by name
 plum test --filter average      # only the tests whose name contains "average"
 plum test --json                # the report as JSON, for editors and CI
+plum test --coverage            # and which lines of the project's modules ran
 ```
 
 - **Finding tests.** Directories are searched for test files, in name
@@ -2614,9 +2615,16 @@ plum test --json                # the report as JSON, for editors and CI
   `tests` (each with `file`, `name`, `line`, `passed`, and for a failure
   `error`: `type`, `message`, `file`, `line`, `trace`, and `output`),
   `broken` (test files with errors), `passed` and `failed`.
+- **Coverage.** `--coverage` adds, after the report, the lines of the
+  project's own modules that the tests import, each with how many of its
+  lines with a statement ran and which didn't; the test files, the
+  standard library and installed packages aren't counted. Running with
+  it changes nothing else a test sees. `--coverage=lcov FILE` also
+  writes the counts to `FILE` in the LCOV format, and with `--json` the
+  object has a `coverage` list (docs/test.md).
 - **Exit code.** 0 when every test passed, also when there were none; 1
   when a test failed or a test file has errors; 2 for wrong usage; 3 when
-  a path can't be read.
+  a path can't be read (or the LCOV file can't be written).
 - **Expected errors.** `test.throws(f)` (`seed test`) runs `f` and
   returns the error it threw, for `is` to check its tree; if `f` throws
   nothing, the test fails with an `AssertError`.
