@@ -18,8 +18,9 @@ esac
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 server=
+servers=
 cleanup() {
-    [ -n "$server" ] && kill "$server" 2>/dev/null
+    for pid in $server $servers; do kill "$pid" 2>/dev/null; done
     rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -65,6 +66,11 @@ check() {
     pass=$((pass + 1))
 }
 
+# same FILE1 FILE2: the same bytes (cksum: cmp isn't everywhere, MSYS2 among them).
+same() {
+    [ -f "$1" ] && [ -f "$2" ] && [ "$(cksum <"$1")" = "$(cksum <"$2")" ]
+}
+
 # expect NAME COMMAND...: a shell command that must succeed.
 expect() {
     name=$1
@@ -80,9 +86,11 @@ expect() {
 # ---- An index, made as the registry's publish workflow makes it ----
 
 mkdir -p "$registry/index" "$registry/packages" "$tmp/bundles" "$tmp/entries"
+entries="$tmp/entries"
 
-# publish DIR DEPENDENCIES_JSON: package (a copy of) DIR and list it in the
-# index. A package with dependencies installs them first, from the index.
+# publish DIR DEPENDENCIES_JSON [PLUM_RANGE]: package (a copy of) DIR and
+# list it in the index of $registry (its entries in $entries). A package
+# with dependencies installs them first, from the index.
 publish() {
     rm -rf "$tmp/src"
     mkdir -p "$tmp/src"
@@ -100,8 +108,8 @@ publish() {
     version=${base##*-}
     mkdir -p "$registry/packages/$pname"
     cp "$tmp/bundles/$file" "$registry/packages/$pname/$version.plumpkg"
-    printf '{"version": "%s", "sha256": "%s", "dependencies": %s, "plum": ">=0.0", "published": "2026-11-15T00:00:00Z", "yanked": false}\n' \
-        "$version" "$sha" "$2" >>"$tmp/entries/$pname"
+    printf '{"version": "%s", "sha256": "%s", "dependencies": %s, "plum": "%s", "published": "2026-11-15T00:00:00Z", "yanked": false}\n' \
+        "$version" "$sha" "$2" "${3:->=0.0}" >>"$entries/$pname"
 }
 
 # index NAME: write index/NA/NAME.json from its entries.
@@ -110,7 +118,7 @@ index() {
     mkdir -p "$registry/index/$prefix"
     {
         printf '{"name": "%s", "owners": ["plumlang"], "description": "", "repository": "", "keywords": [],\n "versions": [\n' "$1"
-        sed '$!s/$/,/' "$tmp/entries/$1"
+        sed '$!s/$/,/' "$entries/$1"
         printf ']}\n'
     } >"$registry/index/$prefix/$1.json"
 }
@@ -211,7 +219,9 @@ expect "plum.toml is as it was"         sh -c '! grep -q evil plum.toml'
 # Dependencies of dependencies, and conflicts that name both sides.
 check "a dependency's dependency"       0 "added paint ^1.0.0 (1.0.0)" out -- add paint
 expect "the lock has colors 1.0.0"      grep -q '^dependencies = \["colors"\]$' plum.lock
-check "a version conflict"              1 "E0922.*paint 1.0.0 requires colors ^1.0, brush 1.0.0 requires colors ^2.0" err -- add brush
+check "a version conflict"              1 "E0922.*version conflict for 'colors'" err -- add brush
+expect "it names one side"              grep -q "^  app -> brush 1.0.0 requires colors ^2.0$" "$tmp/err.txt"
+expect "and the other"                  grep -q "^  app -> paint 1.0.0 requires colors ^1.0$" "$tmp/err.txt"
 check "no such package"                 1 "E0923.*no package 'nothing-here'" err -- add nothing-here
 check "a bad name"                      1 "E0905" err -- add Bad_Name
 check "a stdlib name"                   1 "E0905.*standard module" err -- add json
@@ -238,6 +248,270 @@ check "--tag still overrides"           0 "&tag=v9.0.0&directory=packages%2Fhell
 check "--directory overrides"           0 "&tag=hello-orchard-v1.0.0&directory=lib%2Fhello$" out -- publish --directory lib/hello/
 check "a bad --directory"               2 "isn't a path from the top" err -- publish --directory ../hello
 check "publish's options"               2 "takes only --tag TAG and --directory DIR" err -- publish --tags v1
+cd "$app" || exit 1
+
+# ---- Resolution: ranges, going back, plum versions, conflicts ----
+
+# fixture NAME VERSION [DEPENDENCIES_TOML DEPENDENCIES_JSON [PLUM_RANGE]]:
+# a package made here, published to $registry and indexed.
+fixture() {
+    d="$tmp/fx/$(basename "$registry")/$1-$2"
+    mkdir -p "$d"
+    printf '[package]\nname = "%s"\nversion = "%s"\nentry = "lib.plum"\nplum = "%s"\n%b' \
+        "$1" "$2" "${5:->=0.0}" "${3:-}" >"$d/plum.toml"
+    printf '## %s %s, a test fixture\nbranch which() -> str => "%s %s%s"\n' "$1" "$2" "$1" "$2" "$flavour" >"$d/lib.plum"
+    deps_json=${4:-}
+    [ -n "$deps_json" ] || deps_json='{}'
+    publish "$d" "$deps_json" "${5:->=0.0}"
+    index "$1"
+}
+
+# sha_of NAME VERSION: the sha256 the index lists.
+sha_of() {
+    sed -n "s/.*\"version\": \"$2\", \"sha256\": \"\([0-9a-f]*\)\".*/\1/p" "$entries/$1"
+}
+
+flavour=
+for v in 1.0.0 1.1.0 1.2.0 1.2.5 1.3.0 2.0.0; do fixture gauge "$v"; done
+fixture easel 1.0.0 '\n[dependencies]\ncolors = "^1.0"\n' '{"colors": "^1.0"}'
+fixture easel 2.0.0 '\n[dependencies]\ncolors = "^2.0"\n' '{"colors": "^2.0"}'
+fixture frame 1.0.0 '\n[dependencies]\neasel = "=2.0.0"\n' '{"easel": "=2.0.0"}'
+fixture future 1.0.0
+fixture future 2.0.0 '' '{}' '>=99.0'
+
+res="$tmp/res"
+mkdir -p "$res"
+cd "$res" || exit 1
+printf 'seed gauge\ndrop(gauge.which())\n' >main.plum
+
+# pick RANGE VERSION: with gauge = RANGE in plum.toml, a fresh install locks VERSION.
+pick() {
+    printf '[package]\nname = "res"\nversion = "0.1.0"\nentry = "main.plum"\n\n[dependencies]\ngauge = "%s"\n' "$1" >plum.toml
+    rm -f plum.lock
+    check "range $1"                    0 "1 packages installed; plum.lock written" out -- install
+    expect "range $1 picks $2"          grep -q "^version = \"$2\"$" plum.lock
+}
+pick "^1.2" 1.3.0
+pick "1.1" 1.3.0
+pick "~1.2" 1.2.5
+pick "~1.2.0" 1.2.5
+pick "=1.2" 1.2.5
+pick "=1.2.0" 1.2.0
+pick ">=1.1, <1.3" 1.2.5
+pick "<1.2" 1.1.0
+pick "<=1.2" 1.2.5
+pick ">1.2" 2.0.0
+pick ">1.2, <2" 1.3.0
+pick "*" 2.0.0
+pick "^1.2, <1.2.5" 1.2.0
+check "it runs"                         0 "^gauge 1.2.0$" out -- run .
+check "no version in the range"         1 "E0922.*no version of 'gauge' matches ^3.0" err -- add gauge@^3.0
+expect "the hint lists the versions"    grep -q "hint: the versions are: 1.0.0, 1.1.0, 1.2.0, 1.2.5, 1.3.0, 2.0.0" "$tmp/err.txt"
+
+# The lock's format: name order, one field a line, the same bytes every time.
+cat >"$tmp/want.lock" <<EOF
+# plum.lock: the exact packages this project uses, written by plum.
+# Commit it with the project; don't edit it by hand.
+
+[packages.gauge]
+version = "1.2.0"
+source = "orchard"
+sha256 = "$(sha_of gauge 1.2.0)"
+dependencies = []
+EOF
+expect "the lock is exactly so"         same plum.lock "$tmp/want.lock"
+
+# The locked version stays while it fits; plum update moves it.
+sed 's/^gauge = .*/gauge = "^1.0"/' plum.toml >"$tmp/t" && mv "$tmp/t" plum.toml
+check "a lock that still fits"          0 "1 packages from plum.lock" out -- install
+expect "keeps its version"              grep -q '^version = "1.2.0"$' plum.lock
+check "install --locked"                0 "1 packages from plum.lock" out -- install --locked
+check "update one package"              0 "^  gauge 1.2.0 -> 1.3.0$" out -- update gauge
+expect "update reports the change"      grep -q "^1 changed; plum.lock written$" "$tmp/out.txt"
+check "update when up to date"          0 "everything is up to date" out -- update
+check "update an unknown package"       1 "E0908.*'nothing-here' isn't in plum.lock" err -- update nothing-here
+check "update's options"                2 "takes package names only" err -- update --all
+cp plum.lock "$tmp/before.lock"
+sed 's/^gauge = .*/gauge = "^2.0"/' plum.toml >"$tmp/t" && mv "$tmp/t" plum.toml
+check "--locked with a stale lock"      1 "E0929.*plum.lock doesn't match plum.toml: it has gauge 1.3.0, outside ^2.0" err -- install --locked
+expect "--locked changed nothing"       same plum.lock "$tmp/before.lock"
+check "install resolves again"          0 "^  gauge 1.3.0 -> 2.0.0$" out -- install
+rm plum.lock
+check "--locked without a lock"         1 "E0929.*no plum.lock" err -- install --locked
+expect "and wrote none"                 sh -c '! test -e plum.lock'
+check "install's options"               2 "takes only --locked" err -- install --frozen
+
+# Going back: easel 2.0.0 needs colors ^2.0, paint needs ^1.0, so easel
+# 1.0.0 is the one that fits with paint.
+printf '[package]\nname = "res"\nversion = "0.1.0"\nentry = "main.plum"\n\n[dependencies]\neasel = "*"\npaint = "^1.0"\n' >plum.toml
+check "the resolver goes back"          0 "3 packages installed" out -- install
+expect "easel 1.0.0"                    sh -c "grep -A1 '^\[packages.easel\]' plum.lock | grep -q '\"1.0.0\"'"
+expect "colors 1.0.0"                   sh -c "grep -A1 '^\[packages.colors\]' plum.lock | grep -q '\"1.0.0\"'"
+cp plum.lock "$tmp/first.lock"
+check "the same lock again"             0 "3 packages from plum.lock" out -- install
+expect "byte for byte"                  same plum.lock "$tmp/first.lock"
+rm -rf plum.lock "$tmp/home"
+check "another machine"                 0 "3 packages installed" out -- install
+expect "gets the same lock"             same plum.lock "$tmp/first.lock"
+
+# A conflict deep down names the whole chain: frame needs easel =2.0.0,
+# which needs colors ^2.0, and paint needs colors ^1.0.
+cp plum.toml "$tmp/before.toml"
+printf '[package]\nname = "res"\nversion = "0.1.0"\nentry = "main.plum"\n\n[dependencies]\nframe = "*"\npaint = "^1.0"\n' >plum.toml
+check "a conflict through a chain"      1 "E0922.*version conflict for 'colors'" err -- install
+expect "the chain"                      grep -q "^  res -> frame 1.0.0 -> easel 2.0.0 requires colors ^2.0$" "$tmp/err.txt"
+expect "the other side"                 grep -q "^  res -> paint 1.0.0 requires colors ^1.0$" "$tmp/err.txt"
+expect "plum.lock is unchanged"         same plum.lock "$tmp/first.lock"
+cp "$tmp/before.toml" plum.toml
+
+# Each package's plum range: a version for a newer plum is never chosen.
+check "add skips a newer plum's version" 0 "added future ^1.0.0 (1.0.0)" out -- add future
+check "only a newer plum's version fits" 1 "E0927.*2.0.0 needs plum >=99.0" err -- add future@^2.0
+cp plum.lock "$tmp/before.lock"
+awk -v sha="$(sha_of future 2.0.0)" '/^\[packages.future\]/ { f = 1 } f && /^version/ { $0 = "version = \"2.0.0\"" } f && /^sha256/ { $0 = "sha256 = \"" sha "\""; f = 0 } { print }' \
+    "$tmp/before.lock" >plum.lock
+sed 's/^future = .*/future = "*"/' plum.toml >"$tmp/t" && mv "$tmp/t" plum.toml
+check "a locked version for a newer plum" 1 "E0927.*future 2.0.0 needs plum >=99.0" err -- install
+expect "the hint says what to do"       grep -q "plum update future" "$tmp/err.txt"
+check "plum update picks one that works" 0 "^  future 2.0.0 -> 1.0.0$" out -- update future
+
+# Checksums: a bad bundle fails, and nothing changes; not even the good
+# bundles beside it are unpacked.
+cp plum.toml "$tmp/before.toml"
+cp plum.lock "$tmp/before.lock"
+rm -rf "$tmp/home"
+cp "$registry/packages/paint/1.0.0.plumpkg" "$tmp/paint.plumpkg"
+sed 's/fixture/fixturf/' "$tmp/paint.plumpkg" >"$registry/packages/paint/1.0.0.plumpkg"
+check "a bad bundle in the lock"        1 "E0920.*checksum mismatch for paint 1.0.0" err -- install
+expect "nothing was unpacked"           sh -c "! test -e '$tmp/home/orchard/colors' && ! test -e '$tmp/home/orchard/easel'"
+expect "the lock is as it was"          same plum.lock "$tmp/before.lock"
+cp "$tmp/paint.plumpkg" "$registry/packages/paint/1.0.0.plumpkg"
+cp "$registry/packages/gauge/2.0.0.plumpkg" "$tmp/gauge.plumpkg"
+printf ' ' >>"$registry/packages/gauge/2.0.0.plumpkg"
+check "a bad bundle when adding"        1 "E0920.*checksum mismatch for gauge 2.0.0" err -- add gauge
+expect "plum.toml is as it was"         same plum.toml "$tmp/before.toml"
+expect "plum.lock is as it was"         same plum.lock "$tmp/before.lock"
+expect "and nothing is unpacked"        sh -c "! test -e '$tmp/home/orchard/colors' && ! test -e '$tmp/home/orchard/gauge'"
+cp "$tmp/gauge.plumpkg" "$registry/packages/gauge/2.0.0.plumpkg"
+sed "s/$(sha_of colors 1.0.0)/$(sha_of colors 2.0.0)/" "$tmp/before.lock" >plum.lock
+check "a lock with another checksum"    1 "E0920.*checksum mismatch for colors 1.0.0: plum.lock expects $(sha_of colors 2.0.0)" err -- install
+cp "$tmp/before.lock" plum.lock
+check "the good lock installs"          0 "4 packages from plum.lock, 4 downloaded" out -- install
+
+# A lock written before sources were recorded still installs, and the
+# first install without --locked brings it up to date.
+grep -v '^source = ' "$tmp/before.lock" >plum.lock
+check "an older lock, --locked"         0 "4 packages from plum.lock" out -- install --locked
+expect "--locked doesn't rewrite it"    sh -c '! grep -q "^source = " plum.lock'
+check "an older lock"                   0 "plum.lock rewritten in the current format" out -- install
+expect "now with sources"               same plum.lock "$tmp/before.lock"
+
+# The cache holds one bundle per name and version: loading checks it is
+# the one plum.lock names.
+cp "$tmp/home/orchard/paint/1.0.0/.orchard-sha256" "$tmp/marker"
+printf '%s\n' "$(sha_of colors 2.0.0)" >"$tmp/home/orchard/paint/1.0.0/.orchard-sha256"
+printf 'seed paint\ndrop("ok")\n' >main.plum
+check "a cached bundle that isn't the locked one" 1 "E0909.*'paint' 1.0.0 isn't the bundle plum.lock names" err -- run .
+check "install puts it right"           0 "installed paint 1.0.0" out -- install
+check "and it runs"                     0 "^ok$" out -- run .
+
+# ---- Registries besides Orchard ----
+
+# A private registry with "widgets", and a public "widgets" of the same
+# version: a project that says where widgets comes from gets that one only.
+private="$tmp/private"
+mkdir -p "$private/index" "$private/packages" "$tmp/pentries"
+PRIVATE_URL="file://$(native "$private" | sed 's|^\([A-Za-z]:\)|/\1|')"
+fixture widgets 1.0.0  # the public one, a squatter
+registry="$private" entries="$tmp/pentries" flavour=" private"
+fixture widgets 1.0.0
+fixture widgets 1.1.0 '\n[dependencies]\ncolors = "^1.0"\n' '{"colors": "^1.0"}'
+wsha=$(sha_of widgets 1.0.0)
+registry="$tmp/registry" entries="$tmp/entries" flavour=
+expect "two bundles of widgets 1.0.0" test "$(cksum <"$private/packages/widgets/1.0.0.plumpkg")" != "$(cksum <"$registry/packages/widgets/1.0.0.plumpkg")"
+
+priv="$tmp/priv"
+mkdir -p "$priv"
+cd "$priv" || exit 1
+printf 'seed widgets\ndrop(widgets.which())\n' >main.plum
+cat >plum.toml <<EOF
+[package]
+name = "priv"
+version = "0.1.0"
+entry = "main.plum"
+
+[dependencies]
+
+[registries.acme]
+url = "$PRIVATE_URL"
+packages = ["widgets"]
+EOF
+check "add from a registry"             0 "added widgets ^1.1.0 (1.1.0, from acme)" out -- add widgets
+expect "its source is locked"           sh -c "grep -A2 '^\[packages.widgets\]' plum.lock | grep -q '^source = \"acme\"$'"
+expect "its dependency is Orchard's"    sh -c "grep -A2 '^\[packages.colors\]' plum.lock | grep -q '^source = \"orchard\"$'"
+check "it runs the private one"         0 "^widgets 1.1.0 private$" out -- run .
+check "add an older one"                0 "added widgets =1.0.0 (1.0.0, from acme)" out -- add widgets@=1.0.0
+check "the private 1.0.0"               0 "^widgets 1.0.0 private$" out -- run .
+expect "the lock has the private sha"   grep -q "^sha256 = \"$wsha\"$" plum.lock
+
+# Another project, without the registry, gets Orchard's widgets 1.0.0. It
+# shares the cache: each project's run checks the cached bundle is its own.
+pub="$tmp/pub"
+mkdir -p "$pub"
+cp main.plum "$pub/main.plum"
+printf '[package]\nname = "pub"\nversion = "0.1.0"\nentry = "main.plum"\n\n[dependencies]\nwidgets = "=1.0.0"\n' >"$pub/plum.toml"
+cd "$pub" || exit 1
+check "without the registry, Orchard's" 0 "installed widgets 1.0.0" out -- install
+check "and runs Orchard's"              0 "^widgets 1.0.0$" out -- run .
+expect "from orchard"                   sh -c "grep -A2 '^\[packages.widgets\]' plum.lock | grep -q '^source = \"orchard\"$'"
+cd "$priv" || exit 1
+check "the private project notices"     1 "E0909.*'widgets' 1.0.0 isn't the bundle plum.lock names" err -- run .
+check "and installs its own again"      0 "installed widgets 1.0.0" out -- install
+check "the private 1.0.0 again"         0 "^widgets 1.0.0 private$" out -- run .
+
+# Moving a package to another registry: the lock no longer fits.
+cp plum.toml "$tmp/priv.toml"
+sed 's/^packages = .*/packages = []/' plum.toml >"$tmp/t" && mv "$tmp/t" plum.toml
+check "--locked after a move"           1 "E0929.*it has widgets from acme, and plum.toml says orchard" err -- install --locked
+cp "$tmp/priv.toml" plum.toml
+
+# The URL from the environment, and what is never in a file.
+sed '/^url = /d' "$tmp/priv.toml" >plum.toml
+rm -rf "$tmp/home"
+check "a registry without a URL"        1 "E0928.*the registry 'acme' has no URL" err -- install
+expect "the hint names the variable"    grep -q "PLUM_REGISTRY_ACME_URL" "$tmp/err.txt"
+PLUM_REGISTRY_ACME_URL=$PRIVATE_URL
+export PLUM_REGISTRY_ACME_URL
+check "the URL from the environment"    0 "installed widgets 1.0.0" out -- install
+PLUM_REGISTRY_ACME_URL="http://registry.example/orchard"
+PLUM_REGISTRY_ACME_TOKEN="s3cret-token"
+export PLUM_REGISTRY_ACME_TOKEN
+rm -rf "$tmp/home"
+check "no token over plain http"        1 "E0928.*plain http (http://registry.example/orchard)" err -- install
+expect "the token isn't printed"        sh -c "! grep -q s3cret '$tmp/err.txt'"
+unset PLUM_REGISTRY_ACME_URL PLUM_REGISTRY_ACME_TOKEN
+expect "no token in plum.toml or plum.lock" sh -c '! grep -q s3cret plum.toml plum.lock'
+cp "$tmp/priv.toml" plum.toml
+check "search another registry"         1 "E0923.*the registry 'acme' (file://.*) has no search.json" err -- search --registry acme widgets
+check "publishing needs Orchard's packages" 1 "E0925.*uses \[registries\]" err -- publish
+
+# plum.toml's [registries] is read strictly.
+mkdir -p "$tmp/regs"
+cd "$tmp/regs" || exit 1
+reg() {
+    printf '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "lib.plum"\n%b' "$2" >plum.toml
+    check "$1" 3 "$3" err -- run .
+}
+reg "a registry as a key"      '[registries]\nacme = "https://a.example"\n' "E0903.*\[registries.acme\]"
+reg "a registry named orchard" '[registries.orchard]\nurl = "https://a.example"\n' "E0905.*the default registry"
+reg "a registry's unknown key" '[registries.acme]\nurls = "https://a.example"\n' "E0903.*'urls'"
+reg "a registry's bad URL"     '[registries.acme]\nurl = "ftp://a.example"\n' "E0904.*https://, http:// or file://"
+reg "a password in the URL"    '[registries.acme]\nurl = "https://me:pw@a.example/x"\n' "E0904.*no user name or password"
+reg "a package in two"         '[registries.a1]\npackages = ["widgets"]\n[registries.b1]\npackages = ["widgets"]\n' "E0902.*one registry"
+reg "a bad package name"       '[registries.acme]\npackages = ["Widgets"]\n' "E0905.*'Widgets'"
+printf 'drop("fine")\n' >lib.plum
+printf '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "lib.plum"\n[registries.acme]\nurl = "https://a.example/o"\npackages = ["widgets"]\n' >plum.toml
+check "a good registry"                 0 "^fine$" out -- run .
 cd "$app" || exit 1
 
 # ---- plum package refuses what can't be published ----
@@ -278,7 +552,7 @@ manifest "an unknown key"   '[package]\nnmae = "x1"\nname = "x1"\nversion = "1.0
 manifest "a missing entry"  '[package]\nname = "x1"\nversion = "1.0.0"\n' "E0904.*no entry"
 manifest "a bad name"       '[package]\nname = "X"\nversion = "1.0.0"\nentry = "lib.plum"\n' "E0905"
 manifest "a bad version"    '[package]\nname = "x1"\nversion = "1.0"\nentry = "lib.plum"\n' "plum.toml:3:11: error\[E0906\]"
-manifest "a bad range"      '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "lib.plum"\n[dependencies]\ncolors = "<2"\n' "E0907"
+manifest "a bad range"      '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "lib.plum"\n[dependencies]\ncolors = "<<2"\n' "E0907"
 manifest "an unsafe entry"  '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "../lib.plum"\n' "E0911"
 cd "$app" || exit 1
 printf 'garbage\n' >plum.lock
@@ -325,6 +599,77 @@ if command -v python3 >/dev/null 2>&1 && [ -z "$PLUM_ORCHARD_NO_HTTP" ]; then
         check "search over HTTP"        0 "^colors 2.0.0" out -- search color
         check "install over HTTP"       0 "installed colors 1.0.0" out -- install
         check "a missing package over HTTP" 1 "E0923.*no package 'nothing-here'" err -- add nothing-here
+
+        # Registries that log whether a token came: Orchard's packages, and
+        # the private ones, which need the token s3cret. Its /moved/ paths
+        # redirect to the first, on another port.
+        serve() {
+            : >"$tmp/$1.log"
+            : >"$tmp/$1.port"
+            python3 -u "$(native "$here/orchard/serve.py")" "$(native "$2")" "$3" "$(native "$tmp/$1.log")" "$4" >"$tmp/$1.port" 2>&1 &
+            servers="$servers $!"
+            got_port=
+            tries=0
+            while [ -z "$got_port" ] && [ "$tries" -lt 40 ]; do
+                got_port=$(tr -d '\r' <"$tmp/$1.port" | sed -n 's/^port \([0-9][0-9]*\)$/\1/p')
+                [ -n "$got_port" ] || sleep 1
+                tries=$((tries + 1))
+            done
+        }
+        serve pub "$registry" - -
+        pport=$got_port
+        serve auth "$private" s3cret "http://127.0.0.1:$pport"
+        aport=$got_port
+        if [ -n "$pport" ] && [ -n "$aport" ]; then
+            cd "$priv" || exit 1
+            PLUM_REGISTRY_ACME_URL="http://127.0.0.1:$aport"
+            export PLUM_REGISTRY_ACME_URL
+            rm -rf "$tmp/home"
+            check "a registry that needs a token" 1 "E0928.*the registry 'acme' refused http://127.0.0.1:$aport/packages/widgets/1.0.0.plumpkg (401)" err -- install
+            expect "the hint names the variable" grep -q "hint: it needs a token: set PLUM_REGISTRY_ACME_TOKEN" "$tmp/err.txt"
+            expect "nothing was installed"   sh -c "! test -e '$tmp/home/orchard/widgets'"
+            PLUM_REGISTRY_ACME_TOKEN=not-the-token
+            export PLUM_REGISTRY_ACME_TOKEN
+            check "a wrong token"            1 "E0928.*refused .*(401)" err -- install
+            expect "the hint says it was refused" grep -q "it was sent and refused" "$tmp/err.txt"
+            expect "the token isn't printed" sh -c "! grep -q not-the-token '$tmp/err.txt' '$tmp/out.txt'"
+            PLUM_REGISTRY_ACME_TOKEN=s3cret
+            check "the right token"          0 "installed widgets 1.0.0" out -- install
+            expect "it was sent"             grep -q "^/packages/widgets/1.0.0.plumpkg AUTH$" "$tmp/auth.log"
+            check "add with the token"       0 "added widgets ^1.1.0 (1.1.0, from acme)" out -- add widgets@^1.1.0
+            check "Orchard's packages beside it" 0 "2 packages from plum.lock" out -- install --locked
+            expect "no token in plum.toml or plum.lock" sh -c '! grep -q s3cret plum.toml plum.lock'
+            unset PLUM_REGISTRY_ACME_URL PLUM_REGISTRY_ACME_TOKEN
+
+            mkdir -p "$tmp/mv"
+            cd "$tmp/mv" || exit 1
+            printf 'seed gauge\ndrop(gauge.which())\n' >main.plum
+            cat >plum.toml <<EOF
+[package]
+name = "mv"
+version = "0.1.0"
+entry = "main.plum"
+
+[dependencies]
+gauge = "=1.2.0"
+
+[registries.moved]
+url = "http://127.0.0.1:$aport/moved"
+packages = ["gauge"]
+EOF
+            PLUM_REGISTRY_MOVED_TOKEN=s3cret
+            export PLUM_REGISTRY_MOVED_TOKEN
+            rm -rf "$tmp/home"
+            check "a registry that redirects" 0 "1 packages installed" out -- install
+            check "and its package runs"     0 "^gauge 1.2.0$" out -- run .
+            expect "the token went to the registry" grep -q "^/moved/index/ga/gauge.json AUTH$" "$tmp/auth.log"
+            expect "not where it redirected" grep -q "^/index/ga/gauge.json NOAUTH$" "$tmp/pub.log"
+            expect "nothing there got it"    sh -c "! grep -q ' AUTH$' '$tmp/pub.log'"
+            unset PLUM_REGISTRY_MOVED_TOKEN
+            cd "$app" || exit 1
+        else
+            echo "orchard: the token test servers didn't start; those tests skipped"
+        fi
     else
         echo "orchard: the HTTP server didn't start; HTTP tests skipped"
     fi

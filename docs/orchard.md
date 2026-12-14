@@ -48,6 +48,9 @@ plum search weather          # find packages
 plum add weather             # add the newest version, as ^VERSION
 plum add weather@~1.2        # or a range of your choice
 plum install                 # install exactly what plum.lock lists
+plum install --locked        # the same, but fail if plum.lock is missing or stale (CI)
+plum update                  # move every package to the newest version its range allows
+plum update weather          # only this one
 plum remove weather
 ```
 
@@ -79,8 +82,9 @@ seed weather { forecast }    # names brought in directly
 - The project is the nearest directory with a `plum.toml`, from the file
   being run upwards.
 
-Commit `plum.toml` and `plum.lock`. Someone who clones the project runs
-`plum install` and gets the same versions, checked against the same
+Commit `plum.toml` and `plum.lock` (see [Should I commit
+plum.lock?](#should-i-commit-plumlock)). Someone who clones the project
+runs `plum install` and gets the same versions, checked against the same
 checksums.
 
 ## The manifest: plum.toml
@@ -100,6 +104,10 @@ plum = ">=0.1"              # the Plumlang versions it works with
 
 [dependencies]
 colors = "^1.0"
+
+[registries.acme]          # packages from another registry (see "Private registries")
+url = "https://orchard.acme.example"
+packages = ["acme-auth"]
 ```
 
 `plum.toml` is read by a small, strict part of TOML: `[tables]`,
@@ -119,12 +127,17 @@ reported at its line and column with a code (E0901 to E0911 in
 - **`entry` and `lib`** name `.plum` files inside the package.
 - **Description**: at most 300 bytes. **Keywords**: at most 10, each 1 to
   30 lowercase letters, digits and `-`.
-- **`plum`** is a version range. Installing a package whose range doesn't
-  include the running `plum` prints a warning.
+- **`plum`** is a version range: the versions of Plumlang the package
+  works with. A version whose range leaves out the running `plum` is never
+  chosen, and installing one from `plum.lock` is error E0927.
+- **`[registries.NAME]`** names a registry other than Orchard, with its
+  `url` and the `packages` that come from it (see
+  [Private registries](#private-registries)).
 
 ### Version ranges
 
-One requirement per dependency:
+One range per dependency; a range may join several requirements with
+commas, and a version must meet them all:
 
 | Range | Means | Example |
 |---|---|---|
@@ -132,6 +145,10 @@ One requirement per dependency:
 | `~1.2.3` | the same minor version | `>=1.2.3, <1.3.0`; `~1` is `<2.0.0` |
 | `=1.2.3` | exactly | `=1.2` is any `1.2.x` |
 | `>=1.2` | at least | |
+| `>1.2` | above | `>=1.3.0`; `>1.2.3` is `>=1.2.4` |
+| `<2.0` | below | `<2.0.0` |
+| `<=1.2` | at most | `<1.3.0`; `<=1.2.3` is `<1.2.4` |
+| `>=1.2, <1.5` | all of them at once | `1.2.0` up to, not including, `1.5.0` |
 | `*` | any version | |
 | `1.2` | the same as `^1.2` | |
 
@@ -141,46 +158,141 @@ module reads ranges with the same code, so a program can check them too.
 ### Resolution
 
 Each package is installed in one version, shared by everything in the
-project that needs it. For each package, `plum` takes every requirement on
-it (from the project and from the packages it already chose) and picks:
+project that needs it: the whole tree, the project's dependencies and
+theirs, is resolved at once. A version can be chosen only if it
 
-1. the version in `plum.lock`, if there is one and it satisfies them all
-   (so adding a package doesn't upgrade the others);
-2. otherwise the highest version that satisfies them all and isn't
-   yanked.
+- satisfies every requirement on the package: the project's range and
+  the range of each chosen package that depends on it;
+- isn't yanked, unless it is the version `plum.lock` already has;
+- works with the running `plum`, by the `plum` range of that version
+  (in the index, from its `plum.toml`).
 
-It repeats until nothing changes. When no version fits, error E0922
-names every requirer and its range:
+Packages are chosen in name order. For each, `plum` tries the version in
+`plum.lock` first, if there is one and it can be chosen (so adding a
+package doesn't upgrade the others), then the rest from the highest
+down. When a choice leads to a conflict further on, it goes back and
+tries the next version down, so it finds a set of versions that fits if
+there is one: with `paint` needing `colors ^1.0` and `easel` 2.0.0
+needing `colors ^2.0`, `easel = "*"` resolves to `easel` 1.0.0. The
+result depends only on `plum.toml`, the lock and the index, never on the
+order of the network or the file system.
+
+When nothing fits, error E0922 lists each requirement with the chain of
+packages that leads to it:
 
 ```text
-plum: error[E0922]: version conflict for 'colors': paint 1.0.0 requires colors ^1.0, brush 1.0.0 requires colors ^2.0; no version satisfies them all
+plum: error[E0922]: version conflict for 'colors'; no version satisfies them all:
+  app -> frame 1.0.0 -> easel 2.0.0 requires colors ^2.0
+  app -> paint 1.0.0 requires colors ^1.0
   hint: change one of the ranges so they overlap
+```
+
+It says when a yanked version would have fit, and when the only versions
+that fit need another `plum` (E0927):
+
+```text
+plum: error[E0927]: no version of 'future' that fits works with this plum: 2.0.0 needs plum >=99.0, and this is plum 2.5.0
+  app requires future ^2.0
+  hint: upgrade plum (see https://plum.elixpo.com), or require an older future
 ```
 
 ## The lock file: plum.lock
 
-Written by `plum add`, `plum remove` and `plum install`; never edited by
-hand. TOML, one table per package, in name order:
+Written by `plum add`, `plum remove`, `plum update` and `plum install`;
+never edited by hand. TOML, one table per package, in name order, and in
+each the same four lines in the same order:
 
 ```toml
 # plum.lock: the exact packages this project uses, written by plum.
 # Commit it with the project; don't edit it by hand.
 
+[packages.acme-auth]
+version = "2.1.0"
+source = "acme"
+sha256 = "0c41...9d"
+dependencies = ["colors"]
+
 [packages.colors]
 version = "1.0.0"
+source = "orchard"
 sha256 = "5b0c...e1"
 dependencies = []
 
 [packages.paint]
 version = "1.0.0"
+source = "orchard"
 sha256 = "9f3a...07"
 dependencies = ["colors"]
 ```
 
-`plum install` installs exactly these, verifying each bundle's sha256
-before unpacking it. If `plum.toml` changed so the lock no longer fits
-(a dependency added by hand, a range the locked version is outside), it
-resolves again, keeping every locked version that still fits.
+- **`version`**: the exact version.
+- **`source`**: where it comes from: `orchard`, or the name of a
+  `[registries.NAME]` table. It is the registry's name, not its URL, so
+  two machines that reach the registry by different URLs (a mirror, a
+  `PLUM_REGISTRY_NAME_URL`) write the same lock. No token, URL or path
+  is ever written to it.
+- **`sha256`**: the SHA-256 of the bundle, checked on every download.
+- **`dependencies`**: the names of the packages it needs, sorted.
+
+The same packages always give the same bytes: no dates, no machine's
+paths, nothing in the order things were downloaded. A change to the
+packages is a change of a few lines.
+
+`plum install` installs exactly what the lock lists, from the source it
+names, as long as the lock fits `plum.toml`: every dependency in its
+range and from its registry, every package's dependencies in the lock,
+and nothing in it that nothing needs. It downloads every bundle that
+isn't in the cache and checks each against its sha256 before unpacking
+any, so a mismatch (E0920) changes nothing at all. A locked version
+that needs a newer `plum` is E0927.
+
+When the lock doesn't fit (a dependency added by hand, a range the
+locked version is outside, a package moved to another registry),
+`plum install` resolves again, keeping every locked version that still
+fits, and lists what changed. `plum install --locked` doesn't: it fails
+with E0929 and says why, and it never writes `plum.lock`. Use it in CI.
+
+`plum update` resolves again as if there were no lock, so every package
+moves to the newest version its range allows; `plum update NAME...`
+frees only those packages and keeps the others while they fit. Both
+print each change (`colors 1.0.0 -> 1.2.0`, `+ shade 1.0.0`,
+`- tint 0.3.0`).
+
+A project without a `plum.lock` keeps working: the first `plum install`
+(or `plum add`) resolves and writes one. A lock written by an older
+`plum`, without `source` lines, installs as it is (its packages are
+Orchard's); the next `plum install` rewrites it with sources, the same
+packages and checksums.
+
+### The same tree on every machine
+
+Two machines that install the same project, the same `plum.toml` and
+`plum.lock`, get the same packages: the same versions, from the same
+registries, checked against the same SHA-256 of the same bundles, so
+byte for byte the same files. Nothing is resolved again while the lock
+fits, so a version published in between changes nothing, and a yanked
+version stays installable from a lock that has it. Resolving itself is
+deterministic: two machines with no lock and the same index write the
+same `plum.lock`. `plum install --locked` in CI makes sure nobody's lock
+is stale.
+
+### Should I commit plum.lock?
+
+**An application: yes.** The lock is what makes a build reproducible:
+everyone, CI and the deployment run the same code. Run `plum update` on
+purpose, review the diff of `plum.lock`, and commit it.
+
+**A library: yes too, but know what it does.** A library's lock never
+reaches its users. `plum package` leaves it out of the bundle, and a
+project resolves its whole tree from the ranges in each package's
+`plum.toml`, with only the project's own lock. So for a library the lock
+pins the versions its own tests and CI run with, and nothing else. That
+is worth having: a failing CI run is then about the change, not about a
+dependency that moved overnight. What it hides is a newer version
+inside your ranges that breaks you, which your users will get. So keep
+the lock, and also test against the newest versions: a scheduled CI job
+that runs `plum update` and then the tests. The ranges in `plum.toml`
+are the promise a library makes; make them as wide as you have tested.
 
 ## The cache
 
@@ -195,15 +307,22 @@ Packages are unpacked once and shared by every project:
 A version is unpacked into `VERSION.part`, checked, and then renamed into
 place, so a failed install leaves nothing half-written. The file
 `.orchard-sha256` in each version records the bundle it came from;
-`plum install` downloads again when it doesn't match the lock. The cache
-can be deleted at any time.
+`plum install` downloads again when it doesn't match the lock, and
+loading a package for `seed` refuses a cached copy that isn't the bundle
+the project's lock names (E0909). So two projects that use different
+packages of the same name and version, from two registries, never run
+each other's: the second to install replaces the cached copy, and the
+first, at its next run, asks for `plum install`. The cache can be deleted
+at any time.
 
 ## The registry
 
 `PLUM_ORCHARD` sets the base URL; the default is
 `https://raw.githubusercontent.com/plumlang/registry/main`. It may be
 `https://`, `http://` (for tests and mirrors) or `file:///path` (an index
-on disk). Redirects are followed, up to five.
+on disk). Redirects are followed, up to five. `PLUM_ORCHARD_TOKEN`, if
+set, is sent to it as a bearer token, as for a private registry below:
+for a private mirror of Orchard.
 
 ```text
 index/we/weather.json          the package's index file (first two letters of the name)
@@ -278,6 +397,64 @@ Installing checks, in order: the bundle's sha256 against the lock (E0920);
 its size, format, name and version (E0924); every path (E0921), all before
 writing anything; then the unpacked `plum.toml`.
 
+## Private registries
+
+A project can take packages from registries besides Orchard: a company's
+own, or a mirror. Each is a table in `plum.toml`, with the packages that
+come from it:
+
+```toml
+[registries.acme]
+url = "https://orchard.acme.example"
+packages = ["acme-auth", "acme-billing"]
+```
+
+- **Explicit sources.** A package listed under `[registries.NAME]` comes
+  from that registry and nowhere else; every other package comes from
+  Orchard and nowhere else. `plum` never looks a name up in a second
+  place, so nobody can publish `acme-auth` on Orchard and have it
+  installed instead of yours (a "dependency confusion" attack), and a
+  name means the same package on every machine. A package may be listed
+  in one registry only (E0902).
+- **The whole tree.** The project's tables decide for every package it
+  installs, its dependencies' dependencies too. A private package that
+  needs `colors` gets Orchard's `colors` unless the project lists it
+  elsewhere. The `[registries]` of an installed package are ignored, so a
+  dependency can't move one of your packages to another registry; when
+  a library needs a private registry, its users add the table too.
+- **The URL** is `url`, or the environment variable
+  `PLUM_REGISTRY_NAME_URL` (the name in capitals, `-` as `_`:
+  `PLUM_REGISTRY_ACME_URL`), which wins when both are set. So the URL can
+  stay out of `plum.toml`, and CI can use a mirror. It is `https://`,
+  `http://` or `file://`, and holds no user name or password (E0904).
+  NAME is 2 to 40 lowercase letters, digits and single `-`, and not
+  `orchard`.
+- **The token** comes only from the environment:
+  `PLUM_REGISTRY_NAME_TOKEN` (`PLUM_REGISTRY_ACME_TOKEN`), sent as
+  `Authorization: Bearer TOKEN`. It goes only to the registry's own
+  scheme, host and port: a redirect to another host is followed without
+  it. It is never sent over plain `http://` to another machine (E0928;
+  `http://localhost` and `http://127.0.0.1` are allowed, for tests), and
+  never printed or written to `plum.toml`, `plum.lock` or the cache. A
+  401 or 403 answer is E0928, with the variable to set.
+- **`plum.lock`** records `source = "acme"` for each of its packages.
+  Moving a package to another registry makes the lock stale:
+  `plum install` resolves again, and `--locked` fails.
+- `plum add acme-auth` adds a package listed in a registry table;
+  `plum search --registry acme TEXT` searches that registry's
+  `search.json`, if it has one.
+- A package that has `[registries]` can't be published to Orchard
+  (`plum publish` refuses it, E0925): Orchard's users couldn't install it.
+
+A registry is laid out as Orchard is: `index/NA/NAME.json` and
+`packages/NAME/VERSION.plumpkg` under its URL, and `search.json` if you
+want `plum search`. Any static file server works: a directory behind an
+HTTPS server that checks the bearer token, a bucket, or `file://` on a
+shared drive. To add a package, run `plum package` in it, copy the
+`.plumpkg` to `packages/NAME/VERSION.plumpkg`, and add a version to its
+index file with the sha256 `plum package` printed, its `dependencies`
+(from its `plum.toml`) and its `plum` range, as in [Index files](#index-files).
+
 ## Publishing
 
 1. Make the package: a `plum.toml` with a name, version, entry, and
@@ -333,11 +510,13 @@ never chosen again. Versions are never deleted or replaced.
 
 The commands are a Plumlang program built into `plum`,
 `src/stdlib/plum/plum_orchard.plum`, using `net.http`, `json`, `fs` and
-`hash`. What must be C is in `src/orchard/`: the TOML subset, the
+`hash`: the registries, the resolver, the lock file and the cache. What must be C is in `src/orchard/`: the TOML subset, the
 manifest and lock file, versions, ranges, names and paths, finding a
 package for `seed` (`packages.c`, used by the loader), and an internal
 module, `plum.pkg`, that gives the program those, plus `plum check`.
 Internal modules (`plum.*`) can be seeded only by modules built into
 `plum`. The tests are `tests/orchard.sh`, which builds an index from
 `tests/orchard/packages` and runs every command against it offline, and
-the unit tests in `tests/unit/test_orchard.c`.
+the unit tests in `tests/unit/test_orchard.c`. `tests/orchard.sh` also
+serves a private registry that needs a token over local HTTP
+(`tests/orchard/serve.py`), when `python3` is there.

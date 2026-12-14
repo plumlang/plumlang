@@ -37,7 +37,7 @@ static bool read_range(PlumNative *n, const char *fn, PlumValue arg, PlumRange *
     }
     return plum_native_throw(n, PLUM_ERROR_VALUE,
                              "semver.%s: \"%.*s%s\" isn't a version range; use ^1.2, ~1.2.3, "
-                             "=1.2.3, >=1.2 or *",
+                             "=1.2.3, >=1.2, <2, \">=1.2, <1.5\" or *",
                              fn, SHOWN(s));
 }
 
@@ -243,7 +243,8 @@ static const PlumNativeFunction functions[] = {
     {"sort", "(versions: list[str]) -> list[str]", s_sort,
      "the versions, oldest first (equal ones keep their order)"},
     {"satisfies", "(version: str, range: str) -> bool", s_satisfies,
-     "is the version in the range (^1.2, ~1.2.3, =1.2.3, >=1.2, *, as in plum.toml)?"},
+     "is the version in the range (^1.2, ~1.2.3, =1.2.3, >=1.2, <2, >=1.2, <1.5, *, as in "
+     "plum.toml)?"},
     {"max_satisfying", "(versions: list[str], range: str) -> str?", s_max_satisfying,
      "the highest of the versions in the range, or none"},
     {"is_valid_range", "(range: str) -> bool", s_is_valid_range,

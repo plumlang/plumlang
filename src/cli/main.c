@@ -15,7 +15,7 @@
  *   plum explain <code>      the full explanation of an error code (src/cli/explain.c)
  *   plum fmt <paths>         format source files (src/fmt/command.c)
  *   plum test [paths]        run the tests (src/cli/test.c)
- *   plum add, remove, install, package, publish, search
+ *   plum add, remove, install, update, package, publish, search
  *                            the package commands (src/cli/orchard.c)
  *   plum lsp                 the language server, for editors (src/lsp/)
  *
@@ -93,10 +93,11 @@ static void print_help(FILE *out) {
           "  plum new <name>             Start a project: plum.toml, src/, a test, CI\n"
           "  plum add <name>[@range]     Add a dependency to plum.toml, lock and install it\n"
           "  plum remove <name>          Remove a dependency\n"
-          "  plum install                Install what plum.lock lists (or resolve and write it)\n"
+          "  plum install [--locked]     Install what plum.lock lists (or resolve and write it)\n"
+          "  plum update [name...]       Resolve again to the newest versions that fit\n"
           "  plum package                Check the package and write NAME-VERSION.plumpkg\n"
           "  plum publish [--tag TAG]    Package, then print the link to publish it on Orchard\n"
-          "  plum search <text>          Search Orchard's packages\n"
+          "  plum search <text>          Search Orchard's packages (--registry NAME: another's)\n"
           "\n"
           "Docs and source: https://github.com/plumlang/plumlang\n",
           out);

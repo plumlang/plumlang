@@ -199,8 +199,16 @@ static PlumVersion version(uint32_t major, uint32_t minor, uint32_t patch) {
     return v;
 }
 
-bool plum_semver_range_parse(const char *text, size_t len, bool prerelease, PlumRange *out) {
-    const char *end = text + len;
+/* The version after every one that starts with the `parts` given of `v`:
+ * 1.2.3 -> 1.2.4, 1.2 -> 1.3.0, 1 -> 2.0.0. */
+static PlumVersion next_after(PlumVersion v, int parts) {
+    return parts == 3   ? version(v.major, v.minor, v.patch + 1)
+           : parts == 2 ? version(v.major, v.minor + 1, 0)
+                        : version(v.major + 1, 0, 0);
+}
+
+/* One requirement: an operator and a version, or '*'. */
+static bool parse_one(const char *text, const char *end, bool prerelease, PlumRange *out) {
     while (text < end && *text == ' ') {
         text++;
     }
@@ -210,10 +218,17 @@ bool plum_semver_range_parse(const char *text, size_t len, bool prerelease, Plum
         *out = r;
         return true;
     }
+    /* '>' is >=, 'g' is >, 'l' is <, 'L' is <= */
     char op = '^';
     if (end - text >= 2 && text[0] == '>' && text[1] == '=') {
         op = '>';
         text += 2;
+    } else if (end - text >= 2 && text[0] == '<' && text[1] == '=') {
+        op = 'L';
+        text += 2;
+    } else if (text < end && (text[0] == '>' || text[0] == '<')) {
+        op = text[0] == '>' ? 'g' : 'l';
+        text++;
     } else if (text < end && (text[0] == '^' || text[0] == '~' || text[0] == '=')) {
         op = text[0];
         text++;
@@ -226,8 +241,11 @@ bool plum_semver_range_parse(const char *text, size_t len, bool prerelease, Plum
     if (parts == 0) {
         return false;
     }
+    if ((op == 'g' || op == 'l' || op == 'L') && v.pre != NULL) {
+        return false; /* >, < and <= take plain versions */
+    }
     r.low = v;
-    r.has_high = op != '>';
+    r.has_high = op != '>' && op != 'g';
     switch (op) {
     case '^': /* the left-most non-zero part stays */
         if (v.major > 0 || parts == 1) {
@@ -242,17 +260,68 @@ bool plum_semver_range_parse(const char *text, size_t len, bool prerelease, Plum
         r.high = parts == 1 ? version(v.major + 1, 0, 0) : version(v.major, v.minor + 1, 0);
         break;
     case '=':
-        r.high = parts == 3   ? version(v.major, v.minor, v.patch + 1)
-                 : parts == 2 ? version(v.major, v.minor + 1, 0)
-                              : version(v.major + 1, 0, 0);
+        r.high = next_after(v, parts);
         if (parts == 3 && v.pre != NULL) {
             r.high = v; /* exactly this prerelease: see plum_range_allows */
         }
         break;
+    case 'g': /* above every version that starts so: >1.2 is >=1.3.0 */
+        r.low = next_after(v, parts);
+        break;
+    case 'l': /* below: <1.2 is <1.2.0 */
+        r.low = version(0, 0, 0);
+        r.high = v;
+        break;
+    case 'L': /* at most: <=1.2 is <1.3.0 */
+        r.low = version(0, 0, 0);
+        r.high = next_after(v, parts);
+        break;
     default:
         break;
     }
+    if (r.has_high && r.high.pre == NULL && plum_version_compare(r.low, r.high) >= 0) {
+        return false; /* <0.0.0: no version at all */
+    }
     *out = r;
+    return true;
+}
+
+bool plum_semver_range_parse(const char *text, size_t len, bool prerelease, PlumRange *out) {
+    const char *end = text + len;
+    const char *comma = memchr(text, ',', len);
+    if (comma == NULL) {
+        return parse_one(text, end, prerelease, out);
+    }
+    /* ">=1.2, <1.5": every requirement at once, the overlap of them all */
+    PlumRange all;
+    memset(&all, 0, sizeof all);
+    const char *at = text;
+    for (;;) {
+        const char *stop = memchr(at, ',', (size_t)(end - at));
+        const char *piece_end = stop != NULL ? stop : end;
+        while (stop != NULL && piece_end > at && piece_end[-1] == ' ') {
+            piece_end--;
+        }
+        PlumRange one;
+        if (!parse_one(at, piece_end, prerelease, &one) || (one.has_high && one.high.pre != NULL)) {
+            return false; /* =1.0.0-beta stands alone */
+        }
+        if (plum_version_compare(one.low, all.low) > 0) {
+            all.low = one.low;
+        }
+        if (one.has_high && (!all.has_high || plum_version_compare(one.high, all.high) < 0)) {
+            all.high = one.high;
+            all.has_high = true;
+        }
+        if (stop == NULL) {
+            break;
+        }
+        at = stop + 1;
+    }
+    if (all.has_high && plum_version_compare(all.low, all.high) >= 0) {
+        return false; /* ">=2.0, <1.0": no version is in both */
+    }
+    *out = all;
     return true;
 }
 

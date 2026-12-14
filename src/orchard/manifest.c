@@ -83,6 +83,30 @@ bool plum_package_name_valid(const char *name, char *why, size_t size) {
     return true;
 }
 
+bool plum_registry_name_valid(const char *name, char *why, size_t size) {
+    size_t n = strlen(name);
+    if (n < 2 || n > 40 || !(name[0] >= 'a' && name[0] <= 'z')) {
+        snprintf(why, size,
+                 "a registry's name has 2 to 40 characters and starts with a lowercase "
+                 "letter");
+        return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        char c = name[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') ||
+            (c == '-' && (i + 1 == n || name[i + 1] == '-'))) {
+            snprintf(why, size,
+                     "a registry's name has lowercase letters, digits and single '-' between them");
+            return false;
+        }
+    }
+    if (strcmp(name, "orchard") == 0) {
+        snprintf(why, size, "'orchard' is the default registry, set by PLUM_ORCHARD");
+        return false;
+    }
+    return true;
+}
+
 bool plum_package_from_seed(const char *seed_name, char *buf, size_t size) {
     size_t n = strlen(seed_name);
     if (n + 1 > size) {
@@ -282,16 +306,115 @@ static bool keyword_ok(const char *k) {
     return true;
 }
 
+/* Does `url` start with a scheme plum fetches from? */
+static bool registry_url_ok(const char *url) {
+    return strncmp(url, "https://", 8) == 0 || strncmp(url, "http://", 7) == 0 ||
+           strncmp(url, "file://", 7) == 0;
+}
+
+/* [registries.NAME]: url and packages; each package in one registry only. */
+static void check_registries(PlumManifest *m) {
+    char why[160];
+    for (size_t i = 0; i < m->toml.values.len; i++) {
+        const PlumTomlValue *v = &m->toml.values.items[i];
+        if (strcmp(v->table, "registries") == 0) {
+            plum_diag_error(&m->diags, v->key_span, "E0903",
+                            "a registry is a table of its own: [registries.%s], with url = \"...\" "
+                            "and packages = [\"...\"]",
+                            v->key);
+        }
+    }
+    for (size_t i = 0; i < m->toml.tables.len; i++) {
+        const PlumTomlTable *t = &m->toml.tables.items[i];
+        if (strncmp(t->name, "registries.", 11) != 0) {
+            continue;
+        }
+        const char *name = t->name + 11;
+        if (!plum_registry_name_valid(name, why, sizeof why)) {
+            plum_diag_error(&m->diags, t->span, "E0905", "[%s] can't be: %s", t->name, why);
+            continue;
+        }
+        PlumRegistry r = {name, NULL, NULL, 0, t->span};
+        bool ok = true;
+        for (size_t k = 0; k < m->toml.values.len; k++) {
+            const PlumTomlValue *v = &m->toml.values.items[k];
+            if (strcmp(v->table, t->name) != 0) {
+                continue;
+            }
+            if (strcmp(v->key, "url") == 0 && v->kind == PLUM_TOML_STRING) {
+                r.url = v->str;
+                const char *at = strchr(v->str, '@');
+                const char *slash = strstr(v->str, "://");
+                slash = slash != NULL ? strchr(slash + 3, '/') : NULL;
+                if (!registry_url_ok(v->str) || strchr(v->str, ' ') != NULL) {
+                    plum_diag_error(&m->diags, v->value_span, "E0904",
+                                    "a registry's url starts with https://, http:// or file://");
+                    ok = false;
+                } else if (at != NULL && (slash == NULL || at < slash)) {
+                    plum_diag_error(&m->diags, v->value_span, "E0904",
+                                    "a registry's url holds no user name or password; give a "
+                                    "token in the environment instead");
+                    ok = false;
+                }
+            } else if (strcmp(v->key, "packages") == 0 && v->kind == PLUM_TOML_ARRAY) {
+                r.packages = v->items;
+                r.package_count = v->count;
+                for (size_t p = 0; p < v->count; p++) {
+                    if (!plum_package_name_valid(v->items[p], why, sizeof why)) {
+                        plum_diag_error(&m->diags, v->value_span, "E0905",
+                                        "the package '%s' in [%s] can't be: %s", v->items[p],
+                                        t->name, why);
+                        ok = false;
+                    }
+                }
+            } else if (strcmp(v->key, "url") == 0 || strcmp(v->key, "packages") == 0) {
+                plum_diag_error(&m->diags, v->value_span, "E0904", "%s is %s", v->key,
+                                strcmp(v->key, "url") == 0
+                                    ? "a string, in quotes"
+                                    : "a list of package names, like packages = [\"widgets\"]");
+                ok = false;
+            } else {
+                plum_diag_error(&m->diags, v->key_span, "E0903",
+                                "[%s] has no key '%s'; the keys are url and packages", t->name,
+                                v->key);
+                ok = false;
+            }
+        }
+        if (!ok) {
+            continue;
+        }
+        for (size_t p = 0; p < r.package_count; p++) {
+            const PlumRegistry *other = plum_manifest_registry_of(m, r.packages[p]);
+            bool twice = false;
+            for (size_t q = 0; q < p; q++) {
+                twice = twice || strcmp(r.packages[q], r.packages[p]) == 0;
+            }
+            if (other != NULL || twice) {
+                plum_diag_error(&m->diags, plum_toml_get(&m->toml, t->name, "packages")->value_span,
+                                "E0902", "the package '%s' is listed in [registries.%s]%s",
+                                r.packages[p], other != NULL ? other->name : name,
+                                other != NULL ? " already; a package comes from one registry"
+                                              : " twice");
+                ok = false;
+            }
+        }
+        if (ok) {
+            plum_array_push(&m->registries, r);
+        }
+    }
+}
+
 static void check_manifest(PlumManifest *m) {
     static const char *const keys[] = {"name",        "version", "entry",   "lib",
                                        "description", "license", "authors", "repository",
                                        "keywords",    "plum"};
     for (size_t i = 0; i < m->toml.tables.len; i++) {
         const PlumTomlTable *t = &m->toml.tables.items[i];
-        if (strcmp(t->name, "package") != 0 && strcmp(t->name, "dependencies") != 0) {
+        if (strcmp(t->name, "package") != 0 && strcmp(t->name, "dependencies") != 0 &&
+            strcmp(t->name, "registries") != 0 && strncmp(t->name, "registries.", 11) != 0) {
             plum_diag_error(&m->diags, t->span, "E0903",
-                            "plum.toml has no table [%s]; the tables are [package] and "
-                            "[dependencies]",
+                            "plum.toml has no table [%s]; the tables are [package], "
+                            "[dependencies] and [registries.NAME]",
                             t->name);
         }
     }
@@ -320,6 +443,7 @@ static void check_manifest(PlumManifest *m) {
                             "'%s' is outside any table; put it under [package]", v->key);
         }
     }
+    check_registries(m);
     m->name = string_field(m, "name", true);
     m->version = string_field(m, "version", true);
     m->entry = string_field(m, "entry", true);
@@ -396,7 +520,8 @@ static void check_manifest(PlumManifest *m) {
         }
         if (!plum_range_parse(d->str, &r)) {
             plum_diag_error(&m->diags, d->value_span, "E0907",
-                            "\"%s\" isn't a version range; use ^1.2, ~1.2.3, =1.2.3, >=1.2 or *",
+                            "\"%s\" isn't a version range; use ^1.2, ~1.2.3, =1.2.3, >=1.2, <2, "
+                            "\">=1.2, <1.5\" or *",
                             d->str);
             continue;
         }
@@ -417,6 +542,7 @@ int plum_manifest_load(PlumManifest *m, const char *dir) {
 
 void plum_manifest_free(PlumManifest *m) {
     plum_array_free(&m->deps);
+    plum_array_free(&m->registries);
     plum_toml_free(&m->toml);
     plum_diag_free(&m->diags);
     free(m->text);
@@ -428,6 +554,18 @@ const PlumDependency *plum_manifest_dep(const PlumManifest *m, const char *name)
     for (size_t i = 0; i < m->deps.len; i++) {
         if (strcmp(m->deps.items[i].name, name) == 0) {
             return &m->deps.items[i];
+        }
+    }
+    return NULL;
+}
+
+const PlumRegistry *plum_manifest_registry_of(const PlumManifest *m, const char *package) {
+    for (size_t i = 0; i < m->registries.len; i++) {
+        const PlumRegistry *r = &m->registries.items[i];
+        for (size_t p = 0; p < r->package_count; p++) {
+            if (strcmp(r->packages[p], package) == 0) {
+                return r;
+            }
         }
     }
     return NULL;
@@ -475,6 +613,7 @@ static void check_lock(PlumLock *l) {
         const PlumTomlValue *ver = plum_toml_get(&l->toml, t->name, "version");
         const PlumTomlValue *sha = plum_toml_get(&l->toml, t->name, "sha256");
         const PlumTomlValue *deps = plum_toml_get(&l->toml, t->name, "dependencies");
+        const PlumTomlValue *source = plum_toml_get(&l->toml, t->name, "source");
         PlumVersion parsed;
         if (ver == NULL || ver->kind != PLUM_TOML_STRING ||
             !plum_version_parse(ver->str, &parsed)) {
@@ -492,7 +631,18 @@ static void check_lock(PlumLock *l) {
                             "dependencies in plum.lock is a list of names");
             continue;
         }
-        PlumLockEntry e = {name, ver->str, sha->str, deps != NULL ? deps->items : NULL,
+        if (source != NULL && (source->kind != PLUM_TOML_STRING ||
+                               (strcmp(source->str, "orchard") != 0 &&
+                                !plum_registry_name_valid(source->str, why, sizeof why)))) {
+            plum_diag_error(&l->diags, source->value_span, "E0910",
+                            "source in plum.lock is \"orchard\" or a registry's name");
+            continue;
+        }
+        PlumLockEntry e = {name,
+                           ver->str,
+                           sha->str,
+                           source != NULL ? source->str : NULL,
+                           deps != NULL ? deps->items : NULL,
                            deps != NULL ? deps->count : 0};
         plum_array_push(&l->entries, e);
     }

@@ -55,16 +55,25 @@ One requirement, as `plum.toml` writes them:
 | `~1.2.3` | the same minor version | `>=1.2.3, <1.3.0`; `~1` is `<2.0.0` |
 | `=1.2.3` | exactly | `=1.2` is any `1.2.x` |
 | `>=1.2` | at least | |
+| `>1.2` | above | `>=1.3.0`; `>1.2.3` is `>=1.2.4` |
+| `<2.0` | below | `<2.0.0` |
+| `<=1.2` | at most | `<1.3.0`; `<=1.2.3` is `<1.2.4` |
+| `>=1.2, <1.5` | all of them | `1.2.0` up to, not including, `1.5.0` |
 | `*` | any version | |
 | `1.2` | the same as `^1.2` | |
 
 Parts left out are zeros, and spaces may come before the version or
-after the operator. Compound ranges (`>=1.0, <2.0`, `||`), `>`, `<`
-and `1.x` aren't taken, as in `plum.toml`.
+after the operator. `>`, `<` and `<=` compare with the version too:
+`<2` is below `2.0.0`, while `<=1.2` and `>1.2` take in or leave out
+every `1.2.x`. Several requirements with commas between must all hold:
+`>=1.2, <1.5` is `1.2.0` up to `1.4.x`. A combination that no version
+meets (`>=2.0, <1.0`) isn't a range. `||` and `1.x` aren't taken, as in
+`plum.toml`.
 
 Beyond `plum.toml`, whose versions never have one, a range here may name
 a prerelease on a full version: `^1.0.0-beta`, `>=2.0.0-rc.1`,
-`=1.0.0-beta` (that prerelease only). A version with a prerelease is in a
+`=1.0.0-beta` (that prerelease only). `>`, `<` and `<=` take plain
+versions only, and `=1.0.0-beta` can't be combined with others. A version with a prerelease is in a
 range only when the range's own version has a prerelease on the same
 `MAJOR.MINOR.PATCH`, as npm and Cargo do: `^1.0.0` never picks
 `2.0.0-alpha` or `1.1.0-beta`, while `^1.0.0-beta` takes `1.0.0-beta.2`
@@ -95,7 +104,7 @@ minor to `1.2.0`, `2.0.0-rc.1` its major to `2.0.0`.
 | `is_valid` | `is_valid(version: str) -> bool` | is the text a semantic version, MAJOR.MINOR.PATCH with an optional -prerelease and +build? |
 | `compare` | `compare(a: str, b: str) -> int` | -1, 0 or 1 as a comes before, with or after b; a prerelease comes before its release, and build metadata doesn't count |
 | `sort` | `sort(versions: list[str]) -> list[str]` | the versions, oldest first (equal ones keep their order) |
-| `satisfies` | `satisfies(version: str, range: str) -> bool` | is the version in the range (^1.2, ~1.2.3, =1.2.3, >=1.2, *, as in plum.toml)? |
+| `satisfies` | `satisfies(version: str, range: str) -> bool` | is the version in the range (^1.2, ~1.2.3, =1.2.3, >=1.2, <2, >=1.2, <1.5, *, as in plum.toml)? |
 | `max_satisfying` | `max_satisfying(versions: list[str], range: str) -> str?` | the highest of the versions in the range, or none |
 | `is_valid_range` | `is_valid_range(range: str) -> bool` | is the text a version range satisfies takes? |
 | `bump` | `bump(version: str, part: str) -> str` | the next "major", "minor" or "patch" version; a prerelease bumps to its release |

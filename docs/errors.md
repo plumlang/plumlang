@@ -1205,16 +1205,21 @@ both as a key and as a table. Keep one.
 ### E0903
 
 A table or key `plum.toml` doesn't have, usually a misspelling. The
-tables are `[package]` and `[dependencies]`; the keys of `[package]` are
-`name`, `version`, `entry`, `lib`, `description`, `license`, `authors`,
-`repository`, `keywords` and `plum`.
+tables are `[package]`, `[dependencies]` and `[registries.NAME]`; the keys
+of `[package]` are `name`, `version`, `entry`, `lib`, `description`,
+`license`, `authors`, `repository`, `keywords` and `plum`, and those of a
+registry are `url` and `packages`. A registry is a table of its own,
+`[registries.acme]`, not a key of `[registries]`.
 
 ### E0904
 
 A field that is missing or of the wrong shape: `[package]` needs `name`,
 `version` and `entry`; `authors` and `keywords` are lists of strings, the
 others strings. A description has at most 300 bytes, and a package at
-most 10 keywords of 1 to 30 lowercase letters, digits and `-`.
+most 10 keywords of 1 to 30 lowercase letters, digits and `-`. A
+registry's `url` starts with `https://`, `http://` or `file://` and holds
+no user name or password (a token goes in the environment), and its
+`packages` is a list of names.
 
 ### E0905
 
@@ -1223,7 +1228,8 @@ dependency's: a name has 2 to 40 lowercase letters, digits and single
 `-`, starts with a letter, and doesn't end with `-`. It can't be a
 standard module's name (`json`, `net`, `hash`...), `plum`, `std`,
 `stdlib` or `orchard`, or a keyword once its `-` become `_`. A package
-can't depend on itself.
+can't depend on itself. A registry's name, `[registries.NAME]`, has the
+same letters, and isn't `orchard`, the name of the default registry.
 
 ### E0906
 
@@ -1235,7 +1241,9 @@ supported.
 
 A version range that isn't one of `^1.2` (compatible: the same left-most
 non-zero number), `~1.2.3` (the same minor version), `=1.2.3` (exactly),
-`>=1.2` (at least) or `*` (any). A bare version, `"1.2"`, means `^1.2`.
+`>=1.2` (at least), `>1.2` (above), `<2` (below), `<=1.2` (at most) or
+`*` (any), or several of those with commas between (`">=1.2, <1.5"`)
+that some version meets. A bare version, `"1.2"`, means `^1.2`.
 
 ### E0908
 
@@ -1254,14 +1262,17 @@ seed weather      # error: run `plum add weather` first
 
 A `seed` of a declared package that isn't installed: there is no
 `plum.lock`, the lock doesn't list it, or the cache doesn't hold the
-version it names (or holds a damaged copy). Run `plum install`.
+version it names (or holds a damaged copy, or a different bundle of the
+same name and version: another project's, from another registry). Run
+`plum install`.
 
 ### E0910
 
 A `plum.lock` that `plum` didn't write: every table is
-`[packages.NAME]` with a `version`, a `sha256` of 64 lowercase hex
-digits, and `dependencies`, a list of names. Delete it and run
-`plum install` to write it again.
+`[packages.NAME]` with a `version`, a `source` (`"orchard"` or a
+registry's name), a `sha256` of 64 lowercase hex digits, and
+`dependencies`, a list of names. Delete it and run `plum install` to
+write it again.
 
 ### E0911
 
@@ -1273,9 +1284,10 @@ or a part starting with `.`.
 
 `plum install` or `plum add` downloaded a bundle whose sha256 isn't the
 one `plum.lock` (or the index) records. Nothing is unpacked. The bundle
-changed after it was locked, or the download was tampered with. If the
-package was legitimately republished, remove it from `plum.lock` and run
-`plum install`.
+changed after it was locked, or the download was tampered with. Every
+bundle is checked before any is unpacked, so a mismatch changes nothing:
+not the cache, `plum.toml` or `plum.lock`. If the package was
+legitimately republished, run `plum update NAME`.
 
 ### E0921
 
@@ -1287,10 +1299,18 @@ written. Report the package to the registry.
 
 ### E0922
 
-No version of a package satisfies every requirement: the message names
-each package that asks for it, with its range (`paint 1.0.0 requires
-colors ^1.0, brush 1.0.0 requires colors ^2.0`), and says when a yanked
-version would have fit. Change a range so they overlap.
+No version of a package satisfies every requirement. The message lists
+each requirement with the chain of packages that leads to it, from the
+project down, and says when a yanked version would have fit:
+
+```text
+plum: error[E0922]: version conflict for 'colors'; no version satisfies them all:
+  app -> frame 1.0.0 -> easel 2.0.0 requires colors ^2.0
+  app -> paint 1.0.0 requires colors ^1.0
+```
+
+Change a range so they overlap. When the resolver tried every version
+and still found no set that fits, it names the last conflict it met.
 
 ### E0923
 
@@ -1320,3 +1340,28 @@ or `lib` isn't among its files, or (to publish) `repository` isn't a
 (2 to 40 lowercase letters, digits and single `-`, starting with a letter;
 not a standard module's name or a keyword), or a file or directory called
 NAME already exists in the current directory. Nothing is written.
+
+### E0927
+
+A package needs another `plum`: every version that fits the ranges asks,
+with `plum = ">=2.6"` in its `plum.toml`, for a `plum` this one isn't, or
+`plum.lock` holds such a version (locked by someone with a newer `plum`).
+Upgrade `plum`, require an older version of the package, or run
+`plum update NAME` to choose one that works with this `plum`.
+
+### E0928
+
+A registry can't be used: plum.toml's `[registries.NAME]` has no `url`
+and `PLUM_REGISTRY_NAME_URL` isn't set, `plum.lock` names a registry
+plum.toml doesn't have, the registry answered 401 or 403 (set its token,
+`PLUM_REGISTRY_NAME_TOKEN` or `PLUM_ORCHARD_TOKEN`, or check it), or a
+token would go over plain `http://` to another machine, which `plum`
+refuses. See [orchard.md](orchard.md#private-registries).
+
+### E0929
+
+`plum install --locked` can't install exactly what `plum.lock` lists:
+there is no `plum.lock`, or it no longer matches `plum.toml` (a
+dependency added, removed or with a range the locked version is outside,
+or a package moved to another registry). The message says which. Run
+`plum install` without `--locked`, and commit the new `plum.lock`.

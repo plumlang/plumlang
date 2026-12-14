@@ -184,8 +184,20 @@ static void test_versions(void) {
     PlumRange r;
     CHECK(!plum_range_parse("", &r));
     CHECK(!plum_range_parse("^", &r));
-    CHECK(!plum_range_parse("<2.0", &r));
-    CHECK(!plum_range_parse(">=1.0, <2.0", &r));
+    CHECK(allows("<2.0", "1.99.0") && !allows("<2.0", "2.0.0") && allows("<2.0", "0.0.0"));
+    CHECK(allows("<=1.2", "1.2.9") && !allows("<=1.2", "1.3.0"));
+    CHECK(allows("<=1.2.3", "1.2.3") && !allows("<=1.2.3", "1.2.4"));
+    CHECK(allows(">1.2", "1.3.0") && !allows(">1.2", "1.2.9"));
+    CHECK(allows(">1.2.3", "1.2.4") && !allows(">1.2.3", "1.2.3"));
+    CHECK(allows(">=1.2, <1.5", "1.4.9") && !allows(">=1.2, <1.5", "1.5.0"));
+    CHECK(!allows(">=1.2, <1.5", "1.1.0"));
+    CHECK(allows("^1.0,<1.3", "1.2.0") && !allows("^1.0,<1.3", "1.3.0"));
+    CHECK(allows("~1.2, >1.2.4", "1.2.5") && !allows("~1.2, >1.2.4", "1.2.4"));
+    CHECK(!plum_range_parse(">=2.0, <1.0", &r)); /* nothing is in both */
+    CHECK(!plum_range_parse("<0.0.0", &r));
+    CHECK(!plum_range_parse(">=1.0,", &r));
+    CHECK(!plum_range_parse(", <2", &r));
+    CHECK(!plum_range_parse("<<2", &r));
     CHECK(!plum_range_parse("^1.x", &r));
     CHECK(!plum_range_parse("latest", &r));
     /* plum.toml's ranges name no prereleases; the semver module's may */

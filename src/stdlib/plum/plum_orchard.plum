@@ -1,11 +1,13 @@
-# module: plum.orchard, the package commands: plum add, remove, install, package, publish, search.
+# module: plum.orchard, the package commands: plum add, remove, install, update, package, publish, search.
 #
 # Orchard is Plumlang's package registry (docs/orchard.md): an index of
-# JSON files and .plumpkg bundles under one base URL, PLUM_ORCHARD. This
-# program is built into plum and run by `plum add` and the rest
-# (src/cli/orchard.c), with the command and its arguments as os.args().
-# What it needs from C (plum.toml, plum.lock, versions, names, paths,
-# `plum check`) is the internal module plum.pkg (src/orchard/native.c).
+# JSON files and .plumpkg bundles under one base URL, PLUM_ORCHARD. A
+# project may name other registries, [registries.NAME] in plum.toml, each
+# with the packages that come from it. This program is built into plum and
+# run by `plum add` and the rest (src/cli/orchard.c), with the command and
+# its arguments as os.args(). What it needs from C (plum.toml, plum.lock,
+# versions, names, paths, `plum check`) is the internal module plum.pkg
+# (src/orchard/native.c).
 
 seed os
 seed fs
@@ -19,7 +21,9 @@ root DEFAULT_ORCHARD = "https://raw.githubusercontent.com/plumlang/registry/main
 root REGISTRY = "https://github.com/plumlang/registry"
 root MAX_BUNDLE = 1048576  # 1 MB
 root MAX_REDIRECTS = 5
+root MAX_STEPS = 20000           # versions the resolver tries before it gives up
 root MARKER = ".orchard-sha256"  # in an unpacked package: the bundle's sha256
+root ORCHARD = "orchard"         # the default registry's name, in plum.lock
 
 # A failure of the command: printed as `plum: error[CODE]: message`.
 tree Failure : Error {
@@ -30,18 +34,101 @@ tree Failure : Error {
 branch fail(code: str, message: str, hint: str = "") -> Failure => Failure(message, code, hint)
 
 # ------------------------------------------------------------------
-# The index
+# Registries
 # ------------------------------------------------------------------
 
-branch orchard_url() -> str {
-    plant base = os.env("PLUM_ORCHARD") ?? DEFAULT_ORCHARD
+# Where packages come from: Orchard, or a registry plum.toml names. The
+# token, from the environment only, is never printed or written to a file.
+tree Registry {
+    name: str  # ORCHARD, or the NAME of [registries.NAME]
+    url: str   # without a '/' at the end
+    token: str = ""
+
+    branch label() -> str => if self.name == ORCHARD { "Orchard" } else { "the registry '{self.name}'" }
+
+    # The environment variable that holds its token.
+    branch token_var() -> str => if self.name == ORCHARD { "PLUM_ORCHARD_TOKEN" } else { "PLUM_REGISTRY_{env_name(self.name)}_TOKEN" }
+}
+
+branch env_name(name: str) -> str => name.upper().replace("-", "_")
+
+branch trim_url(url: str) -> str {
+    plant out = url
+    while out.ends_with("/") {
+        out = out[0..len(out) - 1]
+    }
+    return out
+}
+
+branch env_or_empty(name: str) -> str => os.env(name) ?? ""
+
+branch orchard_registry() -> Registry {
+    plant base = env_or_empty("PLUM_ORCHARD")
     if base == "" {
         base = DEFAULT_ORCHARD
     }
-    while base.ends_with("/") {
-        base = base[0..len(base) - 1]
+    return Registry(ORCHARD, trim_url(base), env_or_empty("PLUM_ORCHARD_TOKEN"))
+}
+
+# Which registry each package comes from: the project's [registries.NAME]
+# tables, for every package of the project's tree, its own and its
+# dependencies' dependencies alike. A package no table lists comes from
+# Orchard, and only from there.
+tree Sources {
+    tables: map[str, Json] = {:}  # [registries.NAME]: {url, packages}
+    of: map[str, str] = {:}       # package: registry name, for those not from Orchard
+    made: map[str, Registry] = {:}
+
+    branch source_of(package: str) -> str => self.of.get(package) ?? ORCHARD
+
+    branch registry(name: str) -> Registry {
+        if plant r = self.made.get(name) {
+            return r
+        }
+        if name == ORCHARD {
+            plant r = orchard_registry()
+            self.made[name] = r
+            return r
+        }
+        if not (name in self.tables) {
+            throw fail(
+                "E0928",
+                "plum.lock names the registry '{name}', which plum.toml doesn't have",
+                "add [registries.{name}] to plum.toml, or run `plum update` to resolve again",
+            )
+        }
+        plant var = "PLUM_REGISTRY_{env_name(name)}_URL"
+        plant url = env_or_empty(var)
+        if url == "" {
+            url = self.tables[name].get("url").str() ?? ""
+        }
+        if url == "" {
+            throw fail(
+                "E0928",
+                "the registry '{name}' has no URL",
+                "add url = \"https://...\" to [registries.{name}] in plum.toml, or set {var}",
+            )
+        }
+        if not url.starts_with("https://") and not url.starts_with("http://") and not url.starts_with("file://") {
+            throw fail("E0928", "{var} is '{url}'; it must start with https://, http:// or file://")
+        }
+        plant r = Registry(name, trim_url(url), env_or_empty("PLUM_REGISTRY_{env_name(name)}_TOKEN"))
+        self.made[name] = r
+        return r
     }
-    return base
+
+    branch registry_of(package: str) -> Registry => self.registry(self.source_of(package))
+}
+
+branch read_sources(manifest: Json) -> Sources {
+    plant s = Sources()
+    for name, table in manifest.get("registries").map() ?? {:} {
+        s.tables[name] = table
+        for p in table.get("packages").list() ?? [] {
+            s.of[p.str() ?? ""] = name
+        }
+    }
+    return s
 }
 
 # A file:// URL as a path: file:///home/x is /home/x, file:///C:/x is C:/x.
@@ -61,9 +148,17 @@ branch origin(url: str) -> str {
     return url[0..start + slash]
 }
 
-# The file at `rel` under the base URL; none if there is no such file.
-branch fetch(rel: str) -> str? {
-    plant base = orchard_url()
+# Is the URL's host this machine? A token may go there over plain http.
+branch is_loopback(url: str) -> bool {
+    plant host = origin(url)[7..len(origin(url))]
+    return host == "localhost" or host.starts_with("localhost:") or host == "127.0.0.1" or host.starts_with("127.0.0.1:") or host.starts_with("[::1]")
+}
+
+# The file at `rel` in a registry; none if there is no such file. The token
+# goes only to the registry's own origin, over https (or to this machine):
+# a redirect elsewhere is followed without it.
+branch fetch(reg: Registry, rel: str) -> str? {
+    plant base = reg.url
     if base.starts_with("file://") {
         plant path = file_path(base) + "/" + rel
         if not fs.exists(path) or fs.is_dir(path) {
@@ -72,11 +167,24 @@ branch fetch(rel: str) -> str? {
         return fs.read(path)
     }
     if not base.starts_with("https://") and not base.starts_with("http://") {
-        throw fail("E0923", "PLUM_ORCHARD is '{base}'; it must start with https://, http:// or file://")
+        plant var = if reg.name == ORCHARD { "PLUM_ORCHARD" } else { "the URL of {reg.label()}" }
+        throw fail("E0923", "{var} is '{base}'; it must start with https://, http:// or file://")
     }
+    if reg.token != "" and base.starts_with("http://") and not is_loopback(base) {
+        throw fail(
+            "E0928",
+            "{reg.label()} is plain http ({base}); plum sends {reg.token_var()} over https only",
+            "use an https:// URL for it",
+        )
+    }
+    plant home = origin(base)
     plant url = base + "/" + rel
     for hop in 0..MAX_REDIRECTS + 1 {
-        plant response = http.get(url, timeout: 60.0)
+        plant headers: map[str, str] = {:}
+        if reg.token != "" and origin(url) == home {
+            headers["authorization"] = "Bearer {reg.token}"
+        }
+        plant response = http.get(url, headers: headers, timeout: 60.0)
         match response.status {
             301, 302, 303, 307, 308 => {
                 plant to = response.header("location") ?? ""
@@ -87,6 +195,14 @@ branch fetch(rel: str) -> str? {
                 if not url.starts_with("https://") and not url.starts_with("http://") {
                     throw fail("E0923", "{base}/{rel} redirects to '{to}', which isn't http(s)")
                 }
+            }
+            401, 403 => {
+                plant hint = if reg.token == "" {
+                    "it needs a token: set {reg.token_var()}"
+                } else {
+                    "check the token in {reg.token_var()}; it was sent and refused"
+                }
+                throw fail("E0928", "{reg.label()} refused {url} ({response.status})", hint)
             }
             404, 410 => return none
             else => {
@@ -102,6 +218,10 @@ branch fetch(rel: str) -> str? {
 
 branch index_path(name: str) -> str => "index/{name[0..2]}/{name}.json"
 
+# ------------------------------------------------------------------
+# The index
+# ------------------------------------------------------------------
+
 # A version of a package, as the index lists it.
 tree Release {
     version: str
@@ -109,6 +229,11 @@ tree Release {
     deps: map[str, str]
     plum: str
     yanked: bool
+
+    branch compare(other: Release) -> int => pkg.compare(self.version, other.version)
+
+    # Does it work with the running plum, by its `plum` range?
+    branch works_here() -> bool => self.plum == "*" or not pkg.is_range(self.plum) or pkg.satisfies(pkg.plum_version(), self.plum)
 }
 
 tree Index {
@@ -148,34 +273,53 @@ branch parse_index(name: str, text: str) -> Index {
             item.get("yanked").bool() ?? bad,
         ))
     }
-    return Index(name, releases)
+    return Index(name, releases.sorted())
 }
 
 # ------------------------------------------------------------------
 # Resolving versions
 # ------------------------------------------------------------------
 
-# One requirement on a package: a range, and who asks for it.
+# One requirement on a package: a range, and the packages that lead to it,
+# from the project down: ["app"], or ["app", "paint 1.0.0"].
 tree Want {
     range: str
-    by: str
+    path: list[str]
+
+    branch text(name: str) -> str => "{self.path.join(" -> ")} requires {name} {self.range}"
 }
 
+# Where the search for versions got stuck: the package, and what was asked
+# of it. The deepest one explains a failure best.
+tree Stuck {
+    name: str
+    wants: list[Want]
+    depth: int
+}
+
+# Every requirement must hold, the locked version is kept while it fits,
+# and otherwise each package gets the highest version that fits, isn't
+# yanked and works with this plum. When a choice leads nowhere, the
+# resolver goes back and tries the next version down (docs/orchard.md).
 tree Resolver {
     project: str
-    indexes: map[str, Index] = {:}
+    sources: Sources
     locked: map[str, str] = {:}  # what plum.lock had: kept when it still fits
+    indexes: map[str, Index] = {:}
+    steps: int = 0
+    stuck: Stuck? = none
 
     branch index(name: str) -> Index {
         if plant found = self.indexes.get(name) {
             return found
         }
-        plant text = fetch(index_path(name))
+        plant reg = self.sources.registry_of(name)
+        plant text = fetch(reg, index_path(name))
         if text == none {
             throw fail(
                 "E0923",
-                "there is no package '{name}' in Orchard ({orchard_url()})",
-                "check the name with `plum search {name}`",
+                "there is no package '{name}' in {reg.label()} ({reg.url})",
+                if reg.name == ORCHARD { "check the name with `plum search {name}`" } else { "check the name, and the packages of [registries.{reg.name}] in plum.toml" },
             )
         }
         plant index = parse_index(name, text ?? "")
@@ -183,100 +327,154 @@ tree Resolver {
         return index
     }
 
-    branch release(name: str, version: str) -> Release? {
-        for r in self.index(name).releases {
-            if r.version == version {
-                return r
+    branch fits(r: Release, wants: list[Want]) -> bool => wants.all((w) => pkg.satisfies(r.version, w.range))
+
+    # The versions of `name` to try, best first: the locked one, then the
+    # rest from the highest down. Yanked versions are left out (but for the
+    # locked one), and so are those that need another plum.
+    branch candidates(name: str, wants: list[Want], depth: int) -> list[Release] {
+        plant keep = self.locked.get(name) ?? ""
+        plant out: list[Release] = []
+        plant first: list[Release] = []
+        for r in self.index(name).releases.reversed() {
+            if not self.fits(r, wants) or (r.yanked and r.version != keep) or not r.works_here() {
+                continue
+            }
+            if r.version == keep {
+                first.push(r)
+            } else {
+                out.push(r)
+            }
+        }
+        if len(first) + len(out) == 0 {
+            self.note(name, wants, depth)
+        }
+        return first + out
+    }
+
+    branch note(name: str, wants: list[Want], depth: int) {
+        if plant s = self.stuck {
+            if s.depth >= depth {
+                return
+            }
+        }
+        self.stuck = Stuck(name, wants, depth)
+    }
+
+    # Choose a version for each wanted package not chosen yet, in name
+    # order; none if no choice works.
+    branch search(chosen: map[str, Release], wants: map[str, list[Want]]) -> map[str, Release]? {
+        self.steps += 1
+        if self.steps > MAX_STEPS {
+            throw fail(
+                "E0922",
+                "the dependencies need more than {MAX_STEPS} tries to resolve",
+                "narrow some ranges in plum.toml, so fewer versions fit",
+            )
+        }
+        plant name = ""
+        for n in wants.keys().sorted() {
+            if not (n in chosen) {
+                name = n
+                break
+            }
+        }
+        if name == "" {
+            return chosen
+        }
+        plant asks = wants[name]
+        for r in self.candidates(name, asks, len(chosen)) {
+            plant next_chosen = chosen
+            next_chosen[name] = r
+            plant next_wants = wants
+            plant path = asks[0].path + ["{name} {r.version}"]
+            plant ok = good
+            for dep in r.deps.keys().sorted() {
+                plant list = next_wants.get(dep) ?? []
+                list.push(Want(r.deps[dep], path))
+                next_wants[dep] = list
+                if plant have = next_chosen.get(dep) {
+                    if not pkg.satisfies(have.version, r.deps[dep]) {
+                        self.note(dep, list, len(next_chosen))
+                        ok = bad
+                        break
+                    }
+                }
+            }
+            if ok {
+                if plant found = self.search(next_chosen, next_wants) {
+                    return found
+                }
             }
         }
         return none
     }
 
-    # The version of `name` to use: the locked one if it fits every want,
-    # else the highest one that isn't yanked and fits them all.
-    branch choose(name: str, wants: list[Want]) -> Release {
-        plant index = self.index(name)
-        if plant v = self.locked.get(name) {
-            if plant r = self.release(name, v) {
-                if wants.all((w) => pkg.satisfies(v, w.range)) {
-                    return r
-                }
-            }
+    # Every package the project needs, from its direct dependencies down.
+    branch resolve(direct: map[str, str]) -> map[str, Release] {
+        plant wants: map[str, list[Want]] = {:}
+        for name, range in direct {
+            wants[name] = [Want(range, [self.project])]
         }
-        plant best: Release? = none
-        for r in index.releases {
-            if r.yanked or not wants.all((w) => pkg.satisfies(r.version, w.range)) {
-                continue
-            }
-            if plant b = best {
-                if pkg.compare(r.version, b.version) > 0 {
-                    best = r
-                }
-            } else {
-                best = r
-            }
+        if plant found = self.search({:}, wants) {
+            return found
         }
-        if plant b = best {
-            return b
+        throw self.explain()
+    }
+
+    # Why resolving failed, from where it got stuck deepest.
+    branch explain() -> Failure {
+        plant s = self.stuck ?? Stuck("", [], 0)
+        plant name = s.name
+        if name == "" {
+            return fail("E0922", "the dependencies can't be resolved")
         }
-        plant asks = wants.map((w) => "{w.by} requires {name} {w.range}").join(", ")
-        plant yanked = index.releases.filter((r) => r.yanked and wants.all((w) => pkg.satisfies(r.version, w.range)))
-        plant note = if len(yanked) > 0 { "; {yanked[0].version} would, but it was yanked" } else { "" }
-        if len(wants) == 1 {
-            plant have = index.releases.filter((r) => not r.yanked).map((r) => r.version).join(", ")
-            throw fail(
+        plant lines = s.wants.map((w) => "\n  " + w.text(name)).join("")
+        plant all = self.index(name).releases
+        plant fit = all.filter((r) => self.fits(r, s.wants))
+        plant usable = fit.filter((r) => not r.yanked and r.works_here())
+        if len(fit) > 0 and len(usable) == 0 {
+            plant top = fit[len(fit) - 1]
+            if top.works_here() {
+                plant say = if len(s.wants) == 1 { "no version of '{name}' matches {s.wants[0].range}" } else { "no version of '{name}' satisfies every requirement" }
+                return fail("E0922", "{say}; {top.version} would, but it was yanked{lines}", "a yanked version is never chosen again; change the range")
+            }
+            return fail(
+                "E0927",
+                "no version of '{name}' that fits works with this plum: {top.version} needs plum {top.plum}, and this is plum {pkg.plum_version()}{lines}",
+                "upgrade plum (see https://plum.elixpo.com), or require an older {name}",
+            )
+        }
+        if len(fit) > 0 {
+            return fail(
                 "E0922",
-                "no version of '{name}' matches {wants[0].range} ({asks}){note}",
+                "the dependencies can't all be satisfied; the last conflict was over '{name}'{lines}",
+                "change one of the ranges, or `plum update` the packages that ask for {name}",
+            )
+        }
+        if len(s.wants) == 1 {
+            plant have = all.filter((r) => not r.yanked).map((r) => r.version).join(", ")
+            return fail(
+                "E0922",
+                "no version of '{name}' matches {s.wants[0].range}{lines}",
                 "the versions are: {if have == "" { "none" } else { have }}",
             )
         }
-        throw fail(
+        return fail(
             "E0922",
-            "version conflict for '{name}': {asks}; no version satisfies them all{note}",
+            "version conflict for '{name}'; no version satisfies them all:{lines}",
             "change one of the ranges so they overlap",
         )
     }
 
-    # Every package the project needs, from its direct dependencies down.
-    branch resolve(direct: map[str, str]) -> map[str, Release] {
-        plant chosen: map[str, Release] = {:}
-        for round in 0..100 {
-            plant wants: map[str, list[Want]] = {:}
-            plant queue: list[str] = []
-            for name, range in direct {
-                wants[name] = [Want(range, self.project)]
-                queue.push(name)
-            }
-            plant at = 0
-            while at < len(queue) {
-                plant name = queue[at]
-                at += 1
-                if plant r = chosen.get(name) {
-                    for dep, range in r.deps {
-                        plant list = wants.get(dep) ?? []
-                        if len(list) == 0 {
-                            queue.push(dep)
-                        }
-                        list.push(Want(range, "{name} {r.version}"))
-                        wants[dep] = list
-                    }
-                }
-            }
-            plant next: map[str, Release] = {:}
-            for name in wants.keys().sorted() {
-                next[name] = self.choose(name, wants[name])
-            }
-            plant same = len(next) == len(chosen)
-            for name, r in next {
-                plant before = chosen.get(name)
-                same = same and before != none and (before?.version ?? "") == r.version
-            }
-            chosen = next
-            if same {
-                return chosen
-            }
+    # The newest version of `name` worth adding: as resolving would pick it
+    # with no other requirement.
+    branch newest(name: str) -> Release {
+        plant found = self.candidates(name, [Want("*", [self.project])], 0)
+        if len(found) == 0 {
+            throw self.explain()
         }
-        throw fail("E0922", "the dependencies didn't settle on one set of versions")
+        return found[0]
     }
 }
 
@@ -284,29 +482,32 @@ tree Resolver {
 # The lock file
 # ------------------------------------------------------------------
 
-branch lock_text(chosen: map[str, Release]) -> str {
-    plant lines = [
-        "# plum.lock: the exact packages this project uses, written by plum.",
-        "# Commit it with the project; don't edit it by hand.",
-    ]
-    for name in chosen.keys().sorted() {
-        plant r = chosen[name]
-        plant deps = r.deps.keys().sorted().map((d) => "\"{d}\"").join(", ")
-        lines.push("")
-        lines.push("[packages.{name}]")
-        lines.push("version = \"{r.version}\"")
-        lines.push("sha256 = \"{r.sha256}\"")
-        lines.push("dependencies = [{deps}]")
-    }
-    return lines.join("\n") + "\n"
-}
-
 # A locked package: what install needs.
 tree Locked {
     name: str
     version: str
+    source: str
     sha256: str
     deps: list[str]
+}
+
+# plum.lock's text: the same packages always give the same bytes, in name
+# order, one line per field, so a change shows as a small diff.
+branch lock_text(entries: list[Locked]) -> str {
+    plant lines = [
+        "# plum.lock: the exact packages this project uses, written by plum.",
+        "# Commit it with the project; don't edit it by hand.",
+    ]
+    for e in entries.sorted_by((x) => x.name) {
+        plant deps = e.deps.sorted().map((d) => "\"{d}\"").join(", ")
+        lines.push("")
+        lines.push("[packages.{e.name}]")
+        lines.push("version = \"{e.version}\"")
+        lines.push("source = \"{e.source}\"")
+        lines.push("sha256 = \"{e.sha256}\"")
+        lines.push("dependencies = [{deps}]")
+    }
+    return lines.join("\n") + "\n"
 }
 
 branch read_lock(dir: str) -> list[Locked]? {
@@ -315,13 +516,28 @@ branch read_lock(dir: str) -> list[Locked]? {
         return none
     }
     plant out: list[Locked] = []
-    for name in data.keys() {
+    for name in data.keys().sorted() {
         plant e = data.get(name)
         plant deps: list[str] = []
         for d in e.get("dependencies").list() ?? [] {
             deps.push(d.str() ?? "")
         }
-        out.push(Locked(name, e.get("version").str() ?? "", e.get("sha256").str() ?? "", deps))
+        out.push(Locked(
+            name,
+            e.get("version").str() ?? "",
+            e.get("source").str() ?? ORCHARD,
+            e.get("sha256").str() ?? "",
+            deps,
+        ))
+    }
+    return out
+}
+
+branch locked_of(chosen: map[str, Release], sources: Sources) -> list[Locked] {
+    plant out: list[Locked] = []
+    for name in chosen.keys().sorted() {
+        plant r = chosen[name]
+        out.push(Locked(name, r.version, sources.source_of(name), r.sha256, r.deps.keys().sorted()))
     }
     return out
 }
@@ -399,59 +615,89 @@ branch bundle_files(text: str, name: str, version: str) -> map[str, str] {
     return files
 }
 
-# Make sure `name` `version` is unpacked in the cache, its bundle's
-# sha256 the one given. Returns whether it had to download it.
-branch ensure_installed(name: str, version: str, sha256: str) -> bool {
-    plant dir = "{pkg.cache()}/{name}/{version}"
-    if fs.exists(dir + "/" + MARKER) and fs.read(dir + "/" + MARKER).trim() == sha256 {
-        return bad
-    }
-    plant text = fetch("packages/{name}/{version}.plumpkg")
+branch cache_dir(name: str, version: str) -> str => "{pkg.cache()}/{name}/{version}"
+
+# Is `name` `version` unpacked in the cache from the bundle with this sha256?
+branch in_cache(e: Locked) -> bool {
+    plant dir = cache_dir(e.name, e.version)
+    return fs.exists(dir + "/" + MARKER) and fs.read(dir + "/" + MARKER).trim() == e.sha256
+}
+
+# A bundle downloaded and checked, not yet unpacked.
+tree Fetched {
+    entry: Locked
+    files: map[str, str]
+}
+
+# Download a locked package's bundle and check it against its sha256.
+branch download(e: Locked, sources: Sources) -> Fetched {
+    plant reg = sources.registry(e.source)
+    plant text = fetch(reg, "packages/{e.name}/{e.version}.plumpkg")
     if text == none {
-        throw fail("E0923", "Orchard has no bundle for {name} {version}")
+        throw fail("E0923", "{reg.label()} has no bundle for {e.name} {e.version}")
     }
     plant body = text ?? ""
     plant got = hash.sha256(body)
-    if got != sha256 {
+    if got != e.sha256 {
         throw fail(
             "E0920",
-            "checksum mismatch for {name} {version}: plum.lock expects {sha256}, the download is {got}",
-            "nothing was installed; if the package was republished, remove it from plum.lock and run `plum install`",
+            "checksum mismatch for {e.name} {e.version}: plum.lock expects {e.sha256}, the download from {reg.label()} is {got}",
+            "nothing was installed or changed; if the package was republished, run `plum update {e.name}`",
         )
     }
-    plant files = bundle_files(body, name, version)
-    # Unpack beside the final place, then move it there in one step.
+    return Fetched(e, bundle_files(body, e.name, e.version))
+}
+
+# Unpack a checked bundle beside its place in the cache, then move it there
+# in one step.
+branch unpack(f: Fetched) {
+    plant e = f.entry
+    plant dir = cache_dir(e.name, e.version)
     plant part = dir + ".part"
     remove_tree(part)
     make_dirs(part)
-    for path, content in files {
+    for path, content in f.files {
         plant slash = path.split("/")
         if len(slash) > 1 {
             make_dirs(part + "/" + slash[0..len(slash) - 1].join("/"))
         }
         fs.write(part + "/" + path, content)
     }
-    fs.write(part + "/" + MARKER, sha256 + "\n")
+    fs.write(part + "/" + MARKER, e.sha256 + "\n")
     plant m = pkg.manifest(part)
-    if m.get("name").str() != name or m.get("version").str() != version {
+    if m.get("name").str() != e.name or m.get("version").str() != e.version {
         remove_tree(part)
-        throw fail("E0924", "the bundle for {name} {version} has the plum.toml of another package")
+        throw fail("E0924", "the bundle for {e.name} {e.version} has the plum.toml of another package")
     }
     remove_tree(dir)
     fs.rename(part, dir)
-    return good
 }
 
-# Install exactly what the lock lists.
-branch install_locked(entries: list[Locked]) -> int {
-    plant fetched = 0
+# Install exactly what the lock lists. Every bundle that isn't in the cache
+# is downloaded and checked first; only when all of them are good is any
+# unpacked, so a bad one changes nothing. Returns how many it downloaded.
+branch install_locked(entries: list[Locked], sources: Sources) -> int {
+    plant fetched: list[Fetched] = []
     for e in entries {
-        if ensure_installed(e.name, e.version, e.sha256) {
-            drop("  installed {e.name} {e.version}")
-            fetched += 1
+        if not in_cache(e) {
+            fetched.push(download(e, sources))
         }
     }
-    return fetched
+    for f in fetched {
+        unpack(f)
+        drop("  installed {f.entry.name} {f.entry.version}")
+    }
+    for e in entries {
+        plant need = pkg.manifest(cache_dir(e.name, e.version)).get("plum").str() ?? "*"
+        if need != "*" and pkg.is_range(need) and not pkg.satisfies(pkg.plum_version(), need) {
+            throw fail(
+                "E0927",
+                "{e.name} {e.version} needs plum {need}, and this is plum {pkg.plum_version()}",
+                "upgrade plum, or run `plum update {e.name}` to choose a version that works with this one",
+            )
+        }
+    }
+    return len(fetched)
 }
 
 # ------------------------------------------------------------------
@@ -474,70 +720,172 @@ branch locked_versions(entries: list[Locked]?) -> map[str, str] {
     return out
 }
 
-# Resolve, write plum.lock and install it.
-branch lock_and_install(project: str, direct: map[str, str], before: list[Locked]?) -> map[str, Release] {
-    plant r = Resolver(project, locked: locked_versions(before))
-    plant chosen = r.resolve(direct)
-    for name, rel in chosen {
-        if rel.plum != "*" and pkg.is_range(rel.plum) and not pkg.satisfies(pkg.plum_version(), rel.plum) {
-            io.write_err("plum: warning: {name} {rel.version} asks for plum {rel.plum}; this is plum {pkg.plum_version()}\n")
+# What changed between two locks, one line each, in name order.
+branch changes(before: list[Locked]?, after: list[Locked]) -> list[str] {
+    plant old = locked_versions(before)
+    plant new = locked_versions(after)
+    plant lines: list[str] = []
+    for name in (old.keys() + new.keys().filter((n) => not (n in old))).sorted() {
+        plant was = old.get(name) ?? ""
+        plant now = new.get(name) ?? ""
+        if was == "" {
+            lines.push("  + {name} {now}")
+        } else if now == "" {
+            lines.push("  - {name} {was}")
+        } else if was != now {
+            lines.push("  {name} {was} -> {now}")
         }
     }
-    plant entries: list[Locked] = []
-    for name in chosen.keys().sorted() {
-        plant rel = chosen[name]
-        entries.push(Locked(name, rel.version, rel.sha256, rel.deps.keys()))
-    }
-    install_locked(entries)  # first, so a bad download leaves plum.lock as it was
-    fs.write("plum.lock", lock_text(chosen))
-    return chosen
+    return lines
 }
 
-# Does the lock still match plum.toml?
-branch lock_fits(direct: map[str, str], entries: list[Locked]) -> bool {
-    plant versions = locked_versions(entries)
-    for name, range in direct {
-        plant v = versions.get(name)
-        if v == none or not pkg.satisfies(v ?? "", range) {
-            return bad
-        }
-    }
+# The project in the working directory: its manifest, dependencies and lock.
+tree Project {
+    name: str
+    direct: map[str, str]
+    sources: Sources
+    lock: list[Locked]?
+}
+
+branch project() -> Project {
+    plant manifest = pkg.manifest(".")
+    return Project(
+        manifest.get("name").str() ?? "the project",
+        direct_deps(manifest),
+        read_sources(manifest),
+        read_lock("."),
+    )
+}
+
+# Resolve (keeping the locked versions in `keep` while they fit), install,
+# and only then write plum.lock: a failure leaves it as it was.
+branch lock_and_install(p: Project, direct: map[str, str], keep: map[str, str]) -> list[Locked] {
+    plant r = Resolver(p.name, p.sources, locked: keep)
+    plant entries = locked_of(r.resolve(direct), p.sources)
+    install_locked(entries, p.sources)
+    fs.write("plum.lock", lock_text(entries))
+    return entries
+}
+
+# Why the lock doesn't fit plum.toml, or none when it does: every direct
+# dependency locked in its range and from its registry, every locked
+# package's dependencies locked, and nothing locked that isn't needed.
+branch lock_problem(p: Project, entries: list[Locked]) -> str? {
+    plant by_name: map[str, Locked] = {:}
     for e in entries {
+        by_name[e.name] = e
+    }
+    plant reached: map[str, bool] = {:}
+    plant queue: list[str] = []
+    for name in p.direct.keys().sorted() {
+        plant version = (by_name.get(name)?.version) ?? ""
+        if version == "" {
+            return "{name} isn't in it"
+        }
+        if not pkg.satisfies(version, p.direct[name]) {
+            return "it has {name} {version}, outside {p.direct[name]}"
+        }
+        queue.push(name)
+        reached[name] = good
+    }
+    plant at = 0
+    while at < len(queue) {
+        plant e = by_name[queue[at]]
+        at += 1
+        if e.source != p.sources.source_of(e.name) {
+            return "it has {e.name} from {e.source}, and plum.toml says {p.sources.source_of(e.name)}"
+        }
         for d in e.deps {
-            if not (d in versions) {
-                return bad
+            if not (d in by_name) {
+                return "{d}, which {e.name} needs, isn't in it"
+            }
+            if not (d in reached) {
+                reached[d] = good
+                queue.push(d)
             }
         }
     }
-    return good
+    for e in entries {
+        if not (e.name in reached) {
+            return "{e.name} is in it, but nothing needs it"
+        }
+    }
+    return none
 }
 
 # "1 package", "2 packages": a count and its noun
 branch count(n: int, noun: str) -> str => if n == 1 { "1 {noun}" } else { "{n} {noun}s" }
 
 branch cmd_install(args: list[str]) {
-    if len(args) > 0 {
-        throw fail("", "`plum install` takes no arguments", "to add a package, run `plum add NAME`")
+    plant frozen = len(args) == 1 and args[0] == "--locked"
+    if len(args) > 0 and not frozen {
+        throw fail("", "`plum install` takes only --locked", "to add a package, run `plum add NAME`")
     }
-    drop(install_deps())
+    for line in install_deps(frozen) {
+        drop(line)
+    }
 }
 
-# Install what plum.toml asks for, from plum.lock when it still fits; the
-# line that says what happened.
-branch install_deps() -> str {
-    plant manifest = pkg.manifest(".")
-    plant direct = direct_deps(manifest)
-    plant project = manifest.get("name").str() ?? "the project"
-    plant entries = read_lock(".")
-    if plant locked = entries {
-        if lock_fits(direct, locked) {
-            plant fetched = install_locked(locked)
-            return "{count(len(locked), "package")} from plum.lock, {fetched} downloaded"
+# Install what plum.toml asks for, from plum.lock when it still fits (and
+# only from plum.lock when `frozen`); the lines that say what happened.
+branch install_deps(frozen: bool) -> list[str] {
+    plant said: list[str] = []
+    plant p = project()
+    if plant locked = p.lock {
+        plant problem = lock_problem(p, locked)
+        if problem == none {
+            plant fetched = install_locked(locked, p.sources)
+            plant text = lock_text(locked)
+            if not frozen and fs.read("plum.lock").replace("\r\n", "\n") != text {
+                fs.write("plum.lock", text)  # an older lock: the same packages, sources added
+                said.push("plum.lock rewritten in the current format")
+            }
+            said.push("{count(len(locked), "package")} from plum.lock, {fetched} downloaded")
+            return said
         }
-        drop("plum.lock doesn't match plum.toml; resolving again")
+        if frozen {
+            throw fail(
+                "E0929",
+                "plum.lock doesn't match plum.toml: {problem ?? ""}",
+                "run `plum install` without --locked to resolve again, and commit plum.lock",
+            )
+        }
+        said.push("plum.lock doesn't match plum.toml ({problem ?? ""}); resolving again")
+    } else if frozen {
+        throw fail("E0929", "there is no plum.lock to install from", "run `plum install` without --locked, and commit plum.lock")
     }
-    plant chosen = lock_and_install(project, direct, entries)
-    return "{count(len(chosen), "package")} installed; plum.lock written"
+    plant entries = lock_and_install(p, p.direct, locked_versions(p.lock))
+    for line in changes(p.lock, entries) {
+        said.push(line)
+    }
+    said.push("{count(len(entries), "package")} installed; plum.lock written")
+    return said
+}
+
+branch cmd_update(args: list[str]) {
+    for a in args {
+        if a.starts_with("-") {
+            throw fail("", "`plum update` takes package names only", "plum update, or plum update colors")
+        }
+    }
+    plant p = project()
+    plant keep = locked_versions(p.lock)
+    if len(args) == 0 {
+        keep = {:}
+    }
+    for name in args {
+        if not (name in keep) {
+            plant hint = if p.lock == none { "there is no plum.lock yet; run `plum install`" } else { "the packages are: {keep.keys().sorted().join(", ")}" }
+            throw fail("E0908", "'{name}' isn't in plum.lock", hint)
+        }
+        keep.remove(name)
+    }
+    plant entries = lock_and_install(p, p.direct, keep)
+    plant lines = changes(p.lock, entries)
+    for line in lines {
+        drop(line)
+    }
+    drop(if len(lines) == 0 { "everything is up to date" } else { "{len(lines)} changed; plum.lock written" })
 }
 
 branch cmd_add(args: list[str]) {
@@ -556,27 +904,26 @@ branch cmd_add(args: list[str]) {
     }
     if plant r = range {
         if not pkg.is_range(r) {
-            throw fail("E0907", "'{r}' isn't a version range", "use ^1.2, ~1.2.3, =1.2.3, >=1.2 or *")
+            throw fail("E0907", "'{r}' isn't a version range", "use ^1.2, ~1.2.3, =1.2.3, >=1.2, <2, \">=1.2, <1.5\" or *")
         }
     }
-    plant manifest = pkg.manifest(".")
-    plant project = manifest.get("name").str() ?? "the project"
-    if name == project {
+    plant p = project()
+    if name == p.name {
         throw fail("E0905", "a package can't depend on itself ('{name}')")
     }
-    plant entries = read_lock(".")
-    plant resolver = Resolver(project, locked: locked_versions(entries))
     plant want = range ?? ""
     if want == "" {
-        # the newest version that isn't yanked, as ^VERSION
-        plant newest = resolver.choose(name, [Want("*", project)])
+        # the newest version that isn't yanked and works here, as ^VERSION
+        plant newest = Resolver(p.name, p.sources).newest(name)
         want = "^{newest.version}"
     }
-    plant direct = direct_deps(manifest)
+    plant direct = p.direct
     direct[name] = want
-    plant chosen = lock_and_install(project, direct, entries)
+    plant entries = lock_and_install(p, direct, locked_versions(p.lock))
     pkg.set_dependency(".", name, want)
-    drop("added {name} {want} ({chosen[name].version})")
+    plant version = entries.filter((e) => e.name == name)[0].version
+    plant from = if p.sources.source_of(name) == ORCHARD { "" } else { ", from {p.sources.source_of(name)}" }
+    drop("added {name} {want} ({version}{from})")
 }
 
 branch cmd_remove(args: list[str]) {
@@ -584,13 +931,13 @@ branch cmd_remove(args: list[str]) {
         throw fail("", "`plum remove` takes one package", "plum remove weather")
     }
     plant name = args[0]
-    plant manifest = pkg.manifest(".")
-    plant direct = direct_deps(manifest)
-    if not (name in direct) {
+    plant p = project()
+    if not (name in p.direct) {
         throw fail("E0908", "'{name}' isn't in [dependencies]")
     }
+    plant direct = p.direct
     direct.remove(name)
-    lock_and_install(manifest.get("name").str() ?? "the project", direct, read_lock("."))
+    lock_and_install(p, direct, locked_versions(p.lock))
     pkg.set_dependency(".", name, none)
     drop("removed {name}")
 }
@@ -629,7 +976,7 @@ branch build_bundle(dir: str) -> Bundle {
     plant name = manifest.get("name").str() ?? ""
     plant version = manifest.get("version").str() ?? ""
     if len(direct_deps(manifest)) > 0 and dir == "." {
-        install_deps()  # its dependencies, so its files check; quietly
+        install_deps(false)  # its dependencies, so its files check; quietly
     }
     plant paths = package_files(dir, "", []).sorted()
     plant files: map[str, Json] = {:}
@@ -717,6 +1064,13 @@ branch cmd_publish(args: list[str]) {
         i += 2
     }
     plant manifest = pkg.manifest(".")
+    if len(manifest.get("registries").map() ?? {:}) > 0 {
+        throw fail(
+            "E0925",
+            "the package uses [registries] in plum.toml; a package published to Orchard can use only packages from Orchard",
+            "publish it to your own registry instead (docs/orchard.md, \"Private registries\")",
+        )
+    }
     plant repository = manifest.get("repository").str() ?? ""
     if not repository.starts_with("https://github.com/") {
         throw fail(
@@ -759,17 +1113,31 @@ branch cmd_publish(args: list[str]) {
 # ------------------------------------------------------------------
 
 branch cmd_search(args: list[str]) {
-    if len(args) == 0 {
+    plant words: list[str] = []
+    plant reg = orchard_registry()
+    plant i = 0
+    while i < len(args) {
+        if args[i] == "--registry" and i + 1 < len(args) {
+            if not fs.exists("plum.toml") {
+                throw fail("E0928", "--registry names a registry of plum.toml, and there is none here")
+            }
+            reg = read_sources(pkg.manifest(".")).registry(args[i + 1])
+            i += 2
+        } else {
+            words.push(args[i].lower())
+            i += 1
+        }
+    }
+    if len(words) == 0 {
         throw fail("", "`plum search` needs some text to look for", "plum search weather")
     }
-    plant words = args.map((a) => a.lower())
-    plant text = fetch("search.json")
+    plant text = fetch(reg, "search.json")
     if text == none {
-        throw fail("E0923", "Orchard ({orchard_url()}) has no search.json")
+        throw fail("E0923", "{reg.label()} ({reg.url}) has no search.json")
     }
     plant doc = try json.parse(text ?? "")
     if doc == none {
-        throw fail("E0924", "Orchard's search.json isn't JSON")
+        throw fail("E0924", "the search.json of {reg.label()} isn't JSON")
     }
     plant data: Json = doc
     plant found = 0
@@ -788,7 +1156,7 @@ branch cmd_search(args: list[str]) {
         }
     }
     if found == 0 {
-        drop("no packages match '{args.join(" ")}'")
+        drop("no packages match '{words.join(" ")}'")
     }
 }
 
@@ -917,6 +1285,7 @@ branch run(argv: list[str]) {
         "add" => cmd_add(rest)
         "remove" => cmd_remove(rest)
         "install" => cmd_install(rest)
+        "update" => cmd_update(rest)
         "package" => cmd_package(rest)
         "publish" => cmd_publish(rest)
         "search" => cmd_search(rest)
