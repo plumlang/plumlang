@@ -1,0 +1,15 @@
+ada=70 bob=50
+bad
+refused: bob has only 50
+ada=70 bob=50
+bad
+sqlite.execute: CHECK constraint failed: balance >= 0 (good)
+ada=70 bob=50
+120
+inner rolled back: good
+ada=75 bob=57
+good
+ada=75 bob=57
+good
+ada=75 bob=57 cy=1
+sqlite.commit: cannot commit - no transaction is active

@@ -1,0 +1,23 @@
+11
+1
+1 good
+1 good
+1 good
+1 good
+1 good
+1 good
+1 good
+1 good
+1 good
+1 good
+1 good
+[]
+[]
+good
+11
+1
+sqlite.execute: the SQL has more than one statement; give one at a time, or use execute_script for several without parameters
+11
+1
+11
+sqlite.query: near "?": syntax error (at byte 14 of the SQL)

@@ -1,0 +1,80 @@
+# sqlite: the errors, SqlError from SQLite and ValueError for misuse.
+seed sqlite
+
+plant db = sqlite.open(":memory:")
+db.execute_script("""
+    CREATE TABLE parents (id INTEGER PRIMARY KEY);
+    CREATE TABLE kids (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        parent INTEGER REFERENCES parents (id)
+    );
+    INSERT INTO parents VALUES (1);
+    INSERT INTO kids (name, parent) VALUES ('ann', 1);
+    """)
+
+branch sql_error(what: () -> none) {
+    try {
+        what()
+        drop("no error")
+    } catch e: sqlite.SqlError {
+        drop("SqlError {e.code} ({e.primary()}): {e.message}")
+    }
+}
+
+branch value_error(what: () -> none) {
+    try {
+        what()
+        drop("no error")
+    } catch e: ValueError {
+        drop("ValueError: {e.message}")
+    }
+}
+
+# SQL SQLite can't read, with where it stopped
+sql_error(() => { db.query("SELEC * FROM kids") })
+sql_error(() => { db.query("SELECT * FORM kids") })
+sql_error(() => { db.query("SELECT * FROM nobody") })
+sql_error(() => { db.query("SELECT missing FROM kids") })
+sql_error(() => { db.query("SELECT \"name\" FROM kids WHERE name = \"ann\"") })
+# Constraints, each with its own code
+sql_error(() => { db.execute("INSERT INTO kids (name) VALUES (?)", ["ann"]) })
+sql_error(() => { db.execute("INSERT INTO kids (name) VALUES (?)", [none]) })
+sql_error(() => { db.execute("INSERT INTO kids (id, name) VALUES (?, ?)", [1, "bo"]) })
+sql_error(() => { db.execute("INSERT INTO kids (name, parent) VALUES (?, ?)", ["bo", 2]) })
+drop(sqlite.CONSTRAINT_UNIQUE % 256 == sqlite.CONSTRAINT)
+# A script stops at its first error; what ran before stays done
+sql_error(() => { db.execute_script("INSERT INTO parents VALUES (2); INSERT INTO parents VALUES (2); INSERT INTO parents VALUES (3)") })
+drop(db.query_value("SELECT count(*) FROM parents"))
+
+# Parameters: their number, their names and their types
+value_error(() => { db.query("SELECT * FROM kids WHERE id = ?") })
+value_error(() => { db.query("SELECT * FROM kids WHERE id = ?", [1, 2]) })
+value_error(() => { db.query("SELECT * FROM kids", [1]) })
+value_error(() => { db.query("SELECT * FROM kids WHERE id = :id", {"key": 1}) })
+value_error(() => { db.query("SELECT * FROM kids WHERE id = :id", {"id": 1, "extra": 2}) })
+value_error(() => { db.query("SELECT * FROM kids WHERE id = ?", {"id": 1}) })
+value_error(() => { db.query("SELECT * FROM kids WHERE id = ?", [[1, 2]]) })
+value_error(() => { db.query("SELECT * FROM kids WHERE id = ?", [{"a": 1}]) })
+value_error(() => { db.query("SELECT * FROM kids WHERE id = ?", 1) })
+value_error(() => { db.query("SELECT * FROM kids WHERE id = ?", "1") })
+# The SQL itself
+value_error(() => { db.query("") })
+value_error(() => { db.query("  -- nothing here") })
+value_error(() => { db.query("SELECT 1; SELECT 2") })
+value_error(() => { db.query("SELECT 1\0; DROP TABLE kids") })
+value_error(() => { db.execute_script("SELECT 1\0") })
+
+# Opening
+value_error(() => { sqlite.open("") })
+value_error(() => { sqlite.open("a\0b") })
+value_error(() => { sqlite.open(":memory:", timeout: -1.0) })
+sql_error(() => { sqlite.open("no/such/directory/here.db") })
+
+# A closed database
+db.close()
+value_error(() => { db.query("SELECT 1") })
+value_error(() => { db.execute_script("SELECT 1") })
+value_error(() => { db.last_insert_id() })
+value_error(() => { db.prepare("SELECT 1") })
+value_error(() => { db.transaction(() => {}) })

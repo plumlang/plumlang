@@ -1,0 +1,78 @@
+# sqlite: open a database in memory, write and read rows of every type.
+seed sqlite
+seed hex
+
+drop(sqlite.available())
+drop(sqlite.version() != "")
+
+plant db = sqlite.open(":memory:")
+drop(db.path)
+db.execute_script("""
+    CREATE TABLE items (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        count INTEGER,
+        price REAL,
+        raw BLOB
+    );
+    -- a comment between statements
+    CREATE INDEX items_name ON items (name);
+    """)
+
+# execute gives the rows it changed; ? parameters by position
+drop(db.execute("INSERT INTO items (name, count, price) VALUES (?, ?, ?)", ["apple", 3, 0.5]))
+drop(db.last_insert_id())
+# :name parameters from a map, in any order; none is NULL, a bool 1 or 0
+drop(db.execute("INSERT INTO items (name, price, count) VALUES (:name, :price, :count)", {"count": none, "name": "pear", "price": 1.25}))
+drop(db.execute("INSERT INTO items (name, count) VALUES (@name, $count)", {"name": "fig", "count": good}))
+drop(db.last_insert_id())
+
+# rows are maps from column name to value, columns in their order
+for row in db.query("SELECT id, name, count, price FROM items ORDER BY id") {
+    drop(row)
+}
+plant first = db.query_one("SELECT * FROM items WHERE name = ?", ["apple"]) ?? {:}
+drop(first["name"].str() ?? "?")
+drop(first["count"].int() ?? -1)
+drop(first["price"].float() ?? -1.0)
+drop(first["raw"].is_null())
+drop(db.query_one("SELECT * FROM items WHERE name = ?", ["plum"]) == none)
+
+# query_value: the first column of the first row
+drop(db.query_value("SELECT count(*) FROM items"))
+drop(db.query_value("SELECT sum(count) FROM items WHERE name != ?", ["pear"]))
+drop(db.query_value("SELECT name FROM items WHERE id = 99") == none)
+
+# UPDATE and DELETE count their rows; a statement that changes nothing gives 0
+drop(db.execute("UPDATE items SET count = count + 1 WHERE count IS NOT NULL"))
+drop(db.execute("CREATE TABLE empty (x)"))
+drop(db.execute("SELECT * FROM items"))
+drop(db.execute("DELETE FROM items WHERE name = ?", ["fig"]))
+drop(db.execute("DELETE FROM items WHERE name = ?", ["fig"]))
+
+# Text is UTF-8; any bytes go in and come out unchanged
+plant text = "naïve café ☕ 日本"
+db.execute("INSERT INTO items (name, raw) VALUES (?, ?)", [text, hex.decode("610062ff")])
+plant back = db.query_one("SELECT name, raw, length(name) AS chars, length(raw) AS bytes FROM items WHERE name = ?", [text]) ?? {:}
+drop(back["name"].str() == text)
+drop(back["chars"])
+drop(back["raw"].str()?.byte_len())
+
+# Large and small numbers
+db.execute("INSERT INTO items (name, count, price) VALUES (?, ?, ?)", ["big", 9223372036854775807, -1.5e300])
+drop(db.query_one("SELECT count, price FROM items WHERE name = 'big'"))
+drop(db.query_value("SELECT 7 / 2"))
+drop(db.query_value("SELECT 7 / 2.0"))
+drop(db.query_value("SELECT typeof(?)", [good]))
+
+# Built-in SQL functions: JSON and math
+drop(db.query_value("SELECT json_extract(?, '$.a[1]')", ["\{\"a\": [1, 2]\}"]))
+drop(db.query_value("SELECT round(sqrt(16.0))"))
+
+# Columns with the same name: the last one wins; name them with AS
+drop(db.query_one("SELECT 1 AS x, 2 AS x"))
+drop(db.query_one("SELECT 1 AS a, 2 AS b"))
+
+db.close()
+db.close()
+drop("closed")

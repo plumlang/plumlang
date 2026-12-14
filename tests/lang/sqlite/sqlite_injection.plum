@@ -1,0 +1,65 @@
+# sqlite: input shaped like SQL injection is only ever data. Values are
+# bound as parameters, never pasted into the SQL.
+seed sqlite
+
+plant db = sqlite.open(":memory:")
+db.execute_script("""
+    CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+    CREATE TABLE secrets (value TEXT);
+    INSERT INTO secrets VALUES ('the key');
+    """)
+
+plant names = [
+    "Robert'); DROP TABLE students;--",
+    "' OR '1'='1",
+    "\" OR \"\"=\"",
+    "x'; DELETE FROM secrets; --",
+    "1; ATTACH DATABASE '/tmp/evil.db' AS evil; --",
+    "' UNION SELECT value FROM secrets --",
+    "%",
+    "_",
+    "?",
+    ":name",
+    "\0zero",
+]
+for name in names {
+    db.execute("INSERT INTO students (name) VALUES (?)", [name])
+}
+
+# Every one went in as written, and both tables are still there
+drop(db.query_value("SELECT count(*) FROM students"))
+drop(db.query_value("SELECT count(*) FROM secrets"))
+for name in names {
+    plant found = db.query("SELECT name FROM students WHERE name = ?", [name])
+    drop("{len(found)} {(found.first()?.get("name")?.str() ?? "") == name}")
+}
+
+# A lookup with an injection-shaped key finds only an exact match
+drop(db.query("SELECT id FROM students WHERE name = ?", ["' OR '1'='1' --"]))
+drop(db.query("SELECT id FROM students WHERE id = ?", ["1 OR 1=1"]))
+plant by_name = db.query_one("SELECT value FROM secrets WHERE value = :v", {"v": "' OR 1=1 --"})
+drop(by_name == none)
+
+# LIKE treats % and _ in a parameter as wildcards (that is SQL), but the
+# parameter can't end the pattern or add a clause; ESCAPE makes them literal
+drop(db.query_value("SELECT count(*) FROM students WHERE name LIKE ?", ["%"]))
+drop(db.query_value("SELECT count(*) FROM students WHERE name LIKE ? ESCAPE '\\'", ["\\%"]))
+
+# A second statement in execute is refused before anything runs
+try {
+    db.execute("DELETE FROM students; DROP TABLE secrets")
+} catch e: ValueError {
+    drop(e.message)
+}
+drop(db.query_value("SELECT count(*) FROM students"))
+drop(db.query_value("SELECT count(*) FROM secrets"))
+
+# Trailing blanks, semicolons and comments are not a second statement
+drop(db.query_value("SELECT count(*) FROM students; -- the count\n  /* done */ ;"))
+
+# Identifiers can't be parameters: SQLite refuses them rather than quoting
+try {
+    db.query("SELECT * FROM ?", ["students"])
+} catch e: sqlite.SqlError {
+    drop(e.message)
+}

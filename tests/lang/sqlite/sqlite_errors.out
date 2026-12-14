@@ -1,0 +1,36 @@
+SqlError 1 (1): sqlite.query: near "SELEC": syntax error (at byte 0 of the SQL)
+SqlError 1 (1): sqlite.query: near "FORM": syntax error (at byte 9 of the SQL)
+SqlError 1 (1): sqlite.query: no such table: nobody
+SqlError 1 (1): sqlite.query: no such column: missing (at byte 7 of the SQL)
+SqlError 1 (1): sqlite.query: no such column: "ann" - should this be a string literal in single-quotes? (at byte 37 of the SQL)
+SqlError 2067 (19): sqlite.execute: UNIQUE constraint failed: kids.name
+SqlError 1299 (19): sqlite.execute: NOT NULL constraint failed: kids.name
+SqlError 1555 (19): sqlite.execute: UNIQUE constraint failed: kids.id
+SqlError 787 (19): sqlite.execute: FOREIGN KEY constraint failed
+good
+SqlError 1555 (19): sqlite.execute_script: UNIQUE constraint failed: parents.id
+2
+ValueError: sqlite: the statement has 1 parameter but 0 were given
+ValueError: sqlite: the statement has 1 parameter but 2 were given
+ValueError: sqlite: the statement has 0 parameters but 1 were given
+ValueError: sqlite: no value for :id
+ValueError: sqlite: the statement has no parameter named extra
+ValueError: sqlite: the statement has ? parameters; give their values as a list, or name them (:name) to use a map
+ValueError: sqlite: parameter 1 is a list; a parameter is an int, float, str, bool or none
+ValueError: sqlite: parameter 1 is a map; a parameter is an int, float, str, bool or none
+ValueError: sqlite: parameters are a list (for ?) or a map (for :name), not an int
+ValueError: sqlite: parameters are a list (for ?) or a map (for :name), not a str
+ValueError: sqlite.query: the SQL has no statement in it
+ValueError: sqlite.query: the SQL has no statement in it
+ValueError: sqlite.query: the SQL has more than one statement; give one at a time, or use execute_script for several without parameters
+ValueError: sqlite.query: the SQL has a zero byte
+ValueError: sqlite.execute_script: the SQL has a zero byte
+ValueError: sqlite.open: the path is empty; use ":memory:" for a database in memory
+ValueError: sqlite.open: the path has a zero byte
+ValueError: sqlite.open: the timeout must be 0 to 86400 seconds, not -1
+SqlError 14 (14): sqlite.open: no/such/directory/here.db: unable to open database file
+ValueError: sqlite: the database is closed
+ValueError: sqlite: the database is closed
+ValueError: sqlite: the database is closed
+ValueError: sqlite: the database is closed
+ValueError: sqlite: the database is closed

@@ -72,6 +72,24 @@ jobs:
           persist-credentials: false
       - run: make CC=${{ matrix.cc }} NANBOX=1 ${{ matrix.mode }} test
 
+  # Without SQLite (make SQLITE=0): plum builds, and the sqlite module
+  # says it is unavailable instead of failing to compile.
+  no-sqlite:
+    name: ubuntu-latest / gcc SQLITE=0
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: make -j"$(nproc)" SQLITE=0
+      - name: The sqlite module is there but unavailable
+        run: |
+          printf '%s\n' 'seed sqlite' 'drop(sqlite.available())' \
+            'try { sqlite.open(":memory:") } catch e { drop(e.message) }' | ./plum run - > out.txt
+          cat out.txt
+          printf '%s\n' bad 'sqlite: this plum was built without SQLite (make SQLITE=0, or the WebAssembly build)' | diff - out.txt
+
   windows-msvc:
     name: windows / msvc
     runs-on: windows-latest

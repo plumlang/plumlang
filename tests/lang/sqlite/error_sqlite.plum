@@ -1,0 +1,6 @@
+# An SqlError no one catches ends the program with its message.
+seed sqlite
+
+plant db = sqlite.open(":memory:")
+db.execute("CREATE TABLE t (x INTEGER NOT NULL)")
+db.execute("INSERT INTO t (x) VALUES (?)", [none])
