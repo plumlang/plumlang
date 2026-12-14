@@ -28,6 +28,13 @@ or if any build, test or install check fails.
 Pull requests that change the release files run the same workflow without
 publishing, and so does **Actions › Release › Run workflow**.
 
+## Patch releases
+
+A patch release (`vX.Y.Z` with Z above 0) is cut from the maintenance
+branch `release-X.Y`, not from `main`, and carries fixes only.
+[stability.md](stability.md#how-a-patch-release-is-made) has the steps and
+says which releases get fixes.
+
 ## What a release contains
 
 Every build is optimised for speed beyond plain `make`: link-time

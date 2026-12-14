@@ -132,6 +132,7 @@ plum run --mem-stats program.plum   # report how much memory the program used
 | [API documentation](docs/doc.md) | `plum doc`: HTML, Markdown and JSON docs of a package from its doc comments, and running their examples. |
 | [Language server](docs/lsp.md) | `plum lsp`: what editors get, and how to set it up in each. |
 | [pre-commit](docs/pre-commit.md) | The `plum-fmt` and `plum-check` hooks, and a sample `.pre-commit-config.yaml`. |
+| [Stability](docs/stability.md) | What stays the same across 2.x releases, how deprecations work, and which releases get fixes. |
 | [Playground](docs/playground.md) | Plumlang in the browser: `make wasm`, the npm package [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang), and the JavaScript API for embedding it. |
 
 The same documentation, with a guided tour, is published at [plum.elixpo.com](https://plum.elixpo.com/docs/).
@@ -153,7 +154,8 @@ language-polish release: tuples, `throw` as an expression, ranges that count
 down or step, raw strings, one-line `match`, the list helpers people reach for
 first, clearer errors, and a fix for header injection in `net.http`. The next
 milestone is [2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9). Changes are
-recorded in [CHANGELOG.md](CHANGELOG.md).
+recorded in [CHANGELOG.md](CHANGELOG.md). What a release may change, and for how long
+each release gets fixes, is in the [stability policy](docs/stability.md).
 
 ## Roadmap
 

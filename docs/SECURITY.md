@@ -11,6 +11,9 @@ on:
 | previous minor release | ✅ (critical only) |
 | older | ❌ |
 
+Patch releases are made from a maintenance branch; see the
+[stability policy](stability.md#which-releases-get-fixes).
+
 ## Reporting a vulnerability
 
 Please **don't** open a public issue for security problems.
