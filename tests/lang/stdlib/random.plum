@@ -1,0 +1,90 @@
+# random: a seeded run repeats; ranges are kept, every value turns up,
+# the types of choice, shuffled and sample follow the list; the secure
+# functions (checked by their properties only); and every error.
+seed random
+seed math
+
+random.set_seed(7)
+plant first = [random.int(1, 6), random.int(1, 6), random.int(1, 6)]
+plant f = random.float()
+random.set_seed(7)
+drop(first == [random.int(1, 6), random.int(1, 6), random.int(1, 6)], f == random.float())
+
+# the program's one generator: math.seed_random restarts it too
+math.seed_random(11)
+plant a = random.int(0, 1000000)
+random.set_seed(11)
+drop(a == math.random_int(0, 1000000))
+
+random.set_seed(2026)
+drop(random.int(1, 6), random.int(-5, 5), random.int(0, 0), random.float(), random.float(10, 20))
+
+# ranges: both ends of int, low up to (not including) high for float
+plant seen: set[int] = set([0])
+for i in 0..2000 {
+    plant n = random.int(1, 6)
+    assert(n >= 1 and n <= 6, "int out of range: {n}")
+    seen.add(n)
+    plant x = random.float(-2.5, 2.5)
+    assert(x >= -2.5 and x < 2.5, "float out of range: {x}")
+    plant u = random.float()
+    assert(u >= 0.0 and u < 1.0, "float out of range: {u}")
+}
+drop(seen)
+plant any = random.int(math.MIN_INT, math.MAX_INT)
+drop(any >= math.MIN_INT, random.int(math.MAX_INT, math.MAX_INT) == math.MAX_INT)
+drop(random.float(3, 3), random.float(-1e308, 1e308) < 1e308)
+
+# choice, shuffled, sample: the list's own item type
+plant names = ["Ada", "Bo", "Cy", "Di"]
+plant who = random.choice(names)
+drop(who in names, who.upper() == who.upper(), type_of(who), type_of(random.choice([1.5, 2])))
+plant picked: map[str, int] = {:}
+for i in 0..400 {
+    plant n = random.choice(names)
+    picked[n] = (picked.get(n) ?? 0) + 1
+}
+drop(len(picked))
+plant mixed = random.shuffled(names)
+drop(mixed.sorted() == names.sorted(), type_of(mixed), random.shuffled([7]), len(random.shuffled(names)))
+plant empty: list[int] = []
+drop(random.shuffled(empty), random.sample(names, 0), random.sample(empty, 0))
+plant two = random.sample(names, 2)
+drop(len(two), two[0] != two[1], two[0] in names, type_of(two))
+drop(random.sample(names, 4).sorted() == names.sorted())
+random.set_seed(1)
+plant orders: set[str] = set([""])
+for i in 0..600 {
+    orders.add(random.shuffled(["a", "b", "c"]).join(""))
+}
+drop(len(orders) - 1)
+
+# secure: right range and length, never touched by the seed
+plant s = random.secure_int(1, 6)
+drop(s >= 1 and s <= 6, random.secure_int(9, 9), random.secure_choice(names) in names)
+drop(len(random.secure_bytes(32)), random.secure_bytes(0), type_of(random.secure_bytes(1)))
+random.set_seed(5)
+plant k1 = random.secure_bytes(16)
+random.set_seed(5)
+drop(k1 != random.secure_bytes(16))
+
+# every error
+plant tries: list[() -> none] = [
+    () => { drop(random.int(2, 1)) },
+    () => { drop(random.secure_int(2, 1)) },
+    () => { drop(random.float(2, 1)) },
+    () => { drop(random.float(0, 1.0 / 0.0)) },
+    () => { drop(random.sample(names, 5)) },
+    () => { drop(random.sample(names, -1)) },
+    () => { drop(random.secure_bytes(-1)) },
+    () => { drop(random.secure_bytes(1048577)) },
+    () => { drop(random.choice(empty)) },
+    () => { drop(random.secure_choice(empty)) },
+]
+for t in tries {
+    try {
+        t()
+    } catch e {
+        drop(type_of(e), e.message)
+    }
+}

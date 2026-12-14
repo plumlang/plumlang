@@ -1,0 +1,19 @@
+INFO  starting
+WARN  disk almost full free=2% path=/var
+ERROR failed code=7 retry=true ratio=0.5 none=null list=[1,"a"] map={"k":1}
+INFO  quoted empty="" spaced="two words" eq="a=b" quote="say \"hi\"" line="a\nb" plain=ok
+INFO  line one\nline two\r\nthree
+DEBUG now shown
+WARN  shown at warn
+ERROR only errors now
+level=error debug=bad error=good
+INFO  made id=3
+local stamp: 27 -- ::  WARN  x
+utc stamp: 28 --T::Z  INFO  y
+log.set_level: 'loud' is not a level; use debug, info, warn or error
+log.set_level: '' is not a level; use debug, info, warn or error
+log.enabled: 'trace' is not a level; use debug, info, warn or error
+log.format: 'fatal' is not a level; use debug, info, warn or error
+log: fields must be a map, like {"user": "ada"}, not [1,2]
+log: fields must be a map, like {"user": "ada"}, not "text"
+level is still error

@@ -1,0 +1,7 @@
+# exit: 2
+seed cli
+plant app = cli.App("count")
+app.option("times", short: "t", default: "1")
+plant args = app.parse(["-t", "lots"])
+drop("parsed")
+drop(args.int("times"))

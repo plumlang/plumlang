@@ -54,6 +54,9 @@ const PlumNativeModule plum_module_colour = {
   for int-or-float (a `num` result is an int when every `num` argument
   is). `list[num]` takes a `list[int]` or a `list[float]` (see
   `stats.c`); a `num` result is then an int for a `list[int]`.
+  `T` in a parameter `list[T]` stands for the item type of the list
+  given, so `(items: list[T]) -> T` gives a `str` for a `list[str]` (see
+  `random.c`).
 - **A parameter written `= default` may be left out;** the function then
   sees `none` in its place and applies the default itself.
 - **Methods of a type** (like those of `str`) are a module whose functions

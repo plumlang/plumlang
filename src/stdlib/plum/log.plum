@@ -1,0 +1,116 @@
+# module: log, levelled messages on standard error (docs/stdlib/log.md).
+#
+#     2026-12-13 14:03:07 INFO  saved user=ada id=3
+#
+# Four levels, debug < info < warn < error; messages below the level set
+# with set_level (info at first) are left out. Written in Plumlang; the
+# source is src/stdlib/plum/log.plum, and `make stdlib-embed` builds it
+# into the binary.
+
+seed io
+seed json
+seed time
+
+root LEVELS = ["debug", "info", "warn", "error"]
+
+plant _level = 1
+plant _time = good
+plant _utc = bad
+
+# Leave out messages below `level`: "debug", "info", "warn" or "error".
+branch set_level(level: str) {
+    plant at = LEVELS.index_of(level.lower())
+    if plant i = at {
+        _level = i
+    } else {
+        throw ValueError("log.set_level: '{level}' is not a level; use debug, info, warn or error")
+    }
+}
+
+# The level messages are shown from: "debug", "info", "warn" or "error".
+branch level() -> str => LEVELS[_level]
+
+# Start each line with the date and time (the default), or not. With utc,
+# the time is UTC and ends in Z; else it is local time.
+branch show_time(on: bool, utc: bool = bad) {
+    _time = on
+    _utc = utc
+}
+
+# Would a message at `level` be written?
+branch enabled(level: str) -> bool {
+    plant at = LEVELS.index_of(level.lower())
+    if plant i = at {
+        return i >= _level
+    }
+    throw ValueError("log.enabled: '{level}' is not a level; use debug, info, warn or error")
+}
+
+branch debug(message: str, fields: Json = none) {
+    _write(0, message, fields)
+}
+
+branch info(message: str, fields: Json = none) {
+    _write(1, message, fields)
+}
+
+branch warn(message: str, fields: Json = none) {
+    _write(2, message, fields)
+}
+
+branch error(message: str, fields: Json = none) {
+    _write(3, message, fields)
+}
+
+# The line a message is written as, without its line break.
+branch format(level: str, message: str, fields: Json = none) -> str {
+    plant at = LEVELS.index_of(level.lower())
+    if plant i = at {
+        return _line(i, message, fields)
+    }
+    throw ValueError("log.format: '{level}' is not a level; use debug, info, warn or error")
+}
+
+branch _write(at: int, message: str, fields: Json) {
+    _check_fields(fields)
+    if at >= _level {
+        io.write_err(_line(at, message, fields) + "\n")
+    }
+}
+
+branch _line(at: int, message: str, fields: Json) -> str {
+    plant line = LEVELS[at].upper().pad_end(5) + " " + _one_line(message)
+    if _time {
+        plant stamp = if _utc {
+            time.format(time.now(), "%Y-%m-%dT%H:%M:%SZ", utc: good)
+        } else {
+            time.format(time.now(), "%Y-%m-%d %H:%M:%S")
+        }
+        line = stamp + " " + line
+    }
+    _check_fields(fields)
+    for key in fields.keys() {
+        line += " {_one_line(key)}={_value(fields.get(key))}"
+    }
+    return line
+}
+
+branch _check_fields(fields: Json) {
+    if fields.type_name() != "object" and not fields.is_null() {
+        throw ValueError("log: fields must be a map, like \{\"user\": \"ada\"\}, not {json.stringify(fields)}")
+    }
+}
+
+# A field's value: text as it is, unless it needs quotes to read back.
+branch _value(v: Json) -> str {
+    if plant s = v.str() {
+        if s == "" or s.contains(" ") or s.contains("=") or s.contains("\"") or s.contains("\n") or s.contains("\t") {
+            return json.stringify(s)
+        }
+        return s
+    }
+    return json.stringify(v)
+}
+
+# One message, one line: line breaks are written as \n.
+branch _one_line(text: str) -> str => text.replace("\r", "\\r").replace("\n", "\\n")

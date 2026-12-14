@@ -1,0 +1,5 @@
+seed random
+plant names = ["Ada", "Bo"]
+plant n: int = random.choice(names)
+plant xs: list[int] = random.shuffled(names)
+drop(random.choice("Ada"))

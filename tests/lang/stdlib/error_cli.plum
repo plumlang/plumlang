@@ -1,0 +1,6 @@
+# exit: 2
+seed cli
+plant app = cli.App("greet", "Say hello")
+app.option("name", "who to greet", short: "n", default: "world")
+plant args = app.parse(["--nmae", "Ada"])
+drop("not reached", args)

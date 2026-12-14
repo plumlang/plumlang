@@ -1,0 +1,124 @@
+Usage: greet [options] <greeting> [ending] [files...]
+Say hello
+
+Usage: greet [options] <greeting> [ending] [files...]
+
+Arguments:
+  <greeting>   the word to say
+  [ending]     after the name (default: !)
+  [files...]   files to greet too
+
+Options:
+  -l, --loud            shout it
+  -q, --quiet
+  -n, --name <NAME>     who to greet (default: world)
+  -t, --times <TIMES>   how many times (default: 1)
+      --tag <TAG>...    a tag; give it again for more
+      --ratio <RATIO>   a number
+  -h, --help            show this help
+  -V, --version         show the version
+
+["Hi"] => Args(greeting=["Hi"], files=[])
+  loud=bad quiet=bad name=world times=1 tag=[] ratio=none greeting=Hi ending=! files=[]
+["-l", "--name", "Ada", "Hi", "?", "a.txt", "b.txt"] => Args(loud, name=["Ada"], greeting=["Hi"], ending=["?"], files=["a.txt", "b.txt"])
+  loud=good quiet=bad name=Ada times=1 tag=[] ratio=none greeting=Hi ending=? files=["a.txt", "b.txt"]
+["Hi", "--name=Ada", "-lq", "-t3", "-n", "Bo"] => Args(name=["Bo"], loud, quiet, times=["3"], greeting=["Hi"], files=[])
+  loud=good quiet=good name=Bo times=3 tag=[] ratio=none greeting=Hi ending=! files=[]
+["-lqt", "7", "Hi"] => Args(loud, quiet, times=["7"], greeting=["Hi"], files=[])
+  loud=good quiet=good name=world times=7 tag=[] ratio=none greeting=Hi ending=! files=[]
+["--tag", "a", "--tag=b", "--tag", "", "Hi"] => Args(tag=["a", "b", ""], greeting=["Hi"], files=[])
+  loud=bad quiet=bad name=world times=1 tag=["a", "b", ""] ratio=none greeting=Hi ending=! files=[]
+["--ratio", "0.5", "Hi", "--", "--loud", "-x", "-"] => Args(ratio=["0.5"], greeting=["Hi"], ending=["--loud"], files=["-x", "-"])
+  loud=bad quiet=bad name=world times=1 tag=[] ratio=0.5 greeting=Hi ending=--loud files=["-x", "-"]
+["--name=", "--name=a=b", "Hi"] => Args(name=["a=b"], greeting=["Hi"], files=[])
+  loud=bad quiet=bad name=a=b times=1 tag=[] ratio=none greeting=Hi ending=! files=[]
+["-", "Hi"] => Args(greeting=["-"], ending=["Hi"], files=[])
+  loud=bad quiet=bad name=world times=1 tag=[] ratio=none greeting=- ending=Hi files=[]
+[] => UsageError: <greeting> is missing |  | greet | Usage: greet [options] <greeting> [ending] [files...]
+["--nmae", "Ada", "Hi"] => UsageError: unknown option '--nmae' | did you mean '--name'? | greet | Usage: greet [options] <greeting> [ending] [files...]
+["--lound", "Hi"] => UsageError: unknown option '--lound' | did you mean '--loud'? | greet | Usage: greet [options] <greeting> [ending] [files...]
+["--zzzzzz", "Hi"] => UsageError: unknown option '--zzzzzz' |  | greet | Usage: greet [options] <greeting> [ending] [files...]
+["-x", "Hi"] => UsageError: unknown option '-x' |  | greet | Usage: greet [options] <greeting> [ending] [files...]
+["-lx", "Hi"] => UsageError: unknown option '-x' |  | greet | Usage: greet [options] <greeting> [ending] [files...]
+["--loud=yes", "Hi"] => UsageError: --loud takes no value |  | greet | Usage: greet [options] <greeting> [ending] [files...]
+["Hi", "--name"] => UsageError: --name needs a value: --name <NAME> |  | greet | Usage: greet [options] <greeting> [ending] [files...]
+["Hi", "-n"] => UsageError: -n needs a value: -n <NAME> |  | greet | Usage: greet [options] <greeting> [ending] [files...]
+["Hi", "--times", "many"] => Args(times=["many"], greeting=["Hi"], files=[])
+["Hi", "--times", "many"] => UsageError: --times must be a whole number, not 'many' |  | greet | Usage: greet [options] <greeting> [ending] [files...]
+["Hi", "--ratio", "half"] => Args(ratio=["half"], greeting=["Hi"], files=[])
+  loud=bad quiet=bad name=world times=1 tag=[] ratio=half greeting=Hi ending=! files=[]
+0.25
+1000.0
+--ratio must be a number, not 'half'
+["a"] => UsageError: <to> is missing
+["a", "b"] => UsageError: --mode is missing: --mode <MODE>
+["a", "b", "c", "--mode", "x"] => UsageError: unexpected argument 'c'
+["--mode", "fast", "a", "b"] => Args(mode=["fast"], from=["a"], to=["b"])
+["--help"] => Args(help)
+Usage: copy [options] <from> <to>
+
+Arguments:
+  <from>
+  <to>
+
+Options:
+      --mode <MODE>   (required)
+  -h, --help          show this help
+
+Keep notes
+
+Usage: notes [options] <command>
+
+Options:
+  -v, --verbose   say more
+  -h, --help      show this help
+  -V, --version   show the version
+
+Commands:
+  add    add a note
+  list   list the notes
+
+add a note
+
+Usage: notes add [options] <text>
+
+Arguments:
+  <text>   what to write down
+
+Options:
+  -p, --priority <PRIORITY>   low or high (default: low)
+  -h, --help                  show this help
+
+["add", "buy plums"] => bad add Args(text=["buy plums"])
+["-v", "add", "-p", "high", "call Ada"] => good add Args(priority=["high"], text=["call Ada"])
+["list"] => bad list Args()
+["list", "--limit", "3"] => bad list Args(limit=["3"])
+["ad"] => UsageError: unknown command 'ad' | did you mean 'add'? | Usage: notes [options] <command>
+["remove"] => UsageError: unknown command 'remove' |  | Usage: notes [options] <command>
+[] => UsageError: a command is missing: one of add, list |  | Usage: notes [options] <command>
+["-v"] => UsageError: a command is missing: one of add, list |  | Usage: notes [options] <command>
+["add"] => UsageError: <text> is missing |  | Usage: notes add [options] <text>
+["add", "--help"] => bad add Args(help)
+["list", "x"] => UsageError: unexpected argument 'x' |  | Usage: notes list [options]
+Usage: own [options]
+
+Options:
+      --help     my own help
+  -h, --hidden
+
+cli: 'a' is declared twice
+cli: 'b' and 'a' both have the short name '-a'
+cli: the short name of 'a' must be one character, not 'ab'
+cli: '' can't be a name: no spaces or =, and no - at the start
+cli: '--a' can't be a name: no spaces or =, and no - at the start
+cli: option 'a' can't be required and have a default
+cli: positional 'b' comes after the rest ('a')
+cli: 'b' is a second rest; there is already 'a'
+cli: required positional 'b' comes after optional 'a'
+cli: positional 'a' can't be required and have a default
+cli: a program with positionals ('a') can't have commands
+cli: there are two commands named 'c'
+cli: the program declared nothing named 'nothing'
+cli: 'f' is a flag; use flag()
+cli: 'o' is not a flag; use get() or str()
+cli: 'o' wasn't given and has no default; use get() for a value that may be missing

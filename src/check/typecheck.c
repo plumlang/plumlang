@@ -37,6 +37,7 @@ typedef struct Checker {
     } narrowed[32];
     size_t narrowed_count;
     const PlumExpr *calling;  /* the call whose callee is being checked, for hints */
+    PlumTy *type_param;       /* T in a native signature: the item type of its list[T] argument */
 } Checker;
 
 /*
@@ -594,6 +595,10 @@ static PlumTy *sig_type(Checker *c, SigParser *s) {
         }
         t = plum_ty_new(&c->t, PLUM_TY_HANDLE);
         t->as.handle = plum_intern(c->names, start, (size_t)(end - start));
+    } else if (s->p[0] == 'T' &&
+               !((s->p[1] >= 'a' && s->p[1] <= 'z') || (s->p[1] >= 'A' && s->p[1] <= 'Z'))) {
+        s->p++;
+        t = c->type_param; /* random.choice(items: list[T]) -> T */
     } else if (sig_word(s, "bool")) {
         t = c->t.boolean;
     } else if (sig_word(s, "byte")) {
@@ -936,6 +941,42 @@ static PlumTy *check_field(Checker *c, PlumExpr *e) {
                                                  : result;
 }
 
+/* Does a native result mention T: T, list[T] or T?? */
+static bool mentions_type_param(const Checker *c, const PlumTy *t) {
+    return t != NULL &&
+           (t == c->type_param || ((t->kind == PLUM_TY_LIST || t->kind == PLUM_TY_OPTIONAL) &&
+                                   t->as.elem == c->type_param));
+}
+
+/* What T stands for in a call of a native function: the item type of the
+ * argument given for its list[T] parameter. */
+static PlumTy *type_param_of(Checker *c, const PlumExpr *call, const PlumTy *f) {
+    size_t positional = 0;
+    for (size_t i = 0; i < call->as.call.arg_count; i++) {
+        const PlumArg *arg = &call->as.call.args[i];
+        size_t k = positional;
+        for (size_t p = 0; arg->name != NULL && p < f->as.func.param_count; p++) {
+            if (f->as.func.params[p].name == arg->name) {
+                k = p;
+            }
+        }
+        if (arg->name == NULL) {
+            positional++;
+        }
+        const PlumTy *pt = k < f->as.func.param_count ? f->as.func.params[k].ty : NULL;
+        const PlumTy *at = arg->value->ty;
+        if (pt != NULL && pt->kind == PLUM_TY_LIST && pt->as.elem == c->type_param && at != NULL &&
+            at->kind == PLUM_TY_LIST) {
+            return at->as.elem;
+        }
+    }
+    return c->t.unknown;
+}
+
+static PlumTy *with_type_param(Checker *c, PlumTy *t, PlumTy *param) {
+    return t == c->type_param ? param : plum_ty_wrap(&c->t, t->kind, param);
+}
+
 /*
  * Match a call's arguments to parameters: positional first, then named,
  * then defaults. Reports missing, extra and mistyped arguments.
@@ -978,18 +1019,26 @@ static void check_args(Checker *c, const PlumExpr *call, const char *what,
             }
         }
         given[slot] = true;
-        /* a list[num] keeps the literal's own type: [1, 2] is a list[int] */
-        PlumTy *t =
-            check_expr(c, arg->value, params[slot].ty == c->num_list ? NULL : params[slot].ty);
-        if (params[slot].ty == c->num_list && t->kind == PLUM_TY_LIST &&
+        /* a native's list[num] or list[T] keeps the argument's own type: [1, 2] is a list[int] */
+        const PlumTy *pt = params[slot].ty;
+        bool nums = pt == c->num_list;
+        bool generic = pt->kind == PLUM_TY_LIST && pt->as.elem == c->type_param;
+        PlumTy *t = check_expr(c, arg->value, nums || generic ? NULL : params[slot].ty);
+        if (nums && t->kind == PLUM_TY_LIST &&
             (plum_ty_is_numeric(t->as.elem) || plum_ty_is_loose(t->as.elem))) {
             continue; /* a native list[num] takes a list of any numbers */
         }
-        if (params[slot].ty == c->num_list && !plum_ty_is_loose(t)) {
+        if (nums && !plum_ty_is_loose(t)) {
             char b[TYBUF];
             plum_diag_error(c->diags, arg->value->span, "E0402",
                             "'%s' expects a list of numbers, found %s", params[slot].name,
                             tx(t, b));
+            continue;
+        }
+        if (generic && !plum_ty_is_loose(t) && t->kind != PLUM_TY_LIST) {
+            char b[TYBUF];
+            plum_diag_error(c->diags, arg->value->span, "E0402", "'%s' expects a list, found %s",
+                            params[slot].name, tx(t, b));
             continue;
         }
         if (!plum_ty_assignable(t, params[slot].ty)) {
@@ -1583,6 +1632,9 @@ static PlumTy *check_call(Checker *c, PlumExpr *e, PlumTy *expected) {
     if (native != NULL && native == plum_native_function(&plum_module_json_value, "at") &&
         e->as.call.arg_count == 1) {
         check_not_negative(c, e->as.call.args[0].value, c->t.json);
+    }
+    if (native != NULL && mentions_type_param(c, f->as.func.result)) {
+        return with_type_param(c, f->as.func.result, type_param_of(c, e, f));
     }
     if (native != NULL && plum_native_result_is_num(native)) {
         /* num: an int when every num argument is an int */
@@ -4397,6 +4449,7 @@ static void typecheck(const PlumProgram *program, PlumArena *arena, PlumInterner
     memset(&c, 0, sizeof c);
     plum_types_init(&c.t, arena);
     c.num_list = plum_ty_wrap(&c.t, PLUM_TY_LIST, c.t.floating);
+    c.type_param = plum_ty_new(&c.t, PLUM_TY_UNKNOWN);
     c.arena = arena;
     c.names = names;
     c.diags = diags;

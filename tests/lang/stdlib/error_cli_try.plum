@@ -1,0 +1,4 @@
+seed cli
+plant app = cli.App("copy")
+app.positional("from")
+plant args = app.try_parse([])

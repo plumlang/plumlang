@@ -1,0 +1,9 @@
+add a note
+
+Usage: notes add [options] <text>
+
+Arguments:
+  <text>   what to write down
+
+Options:
+  -h, --help   show this help

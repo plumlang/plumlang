@@ -1,0 +1,126 @@
+# cli: flags, options in every form, positionals, the rest, --, defaults,
+# many, required, subcommands, generated help, and every mistake through
+# try_parse (parse() itself is in cli_help, cli_version and error_cli).
+seed cli
+
+plant app = cli.App("greet", "Say hello", version: "1.0.0")
+app.flag("loud", "shout it", short: "l")
+app.flag("quiet", short: "q")
+app.option("name", "who to greet", short: "n", default: "world")
+app.option("times", "how many times", short: "t", default: "1")
+app.option("tag", "a tag; give it again for more", many: good)
+app.option("ratio", "a number")
+app.positional("greeting", "the word to say")
+app.positional("ending", "after the name", required: bad, default: "!")
+app.rest("files", "files to greet too")
+
+drop(app.usage())
+drop(app.help())
+
+branch show(argv: list[str]) {
+    try {
+        plant args = app.try_parse(argv)
+        drop(argv, "=>", args)
+        drop("  loud={args.flag("loud")} quiet={args.flag("quiet")} name={args.str("name")} times={args.int("times")} tag={args.list("tag")} ratio={args.get("ratio")} greeting={args.str("greeting")} ending={args.str("ending")} files={args.list("files")}")
+    } catch e: cli.UsageError {
+        drop(argv, "=> UsageError:", e.message, "|", e.hint, "|", e.program, "|", e.usage)
+    }
+}
+
+show(["Hi"])
+show(["-l", "--name", "Ada", "Hi", "?", "a.txt", "b.txt"])
+show(["Hi", "--name=Ada", "-lq", "-t3", "-n", "Bo"])
+show(["-lqt", "7", "Hi"])
+show(["--tag", "a", "--tag=b", "--tag", "", "Hi"])
+show(["--ratio", "0.5", "Hi", "--", "--loud", "-x", "-"])
+show(["--name=", "--name=a=b", "Hi"])
+show(["-", "Hi"])
+
+# mistakes
+show([])
+show(["--nmae", "Ada", "Hi"])
+show(["--lound", "Hi"])
+show(["--zzzzzz", "Hi"])
+show(["-x", "Hi"])
+show(["-lx", "Hi"])
+show(["--loud=yes", "Hi"])
+show(["Hi", "--name"])
+show(["Hi", "-n"])
+show(["Hi", "--times", "many"])
+show(["Hi", "--ratio", "half"])
+
+for ratio in ["0.25", "1e3", "half"] {
+    try {
+        drop(app.try_parse(["Hi", "--ratio", ratio]).float("ratio"))
+    } catch e: cli.UsageError {
+        drop(e.message)
+    }
+}
+
+plant strict = cli.App("copy")
+strict.positional("from")
+strict.positional("to")
+strict.option("mode", required: good)
+for argv in [["a"], ["a", "b"], ["a", "b", "c", "--mode", "x"], ["--mode", "fast", "a", "b"], ["--help"]] {
+    try {
+        drop(argv, "=>", strict.try_parse(argv))
+    } catch e: cli.UsageError {
+        drop(argv, "=> UsageError:", e.message)
+    }
+}
+drop(strict.help())
+
+# subcommands
+plant notes = cli.App("notes", "Keep notes", version: "0.3.0")
+notes.flag("verbose", "say more", short: "v")
+plant add = notes.command("add", "add a note")
+add.positional("text", "what to write down")
+add.option("priority", "low or high", short: "p", default: "low")
+notes.command("list", "list the notes").option("limit", default: "10")
+drop(notes.help())
+drop(add.help())
+for argv in [["add", "buy plums"], ["-v", "add", "-p", "high", "call Ada"], ["list"], ["list", "--limit", "3"], ["ad"], ["remove"], [], ["-v"], ["add"], ["add", "--help"], ["list", "x"]] {
+    try {
+        plant args = notes.try_parse(argv)
+        drop(argv, "=>", args.flag("verbose"), args.command, args.sub)
+    } catch e: cli.UsageError {
+        drop(argv, "=> UsageError:", e.message, "|", e.hint, "|", e.usage)
+    }
+}
+
+# a program's own --help and -h win over the built-in ones
+plant own = cli.App("own")
+own.flag("help", "my own help")
+own.flag("hidden", short: "h")
+drop(own.help())
+
+# mistakes in what a program declares: ValueError
+plant attempts: list[() -> none] = [
+    () => { cli.App("x").flag("a").flag("a") },
+    () => { cli.App("x").flag("a", short: "a").option("b", short: "a") },
+    () => { cli.App("x").flag("a", short: "ab") },
+    () => { cli.App("x").flag("") },
+    () => { cli.App("x").flag("--a") },
+    () => { cli.App("x").option("a", "", "", default: "1", required: good) },
+    () => { cli.App("x").rest("a").positional("b") },
+    () => { cli.App("x").rest("a").rest("b") },
+    () => { cli.App("x").positional("a", required: bad).positional("b") },
+    () => { cli.App("x").positional("a", default: "1") },
+    () => { cli.App("x").positional("a").command("c") },
+    () => {
+        plant x = cli.App("x")
+        x.command("c")
+        x.command("c")
+    },
+    () => { drop(cli.App("x").try_parse([]).flag("nothing")) },
+    () => { drop(cli.App("x").flag("f").try_parse([]).get("f")) },
+    () => { drop(cli.App("x").option("o").try_parse([]).flag("o")) },
+    () => { drop(cli.App("x").option("o").try_parse([]).str("o")) },
+]
+for f in attempts {
+    try {
+        f()
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}

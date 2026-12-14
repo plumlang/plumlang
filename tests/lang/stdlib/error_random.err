@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_random.plum:3: IndexError: random.choice: the list is empty
+  in <main>, line 3

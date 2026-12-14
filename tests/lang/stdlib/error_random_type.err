@@ -1,0 +1,10 @@
+tests/lang/stdlib/error_random_type.plum:3:16: error[E0402]: expected int, found str
+3 | plant n: int = random.choice(names)
+  |                ^~~~~~~~~~~~~~~~~~~~
+tests/lang/stdlib/error_random_type.plum:4:23: error[E0402]: expected list[int], found list[str]
+4 | plant xs: list[int] = random.shuffled(names)
+  |                       ^~~~~~~~~~~~~~~~~~~~~~
+tests/lang/stdlib/error_random_type.plum:5:20: error[E0402]: 'items' expects a list, found str
+5 | drop(random.choice("Ada"))
+  |                    ^~~~~
+3 errors

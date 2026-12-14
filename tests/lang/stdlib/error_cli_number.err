@@ -1,0 +1,5 @@
+count: error: --times must be a whole number, not 'lots'
+
+Usage: count [options]
+
+For more, try 'count --help'.

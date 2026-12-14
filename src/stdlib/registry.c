@@ -12,6 +12,7 @@ static const PlumNativeModule *const modules[] = {
     &plum_module_uuid,   &plum_module_semver,   &plum_module_url,      &plum_module_toml,
     &plum_module_crypto, &plum_module_diff,     &plum_module_stats,    &plum_module_dotenv,
     &plum_module_ini,    &plum_module_compress, &plum_module_archive,  &plum_module_bigint_core,
+    &plum_module_random,
 };
 
 #define MODULE_COUNT (sizeof modules / sizeof modules[0])

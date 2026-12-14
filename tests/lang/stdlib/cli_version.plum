@@ -1,0 +1,7 @@
+# cli: parse() prints the version for --version (or -V), and exits 0.
+seed cli
+
+plant app = cli.App("greet", "Say hello", version: "1.0.0")
+app.positional("name")
+plant args = app.parse(["-V"])
+drop("not reached", args)
