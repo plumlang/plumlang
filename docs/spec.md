@@ -333,8 +333,10 @@ be written as an annotation.
 
 ### 3.2 Conversions
 
-There is exactly one implicit conversion: **an `int` becomes a `float`**
-where a `float` is expected, including in arithmetic that mixes them.
+There is exactly one implicit conversion between numbers: **an `int`
+becomes a `float`** where a `float` is expected, including in arithmetic
+that mixes them. (Where a `Json` is expected, a `none` becomes a JSON
+null: section 3.9.)
 
 ```plum
 plant x: float = 5      # 5.0
@@ -364,6 +366,7 @@ There is no truthiness: `if count {` is a type error; write `if count > 0 {`.
 | `bool` | `good` or `bad` |
 | `str` | the text itself, without quotes |
 | `none` | `none` |
+| a JSON null (3.9) | `null` |
 | list, map, set | `[1, 2]`, `{"a": 1}`, `set([1, 2])`, with strings inside quoted |
 | tuple | `(1, "a")`, with strings inside quoted |
 | tree | its `to_str()` (trait `Show`), else `<TreeName>` |
@@ -613,6 +616,48 @@ a tuple.
 `UNPACK` moves the items out of a tuple nothing else holds, and a tuple
 written out where it is taken apart, `(a, b) = (b, a)`, is never made
 (docs/bytecode.md).
+
+### 3.9 Json
+
+`Json` is the type of a JSON document, whatever it holds: a JSON null,
+a `bool`, an `int` or `float`, a `str`, a list of `Json` or a
+`map[str, Json]`. `json.parse` and `toml.parse` give one; its methods
+(docs/stdlib/json.value.md) take it apart without failing. Any plain
+data can be given where a `Json` is expected: numbers, strings, bools,
+lists, tuples, `map[str, ...]` and tree objects, at any depth, and a list
+or map literal whose expected type is `Json` may mix types.
+
+**JSON's null is not `none`.** It is a value of its own, so a `Json` is
+never `none`, and a `Json?` is `none` only when a value is missing. That
+is what lets `try json.parse("null")` give the null rather than `none`,
+and `m.get(k)` on a `map[str, Json]` tell a missing key from a key whose
+value is null. A JSON null:
+
+- is tested for with `j.is_null()`; `j.type_name()` is `"null"`;
+- prints as `null` (3.2.1), and `json.stringify` writes it as `null`;
+- equals every other JSON null, and nothing else: `j == none` is always
+  `bad`, and a `none =>` arm of a `match` on a `Json` never matches, which
+  the checker warns about (W0404); `j == o` with `o` a `T?` holding `none`
+  is `bad` too;
+- gives `none` for its typed answers, `j.str()`, `j.int()` and the rest,
+  which is how a null becomes a `T?`.
+
+`none` given where a `Json` is expected becomes a JSON null, and so does
+every `none` inside a list, map value or tuple given as a `Json`:
+`plant j: Json = xs` with `xs: list[int?]` holds nulls where `xs` holds
+`none`, and `xs` itself is unchanged. Where a `Json?` is expected, a
+`none` that is the whole value stays `none`, while those inside still
+become nulls. The same goes for a tree's field, a parameter and a kind
+case's value declared `Json`. A tree object given as a `Json` keeps its
+fields as they are; `json.stringify` writes a `none` field as `null`. A
+tuple variable that may hold `none` can't be given as a tuple with
+`Json` items, `(int?, int)` as a `(Json, int)` (E0402), just as an
+`(int, int)` one can't be given as a `(float, int)`: its items would have
+to change. Write the tuple out, `(p.0, p.1)`, so each item converts.
+
+*Why its own value.* While a null was `none` (before 2.5), a `Json?`
+could not say whether a value was missing or present and null, so
+`try`, `??`, `?.` and `if plant` treated a document `null` as a failure.
 
 ## 4. Variables and expressions
 

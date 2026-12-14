@@ -2,8 +2,9 @@
 /*
  * The json module, and the methods of Json values.
  *
- * A Json value is an ordinary value: none (null), bool, int or float (a
- * number), str, a list, or a map with str keys (an object). Parsing keeps
+ * A Json value is an ordinary value: a JSON null (its own value, not none:
+ * #271), bool, int or float (a number), str, a list, or a map with str keys
+ * (an object). Parsing keeps
  * an object's keys in their order; a number without a fraction or exponent
  * that fits is an int. Writing also takes tree objects (as their fields)
  * and sets (as lists).
@@ -48,6 +49,7 @@ typedef struct Parser {
     size_t len;
     size_t at;
     int depth;
+    PlumValue null; /* the document's one JSON null, made when first read; or none */
 } Parser;
 
 /* A ParseError naming the line and column of the current position. */
@@ -388,7 +390,10 @@ static bool parse_value(Parser *p, PlumValue *out) {
         return true;
     }
     if (literal(p, "null")) {
-        *out = plum_none();
+        if (plum_is_none(p->null)) {
+            p->null = plum_json_null();
+        }
+        *out = plum_retain(p->null); /* every null of a document shares one */
         return true;
     }
     return fail(p, "expected a value: an object, list, string, number, true, false or null");
@@ -397,18 +402,21 @@ static bool parse_value(Parser *p, PlumValue *out) {
 static bool j_parse(ARGS) {
     (void)argc;
     const PlumString *text = plum_as_string(args[0]);
-    Parser p = {n, text->chars, text->len, 0, 0};
+    Parser p = {n, text->chars, text->len, 0, 0, plum_none()};
     PlumValue v;
-    if (!parse_value(&p, &v)) {
-        return false;
+    bool ok = parse_value(&p, &v);
+    if (ok) {
+        skip_space(&p);
+        if (p.at < p.len) {
+            plum_release(v);
+            ok = fail(&p, "more text after the value");
+        }
     }
-    skip_space(&p);
-    if (p.at < p.len) {
-        plum_release(v);
-        return fail(&p, "more text after the value");
+    plum_release(p.null); /* the parser's own reference */
+    if (ok) {
+        *result = v;
     }
-    *result = v;
-    return true;
+    return ok;
 }
 
 /* ------------------------------------------------------------------ */
@@ -507,6 +515,9 @@ static bool write_value(Writer *w, PlumValue v, int depth) {
         break;
     }
     switch ((PlumObjType)plum_as_obj(v)->type) {
+    case PLUM_OBJ_JSON_NULL:
+        puts_(&w->out, "null");
+        return true;
     case PLUM_OBJ_STRING: {
         const PlumString *s = plum_as_string(v);
         put_quoted(&w->out, s->chars, s->len);
@@ -643,31 +654,33 @@ static bool is_object(PlumValue v) {
     return is(v, PLUM_OBJ_MAP) && !plum_as_table(v)->is_set;
 }
 
+/* A JSON null, or a none that a Json came to hold some other way. */
+static bool is_null(PlumValue v) {
+    return plum_is_none(v) || plum_is_json_null(v);
+}
+
+/* `v` as a member or item read from a Json: a none in it reads as a JSON null. */
+static PlumValue member(PlumValue v) {
+    return plum_is_none(v) ? plum_json_null() : plum_retain(v);
+}
+
 /* get(key): the member, or null when it's missing or this isn't an object. */
 static bool v_get(ARGS) {
     (void)n;
     (void)argc;
-    *result = plum_none();
-    if (is_object(args[0])) {
-        const PlumValue *found = plum_table_find(plum_as_table(args[0]), args[1]);
-        if (found != NULL) {
-            *result = plum_retain(*found);
-        }
-    }
+    const PlumValue *found =
+        is_object(args[0]) ? plum_table_find(plum_as_table(args[0]), args[1]) : NULL;
+    *result = found != NULL ? member(*found) : plum_json_null();
     return true;
 }
 
 static bool v_at(ARGS) {
     (void)n;
     (void)argc;
-    *result = plum_none();
-    if (is(args[0], PLUM_OBJ_LIST)) {
-        const PlumList *list = plum_as_list(args[0]);
-        int64_t i = plum_as_int(args[1]); /* from 0, never from the end (spec 3.4) */
-        if (i >= 0 && (uint64_t)i < list->len) {
-            *result = plum_retain(list->items[i]);
-        }
-    }
+    const PlumList *list = is(args[0], PLUM_OBJ_LIST) ? plum_as_list(args[0]) : NULL;
+    int64_t i = plum_as_int(args[1]); /* from 0, never from the end (spec 3.4) */
+    bool inside = list != NULL && i >= 0 && (uint64_t)i < list->len;
+    *result = inside ? member(list->items[i]) : plum_json_null();
     return true;
 }
 
@@ -699,6 +712,9 @@ static bool v_keys(ARGS) {
 }
 
 static const char *kind_of(PlumValue v) {
+    if (plum_is_json_null(v)) {
+        return "null";
+    }
     switch (plum_value_type(v)) {
     case PLUM_VAL_NONE:
         return "null";
@@ -727,7 +743,7 @@ static bool v_kind(ARGS) {
 static bool v_is_null(ARGS) {
     (void)n;
     (void)argc;
-    *result = plum_bool(plum_is_none(args[0]));
+    *result = plum_bool(is_null(args[0]));
     return true;
 }
 
@@ -804,7 +820,8 @@ static const PlumNativeFunction methods[] = {
     {"keys", "(self: Json) -> list[str]", v_keys, "an object's keys in order; else []"},
     {"type_name", "(self: Json) -> str", v_kind,
      "\"null\", \"bool\", \"number\", \"string\", \"list\" or \"object\""},
-    {"is_null", "(self: Json) -> bool", v_is_null, "is this null?"},
+    {"is_null", "(self: Json) -> bool", v_is_null,
+     "is this JSON's null? (a Json is never none: test for null with this)"},
     {"str", "(self: Json) -> str?", v_str, "the string, or none if this isn't one"},
     {"int", "(self: Json) -> int?", v_int, "the number as an int, or none if it isn't a whole one"},
     {"float", "(self: Json) -> float?", v_float, "the number as a float, or none"},

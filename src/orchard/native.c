@@ -38,6 +38,11 @@ static PlumValue str_or_none(const char *s) {
     return s != NULL ? plum_str_value(s, strlen(s)) : plum_none();
 }
 
+/* The same inside a Json, where a missing value is JSON's null (#271). */
+static PlumValue str_or_null(const char *s) {
+    return s != NULL ? plum_str_value(s, strlen(s)) : plum_json_null();
+}
+
 static void put(PlumTable *t, const char *key, PlumValue value) {
     plum_table_put(t, plum_str_value(key, strlen(key)), value);
 }
@@ -80,26 +85,26 @@ static bool pkg_manifest(ARGS) {
         return false;
     }
     PlumTable *t = plum_native_new_map(n);
-    put(t, "name", str_or_none(m.name));
-    put(t, "version", str_or_none(m.version));
-    put(t, "entry", str_or_none(m.entry));
-    put(t, "lib", str_or_none(m.lib));
-    put(t, "description", str_or_none(m.description));
-    put(t, "license", str_or_none(m.license));
-    put(t, "repository", str_or_none(m.repository));
-    put(t, "plum", str_or_none(m.plum));
+    put(t, "name", str_or_null(m.name));
+    put(t, "version", str_or_null(m.version));
+    put(t, "entry", str_or_null(m.entry));
+    put(t, "lib", str_or_null(m.lib));
+    put(t, "description", str_or_null(m.description));
+    put(t, "license", str_or_null(m.license));
+    put(t, "repository", str_or_null(m.repository));
+    put(t, "plum", str_or_null(m.plum));
     put(t, "authors", string_list(m.authors, m.author_count));
     put(t, "keywords", string_list(m.keywords, m.keyword_count));
     PlumTable *deps = plum_native_new_map(n);
     for (size_t i = 0; i < m.deps.len; i++) {
-        put(deps, m.deps.items[i].name, str_or_none(m.deps.items[i].range));
+        put(deps, m.deps.items[i].name, str_or_null(m.deps.items[i].range));
     }
     put(t, "dependencies", plum_obj(&deps->obj));
     PlumTable *registries = plum_native_new_map(n);
     for (size_t i = 0; i < m.registries.len; i++) {
         const PlumRegistry *r = &m.registries.items[i];
         PlumTable *one = plum_native_new_map(n);
-        put(one, "url", str_or_none(r->url));
+        put(one, "url", str_or_null(r->url));
         put(one, "packages", string_list(r->packages, r->package_count));
         put(registries, r->name, plum_obj(&one->obj));
     }
@@ -133,9 +138,9 @@ static bool pkg_lock(ARGS) {
     for (size_t i = 0; i < l.entries.len; i++) {
         const PlumLockEntry *e = &l.entries.items[i];
         PlumTable *entry = plum_native_new_map(n);
-        put(entry, "version", str_or_none(e->version));
-        put(entry, "sha256", str_or_none(e->sha256));
-        put(entry, "source", str_or_none(e->source != NULL ? e->source : "orchard"));
+        put(entry, "version", str_or_null(e->version));
+        put(entry, "sha256", str_or_null(e->sha256));
+        put(entry, "source", str_or_null(e->source != NULL ? e->source : "orchard"));
         put(entry, "dependencies", string_list(e->deps, e->dep_count));
         put(t, e->name, plum_obj(&entry->obj));
     }
@@ -473,7 +478,7 @@ static bool pkg_check(ARGS) {
 
 static const PlumNativeFunction functions[] = {
     {"manifest", "(dir: str) -> Json", pkg_manifest, "DIR/plum.toml, checked, as an object"},
-    {"lock", "(dir: str) -> Json", pkg_lock, "DIR/plum.lock as {name: {version, sha256, ...}}"},
+    {"lock", "(dir: str) -> Json?", pkg_lock, "DIR/plum.lock as {name: {version, sha256, ...}}"},
     {"set_dependency", "(dir: str, name: str, range: str?)", pkg_set_dependency,
      "set or remove a dependency in DIR/plum.toml"},
     {"satisfies", "(version: str, range: str) -> bool", pkg_satisfies,

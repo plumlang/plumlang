@@ -1029,7 +1029,7 @@ for n in 99..0 step -1 { }        # fix: 99 down to 1
 for n in 99..=0 step -1 { }       # or 99 down to 0
 ```
 
-### W0403
+### W0404
 
 A function changes a list, map or set parameter in place and never reads
 it otherwise. Parameters are values (spec 6.3): the function changes its
@@ -1043,6 +1043,25 @@ branch add_one(xs: list[int]) {
 branch add_one(xs: list[int]) -> list[int] {
     xs.push(1)                        # fix: return the changed copy
     return xs
+}
+```
+
+### W0404
+
+A `Json` compared with `none`, or matched against a `none` pattern. A
+JSON null is a value of its own, not `none` (since 2.5), and a `Json` is
+never `none`, so `j == none` is always `bad`, `j != none` always `good`,
+and a `none =>` arm of a `match` on a `Json` never matches. Test for
+JSON's `null` with `is_null()`. A `Json?` (from `try`, say) can still be
+`none`, and comparing or matching it with `none` is fine.
+
+```plum
+plant doc = json.parse(text)
+if doc == none { }         # warning: always bad
+if doc.is_null() { }       # fix: the document is null
+match doc {
+    none => drop("null")   # warning: never matches
+    _ => drop(doc)
 }
 ```
 

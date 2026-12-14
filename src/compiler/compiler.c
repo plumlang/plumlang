@@ -422,10 +422,68 @@ static bool widens(const PlumTy *from, const PlumTy *to) {
     return int_like(from) && ty_is(to, PLUM_TY_FLOAT);
 }
 
+/*
+ * How many levels of lists, map values and tuples down a value of type `t`
+ * may hold a none: 0 for a T? or none itself, -1 when it can't hold one.
+ * A Json (whose nulls are already JSON nulls) and a tree object (written
+ * as its fields) aren't looked into.
+ */
+static int none_depth(const PlumTy *t) {
+    if (t == NULL) {
+        return -1;
+    }
+    int inner = -1;
+    switch (t->kind) {
+    case PLUM_TY_NONE:
+        return 0;
+    case PLUM_TY_OPTIONAL:
+        inner = none_depth(t->as.elem);
+        return inner > 0 ? inner : 0;
+    case PLUM_TY_LIST:
+        inner = none_depth(t->as.elem);
+        break;
+    case PLUM_TY_MAP:
+        inner = none_depth(t->as.map.value);
+        break;
+    case PLUM_TY_TUPLE:
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            int d = none_depth(t->as.tuple.items[i]);
+            inner = d > inner ? d : inner;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return inner < 0 ? -1 : inner + 1;
+}
+
+/*
+ * A value of type `from` becomes a Json (or Json?): a none in it becomes a
+ * JSON null (#271), except a none that is the whole of a Json? (absent).
+ */
+static void emit_to_json(Compiler *c, const PlumTy *from, bool optional, uint32_t line) {
+    if (ty_is(from, PLUM_TY_JSON) || plum_ty_is_loose(from)) {
+        return;
+    }
+    int depth = none_depth(from);
+    if (depth < 0 || (optional && depth == 0) || depth > 0x7FFF) {
+        return;
+    }
+    op1(c, PLUM_OP_TO_JSON, (uint16_t)((unsigned)depth << 1 | (optional ? 1u : 0u)), line);
+}
+
+static void to_json(Compiler *c, const PlumTy *from, const PlumTy *to, uint32_t line) {
+    bool optional = ty_is(to, PLUM_TY_OPTIONAL);
+    if (ty_is(optional ? to->as.elem : to, PLUM_TY_JSON)) {
+        emit_to_json(c, from, optional, line);
+    }
+}
+
 static void widen(Compiler *c, const PlumTy *from, const PlumTy *to, uint32_t line) {
     if (widens(from, to)) {
         op(c, PLUM_OP_INT_TO_FLOAT, line);
     }
+    to_json(c, from, to, line);
 }
 
 static void compile_tuple(Compiler *c, const PlumExpr *e, const PlumTy *to);
@@ -433,7 +491,8 @@ static void compile_tuple(Compiler *c, const PlumExpr *e, const PlumTy *to);
 /* Compile `e` as a value of type `to`. */
 static void compile_as(Compiler *c, const PlumExpr *e, const PlumTy *to) {
     if (e->kind == PLUM_EXPR_TUPLE) {
-        compile_tuple(c, e, to); /* (1, 2) as a (float, int): item by item */
+        compile_tuple(c, e, to);             /* (1, 2) as a (float, int): item by item */
+        to_json(c, e->ty, to, e->span.line); /* (none, 1) as a Json: (null, 1) */
         return;
     }
     compile_expr(c, e);
@@ -1497,6 +1556,16 @@ static bool declared_float(const PlumType *t) {
     return t != NULL && t->kind == PLUM_TYPE_NAME && strcmp(t->as.name.name, "float") == 0;
 }
 
+/* Is the field's declared type Json or Json? (so a none in its value becomes a JSON null)? */
+static bool declared_json(const PlumType *t, bool *optional) {
+    *optional = t != NULL && t->kind == PLUM_TYPE_OPTIONAL;
+    if (*optional) {
+        t = t->as.optional;
+    }
+    return t != NULL && t->kind == PLUM_TYPE_NAME && t->as.name.module == NULL &&
+           strcmp(t->as.name.name, "Json") == 0;
+}
+
 /* Tree(args): the fields in order, by position or name, else their defaults. */
 static void compile_constructor(Compiler *c, const PlumExpr *e, PlumSymbol *tree, bool by_init) {
     FieldSlot fields[MAX_FIELDS];
@@ -1541,6 +1610,10 @@ static void compile_constructor(Compiler *c, const PlumExpr *e, PlumSymbol *tree
         c->fs->depth = saved;
         if (fields[k].decl != NULL && declared_float(fields[k].decl->type) && int_like(v->ty)) {
             op(c, PLUM_OP_INT_TO_FLOAT, e->span.line);
+        }
+        bool optional = false;
+        if (fields[k].decl != NULL && declared_json(fields[k].decl->type, &optional)) {
+            emit_to_json(c, v->ty, optional, e->span.line);
         }
         if (fields[k].decl != NULL && fields[k].decl->weak) {
             op(c, PLUM_OP_WEAK, e->span.line); /* hold it without keeping it alive */

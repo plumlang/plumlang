@@ -2110,6 +2110,10 @@ static bool is_block(PlumValue v) {
 /* A scalar or an empty collection, then the end of its line. */
 static bool put_scalar(Writer *w, PlumValue v, int indent, bool top) {
     char tmp[PLUM_FLOAT_BUF + 8];
+    if (plum_is_json_null(v)) {
+        put_str(&w->out, "null\n");
+        return true;
+    }
     switch (plum_value_type(v)) {
     case PLUM_VAL_NONE:
         put_str(&w->out, "null\n");

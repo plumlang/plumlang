@@ -1,0 +1,100 @@
+# A JSON null is a value of its own, not none (#271).
+seed json
+
+# try tells a document that is null from text that isn't JSON
+plant doc = try json.parse("null")
+drop(doc == none, doc?.is_null(), doc?.type_name())
+plant broken = try json.parse("nul")
+drop(broken == none)
+if plant d = try json.parse("null") {
+    drop("parsed: {d}")
+}
+drop(try json.parse("null") ?? json.parse("1"))
+
+# a null prints as null, and equals every other null
+plant data = json.parse("\{\"a\": null, \"b\": [null, 1]\}")
+drop(data, data.get("a"), data.get("b").at(0))
+drop(data.get("a") == data.get("b").at(0), data.get("a") == json.parse("0"))
+drop(data.get("a").is_null(), data.get("missing").is_null(), data.get("b").is_null())
+drop(data.get("a").str(), data.get("a").int(), data.get("a").len(), data.get("a").keys())
+drop(json.stringify(data))
+
+# a Json? keeps absent and null apart
+plant items: list[Json] = [json.parse("null")]
+drop(items.first() == none, items.first()?.is_null())
+plant looked: map[str, Json] = {"k": json.parse("null")}
+drop(looked.get("k") == none, looked.get("x") == none)
+
+# none given as a Json becomes a null, however deep in lists, maps and tuples
+plant j: Json = none
+drop(j, j.is_null(), type_of(j))
+plant maybe: list[int?] = [1, none]
+plant from_list: Json = maybe
+drop(from_list, from_list.at(1).is_null(), maybe)
+plant deep: map[str, list[int?]] = {"x": [none, 2], "y": []}
+plant from_map: Json = deep
+drop(from_map, json.stringify(from_map))
+plant pair: (str?, int) = (none, 1)
+plant from_pair: Json = pair
+drop(from_pair)
+plant built: Json = {"n": none, "list": [none, good]}
+drop(built.get("n").is_null(), built.get("list").at(0).type_name())
+plant out: list[Json] = []
+out.push(none)
+drop(out, out[0].is_null())
+branch nothing() -> Json => none
+drop(nothing().is_null())
+
+# a none that is a whole Json? stays none: absent, not null
+plant absent: Json? = none
+drop(absent == none)
+plant opt: int? = none
+plant still: Json? = opt
+drop(still == none)
+plant some: Json? = maybe
+drop(some)
+
+# fields, kind values, parameters and items of a Json type convert too
+tree Holder {
+    name: str
+    doc: Json = none
+    maybe: Json? = none
+}
+plant h = Holder("a")
+drop(h.doc == json.parse("null"), h.maybe == none, Holder("b", none, none).maybe == none)
+kind Slot {
+    Empty
+    Full(v: Json)
+}
+match Slot.Full(none) {
+    Full(v) => drop(v, v == json.parse("null"))
+    Empty => drop("empty")
+}
+branch null_by_default(x: Json = none) -> bool => x.is_null() and x == json.parse("null")
+drop(null_by_default())
+plant tuple_out: (Json, int) = (none, 1)
+drop(tuple_out)
+
+# a tuple written out where a Json is expected converts too, wherever it is given
+plant tj: Json = (none, 1)
+drop(tj, json.stringify(tj))
+branch take(x: Json) -> Json => x
+drop(take((none, 2)))
+branch give() -> Json => (none, 3)
+drop(give())
+branch tuple_default(x: Json = (none, 4)) -> Json => x
+drop(tuple_default())
+plant no_doc: Json? = none
+drop(no_doc ?? (none, 5))
+plant tuple_items: list[Json] = [(none, 6)]
+drop(tuple_items)
+plant tuple_values: Json = {"t": (none, 7)}
+drop(tuple_values)
+plant inner: (Json, int) = ((none, 8), 9)
+drop(inner)
+plant maybe_tuple: Json? = (none, 10)
+drop(maybe_tuple)
+match Slot.Full((none, 11)) {
+    Full(v) => drop(v)
+    Empty => drop("empty")
+}

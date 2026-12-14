@@ -236,11 +236,38 @@ static bool json_able(const PlumTy *t) {
     }
 }
 
+/* Can a value of type `t` hold a none, itself or in its lists, map values
+ * or tuples? (A Json's nulls are JSON nulls, not none.) */
+static bool holds_none(const PlumTy *t) {
+    switch (t->kind) {
+    case PLUM_TY_NONE:
+    case PLUM_TY_OPTIONAL:
+        return true;
+    case PLUM_TY_LIST:
+        return holds_none(t->as.elem);
+    case PLUM_TY_MAP:
+        return holds_none(t->as.map.value);
+    case PLUM_TY_TUPLE:
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            if (holds_none(t->as.tuple.items[i])) {
+                return true;
+            }
+        }
+        return false;
+    default:
+        return false;
+    }
+}
+
 /* Does a value of `from` need changing to be a `to`: an int becoming a
- * float, perhaps inside an optional or a tuple? */
+ * float, or a none a JSON null (#271), perhaps inside an optional or a
+ * tuple? */
 static bool converts(const PlumTy *from, const PlumTy *to) {
     if (plum_ty_is_loose(from) || plum_ty_is_loose(to)) {
         return false;
+    }
+    if (to->kind == PLUM_TY_JSON) {
+        return holds_none(from);
     }
     if (to->kind == PLUM_TY_OPTIONAL) {
         return converts(from->kind == PLUM_TY_OPTIONAL ? from->as.elem : from, to->as.elem);

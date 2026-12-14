@@ -2,8 +2,8 @@
 
 Parse and produce JSON. A parsed document is a `Json` value: take it
 apart with its methods ([`json.value`](json.value.md)), which give `none`
-or null instead of failing, so a lookup can go several levels deep and
-end with `??`:
+or a JSON null instead of failing, so a lookup can go several levels deep
+and end with `??`:
 
 ```plum
 seed json
@@ -17,7 +17,8 @@ for user in data.get("users").list() ?? [] {
 
 Anything made of plain data can be a `Json`: numbers, strings, bools,
 `none`, lists, `map[str, ...]`, and tree objects (written as their
-fields). A list or map literal whose expected type is `Json` may mix
+fields). A `none` given as a `Json`, or inside a list, map or tuple given
+as one, becomes a JSON null. A list or map literal whose expected type is `Json` may mix
 types:
 
 ```plum
@@ -30,7 +31,7 @@ How JSON and Plumlang values match:
 
 | JSON | Plumlang |
 |---|---|
-| `null` | `none` |
+| `null` | a JSON null: its own value, not `none` (below) |
 | `true`, `false` | `good`, `bad` |
 | a number without a fraction or exponent that fits | `int` |
 | any other number | `float` |
@@ -50,19 +51,33 @@ plant v = json.parse("[3, \"three\"]")
 plant pair = (v.at(0).int() ?? 0, v.at(1).str() ?? "")
 ```
 
-JSON `null` is `none`, so a `Json` that is null and a missing value are
-the same to `??`, `?.` and `if plant`. In particular `try json.parse(text)`
-is `none` both when `text` isn't JSON and when it is `null`; to tell them
-apart, catch the error instead:
+## null
+
+JSON's `null` is a value of its own, not `none`: a `Json` is never
+`none`. Test for null with `is_null()`; `type_name()` gives `"null"`, and
+it prints as `null`. Every null equals every other one.
+
+Because a null isn't `none`, a `Json?` says what it means: `none` is a
+missing value, and a null is a value that is there. `try json.parse(text)`
+is `none` only when `text` isn't JSON; for the text `null` it is the null:
 
 ```plum
-try {
-    plant doc = json.parse(text)
-    drop(if doc.is_null() { "null" } else { "a value" })
-} catch e: ParseError {
-    drop("not JSON: {e.message}")
+plant doc = try json.parse(text)
+if plant d = doc {
+    drop(if d.is_null() { "null" } else { "a value" })
+} else {
+    drop("not JSON")
 }
 ```
+
+The same holds for `[j].first()`, `m.get(k)` on a `map[str, Json]`, and a
+function that gives `Json?`.
+
+Before 2.5 a null was `none`, so `doc == none` (or a `none =>` arm of a
+`match` on it) was how to test for it. That is now always `bad`, and the
+arm never matches (warning W0404): write `doc.is_null()` instead. The
+same goes for comparing a `Json` with a `T?` variable that holds `none`,
+which no longer finds a null and isn't warned about.
 
 ## Errors
 

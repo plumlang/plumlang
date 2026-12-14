@@ -309,6 +309,9 @@ static bool put_plain(Buf *b, PlumValue v, bool quote_strings, const PlumTextHoo
     case PLUM_OBJ_CHANNEL:
         put(b, "<channel>", 9);
         return true;
+    case PLUM_OBJ_JSON_NULL: /* a Json that is JSON's null (#271) */
+        put(b, "null", 4);
+        return true;
     case PLUM_OBJ_WEAK: /* never seen by programs: reading one gives its object */
         put(b, "<weak>", 6);
         return true;

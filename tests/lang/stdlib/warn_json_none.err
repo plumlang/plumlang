@@ -1,0 +1,10 @@
+tests/lang/stdlib/warn_json_none.plum:4:6: warning[W0404]: a Json is never none, so this is always bad; to test for JSON's null, call is_null()
+4 | drop(doc == none, none != doc)
+  |      ^~~~~~~~~~~
+tests/lang/stdlib/warn_json_none.plum:4:19: warning[W0404]: a Json is never none, so this is always good; to test for JSON's null, call is_null()
+4 | drop(doc == none, none != doc)
+  |                   ^~~~~~~~~~~
+tests/lang/stdlib/warn_json_none.plum:9:5: warning[W0404]: a Json is never none, so this pattern never matches; to test for JSON's null, call is_null()
+9 |     none => drop("never")
+  |     ^~~~
+3 warnings

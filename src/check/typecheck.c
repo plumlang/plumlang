@@ -1946,6 +1946,14 @@ static PlumTy *binary_type(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, P
         return c->t.error;
     case PLUM_TOK_EQ_EQ:
     case PLUM_TOK_BANG_EQ:
+        if ((l->kind == PLUM_TY_JSON && r->kind == PLUM_TY_NONE) ||
+            (l->kind == PLUM_TY_NONE && r->kind == PLUM_TY_JSON)) {
+            /* a JSON null is its own value, not none (#271) */
+            plum_diag_warning(c->diags, span, "W0404",
+                              "a Json is never none, so this is always %s; to test for JSON's "
+                              "null, call is_null()",
+                              op == PLUM_TOK_EQ_EQ ? "bad" : "good");
+        }
         if (comparable(l, r)) {
             return c->t.boolean;
         }
@@ -2988,6 +2996,12 @@ static void check_pattern(Checker *c, PlumExpr *p, PlumTy *subject) {
                             tx(subject, a));
         }
         return;
+    }
+    if (subject->kind == PLUM_TY_JSON && t->kind == PLUM_TY_NONE) {
+        /* a JSON null is its own value, not none (#271) */
+        plum_diag_warning(c->diags, p->span, "W0404",
+                          "a Json is never none, so this pattern never matches; to test for "
+                          "JSON's null, call is_null()");
     }
     if (!plum_ty_assignable(t, subject) && !plum_ty_assignable(subject, t)) {
         plum_diag_error(c->diags, p->span, "E0417", "this pattern is %s, but the match is on %s",

@@ -594,6 +594,8 @@ static const char *type_name(PlumValue v) {
             return plum_as_handle(v)->kind;
         case PLUM_OBJ_CHANNEL:
             return "Channel";
+        case PLUM_OBJ_JSON_NULL:
+            return "null";
         case PLUM_OBJ_LIST:
             return "list";
         case PLUM_OBJ_TUPLE:
@@ -2336,6 +2338,16 @@ static size_t int_text(char *to, int64_t i) {
     return n;
 }
 
+/* TO_JSON [a]: the top value as a Json (plum_to_json). Out of the run
+ * loop: its release, inline there, made GCC spill registers for every
+ * instruction (collatz and mandelbrot ran 60% slower; bench/README.md). */
+VM_NOINLINE static void to_json_top(VM *vm, uint16_t a) {
+    PlumValue *top = &vm->stack[vm->top - 1];
+    PlumValue v = *top;
+    *top = plum_to_json(v, a >> 1, (a & 1) != 0);
+    plum_release(v);
+}
+
 /* BUILD_TEXT: join the top n values, as text, into one string in their
  * place. kinds[i] says what each one is: 's' a str, 'i' an int, 'b' a
  * bool. False, with nothing changed, if the text would be too long. Out
@@ -3270,6 +3282,9 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             break;
         case PLUM_OP_INT_TO_FLOAT:
             push(vm, plum_float_raw((double)pop_int(vm)));
+            break;
+        case PLUM_OP_TO_JSON:
+            to_json_top(vm, READ_U16());
             break;
 
         case PLUM_OP_CONCAT: {

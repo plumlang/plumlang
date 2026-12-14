@@ -275,6 +275,9 @@ static bool put_inline(Writer *w, PlumValue v, int depth) {
         put_str(&w->out, first ? "}" : " }");
         return true;
     }
+    case PLUM_OBJ_JSON_NULL:
+        return plum_native_throw(w->n, PLUM_ERROR_VALUE,
+                                 "toml.stringify: TOML has no null; leave the key out instead");
     default:
         return plum_native_throw(w->n, PLUM_ERROR_VALUE,
                                  "toml.stringify: only maps, lists, str, int, float and bool have "

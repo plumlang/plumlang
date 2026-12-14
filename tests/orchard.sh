@@ -171,6 +171,8 @@ cd "$app" || exit 1
 
 check "an undeclared package"           1 "E0908.*run \`plum add hello-orchard\`" err -- run .
 check "a stdlib name is no package"     1 "no standard module 'net.nothing'" err -- check "$(native "$here/orchard/stdlib-name.plum")"
+check "install with no plum.lock"       0 "0 packages installed; plum.lock written" out -- install
+rm plum.lock
 check "add the newest version"          0 "added hello-orchard ^1.1.0 (1.1.0)" out -- add hello-orchard
 expect "add writes the range"           grep -q '^hello-orchard = "^1.1.0"$' plum.toml
 expect "add writes plum.lock"           grep -q '^\[packages.hello-orchard\]$' plum.lock
