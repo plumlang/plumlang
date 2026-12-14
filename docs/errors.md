@@ -1029,7 +1029,7 @@ for n in 99..0 step -1 { }        # fix: 99 down to 1
 for n in 99..=0 step -1 { }       # or 99 down to 0
 ```
 
-### W0403
+### W0404
 
 A function changes a list, map or set parameter in place and never reads
 it otherwise. Parameters are values (spec 6.3): the function changes its

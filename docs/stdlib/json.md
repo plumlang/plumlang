@@ -74,7 +74,7 @@ The same holds for `[j].first()`, `m.get(k)` on a `map[str, Json]`, and a
 function that gives `Json?`.
 
 Before 2.5 a null was `none`, so `doc == none` was how to test for it.
-That is now always `bad` (warning W0403): write `doc.is_null()` instead.
+That is now always `bad` (warning W0404): write `doc.is_null()` instead.
 
 ## Errors
 
