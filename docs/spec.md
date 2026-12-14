@@ -712,8 +712,11 @@ Compound assignment applies an operator and assigns:
 Integer overflow, `//` or `%` by zero, and `int ** negative` are runtime
 errors. Float division by zero follows IEEE 754 (`inf`, `nan`).
 
-`+ - * /` and `-a` also work on objects whose tree has the matching
-method (`plus`, `minus`, `times`, `divided_by`, `negate`; section 8.5).
+`+ - * / // % **` and `-a` also work on objects whose tree has the
+matching method (`plus`, `minus`, `times`, `divided_by`,
+`floor_divided_by`, `remainder`, `raised_to`, `negate`; section 8.5),
+and with a number on either side when the tree says how to make an
+object of it (`from_int`, `from_float`; section 8.5).
 
 ### 4.5 Comparison
 
@@ -722,8 +725,9 @@ method (`plus`, `minus`, `times`, `divided_by`, `negate`; section 8.5).
 lists and maps compare element by element with `==`. Trees compare by
 identity unless they implement `Equal` (section 8.5). `<` `<=` `>` `>=`
 work on numbers, on strings, and on objects whose tree implements
-`Order` (a `compare` method, section 8.5). Tuples compare item by item
-(3.8).
+`Order` (a `compare` method, section 8.5). An object and a number
+compare only through the object's `from_int` or `from_float` (8.5).
+Tuples compare item by item (3.8).
 
 Comparisons do not chain: `a < b < c` is a syntax error; write
 `a < b and b < c`.
@@ -1421,12 +1425,46 @@ Some methods the language calls itself:
   | `a - b` | `minus(other: T) -> T` |
   | `a * b` | `times(other: T) -> T`, or `times(k: int)` / `times(k: float)` |
   | `a / b` | `divided_by(other: T) -> T`, or `divided_by(k: int)` / `divided_by(k: float)` |
+  | `a // b` | `floor_divided_by(other: T) -> T`, or `floor_divided_by(k: int)` / `floor_divided_by(k: float)` |
+  | `a % b` | `remainder(other: T) -> T`, or `remainder(k: int)` / `remainder(k: float)` |
+  | `a ** b` | `raised_to(other: T) -> T`, or `raised_to(k: int)` / `raised_to(k: float)` |
   | `-a` | `negate() -> T` |
 
   `T` is the tree or one it extends (or a trait it has), and the result
-  is too; `times` and `divided_by` may take a number instead, to scale.
-  Compound assignment uses them as well: `v += w` is `v = v + w`. The
-  object must be on the left: `v * 2.0` works, `2.0 * v` doesn't.
+  is too; all but `plus` and `minus` may take a number instead
+  (`v * 2.0` scales, `big ** 3` raises to an `int`). Compound assignment
+  uses them as well: `v += w` is `v = v + w`, `v **= 2` is
+  `v = v ** 2`. Without a number method below, the object must be on
+  the left: `v * 2.0` works, `2.0 * v` doesn't.
+- `from_int(n: int) -> T` and `from_float(x: float) -> T` make an
+  object of a number, and they are how a number mixes with an object
+  in an operator. When one side of `+ - * / // % **`, `== !=` or
+  `< <= > >=` is an object and the other an `int` (or a `float`), and
+  the operator's method doesn't take that number itself, the number
+  becomes an object with the object's `from_int` (or `from_float`)
+  first:
+
+  | Written | Means |
+  |---|---|
+  | `big + 1` | `big.plus(big.from_int(1))` |
+  | `1 + big` | `big.from_int(1).plus(big)` |
+  | `1 - big` | `big.from_int(1).minus(big)`: still one minus big |
+  | `big < 10` | `big.compare(big.from_int(10)) < 0` |
+  | `10 == big` | `big.from_int(10).equals(big)` |
+
+  The number is worked out first when it is on the left, then the
+  object, then `from_int` runs. The conversion is called on the object
+  beside the number, so it may use that object (a number modulo 7 can
+  make `self.modulus` part of the new one), and a subclass can override
+  it. That is the only conversion: an `int` uses `from_int` and a
+  `float` `from_float`, never the other, and a `byte` neither (write
+  `int(b)`). A method that takes the number itself is used first, so
+  with `times(k: int)`, `v * 2` is `v.times(2)`; and nothing is
+  reordered: with only `times(k: int)`, `2 * v` is an error (E0403),
+  since `2 * v` and `v * 2` need not be the same. Without `from_int`,
+  `big + 1` is E0403 and the program writes the conversion itself.
+  `==` and `!=` with a number need `equals` as well as the conversion;
+  `none`-able objects (`T?`) don't mix with numbers.
 
 ```plum
 tree Vector {
@@ -1439,6 +1477,26 @@ tree Vector {
 
 plant v = Vector(1.0, 2.0) + Vector(3.0, 4.0) * 2.0    # (7.0, 10.0)
 v += -v                                                # (0.0, 0.0)
+```
+
+A number that mixes with ints on both sides, and has `//`, `%` and `**`:
+
+```plum
+tree Whole {
+    v: int
+    branch plus(other: Whole) -> Whole => Whole(self.v + other.v)
+    branch minus(other: Whole) -> Whole => Whole(self.v - other.v)
+    branch floor_divided_by(other: Whole) -> Whole => Whole(self.v // other.v)
+    branch remainder(other: Whole) -> Whole => Whole(self.v % other.v)
+    branch raised_to(exponent: int) -> Whole => Whole(self.v ** exponent)
+    branch compare(other: Whole) -> int => self.v - other.v
+    branch from_int(n: int) -> Whole => Whole(n)
+    branch to_str() -> str => "{self.v}"
+}
+
+plant w = Whole(17)
+drop(w + 1, 1 - w, w // 5, 100 % w, w ** 2)    # 18 -16 3 15 289
+drop(w < 20, 20 < w)                           # good bad
 ```
 
 These methods are found in the object's own tree, so a subclass that

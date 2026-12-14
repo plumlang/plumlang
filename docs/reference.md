@@ -375,9 +375,12 @@ Ada: 75.00 Grace: 102.00 circle good
 ```
 
 Methods the language calls: `to_str() -> str` (printing), `equals(other: T)
--> bool` (`==`), `compare(other: T) -> int` (`<`, `sorted`), and `plus`,
-`minus`, `times`, `divided_by`, `negate` (operators). Without `equals`, `==`
-on tree objects asks whether they are the same object.
+-> bool` (`==`), `compare(other: T) -> int` (`<`, `sorted`), `plus`,
+`minus`, `times`, `divided_by`, `floor_divided_by`, `remainder`,
+`raised_to`, `negate` (operators), and `from_int(n: int) -> T` /
+`from_float(x: float) -> T`, which let a number sit on either side of an
+operator (`big + 1`, `1 + big`). Without `equals`, `==` on tree objects
+asks whether they are the same object.
 
 A `match` on a kind must cover every case, or end with `else`.
 
