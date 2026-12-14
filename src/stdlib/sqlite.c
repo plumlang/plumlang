@@ -328,7 +328,7 @@ static bool sql_arg(PlumNative *n, const char *who, PlumValue v) {
     if (memchr(sql->chars, '\0', sql->len) != NULL) {
         return plum_native_throw(n, PLUM_ERROR_VALUE, "%s: the SQL has a zero byte", who);
     }
-    if (sql->len > (size_t)INT32_MAX) {
+    if (sql->len >= (size_t)INT32_MAX) {
         return plum_native_throw(n, PLUM_ERROR_VALUE, "%s: the SQL is too long", who);
     }
     return true;
