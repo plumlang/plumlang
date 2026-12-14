@@ -1,0 +1,17 @@
+memory used by this run (--mem-stats):
+values made:
+  strings              101
+  lists                0
+  maps                 0
+  sets                 0
+  tree objects         0
+  kind values          0
+  closures             0
+  captured variables   0
+  weak references      0
+  tasks                1
+  channels             0
+  tuples               0
+  deques               1
+  heaps                0
+  counters             1
