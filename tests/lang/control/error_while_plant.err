@@ -5,3 +5,4 @@ tests/lang/control/error_while_plant.plum:6:17: error[E0408]: 'while plant' unwr
 6 | while plant y = len("abc") {
   |                 ^~~~~~~~~~
 2 errors
+For more about this error, run `plum explain E0408`.

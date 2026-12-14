@@ -14,3 +14,4 @@ tests/lang/trees/error_operator_shapes_more.plum:7:43: error[E0424]: the method 
 7 |     branch from_float(x: float) -> int => 1
   |                                           ^
 5 errors
+For more about this error, run `plum explain E0424`.

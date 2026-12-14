@@ -8,3 +8,4 @@ tests/lang/strings/error_double_brace.plum:4:9: error[E0128]: '{{' doesn't write
 4 | drop("a {{ b")
   |         ^~
 3 errors
+For more about this error, run `plum explain E0128`.

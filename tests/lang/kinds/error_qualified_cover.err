@@ -2,3 +2,4 @@ tests/lang/kinds/error_qualified_cover.plum:4:6: error[E0503]: this match doesn'
 4 | drop(match s { Shape.Circle(r) => r })
   |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0503`.

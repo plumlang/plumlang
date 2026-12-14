@@ -8,3 +8,4 @@ tests/lang/strings/error_join.plum:6:6: error[E0415]: str has no method 'join'; 
 6 | drop("".join(["x"]))
   |      ^~~~~~~
 3 errors
+For more about this error, run `plum explain E0415`.

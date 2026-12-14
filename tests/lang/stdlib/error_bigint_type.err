@@ -1,4 +1,4 @@
-tests/lang/stdlib/error_bigint_type.plum:3:6: error[E0403]: '+' on BigInt calls plus(other: BigInt), which can't take int
+tests/lang/stdlib/error_bigint_type.plum:3:6: error[E0403]: '+' on BigInt calls plus(other: BigInt), which can't take int; convert it, or give BigInt a method from_int(n: int) -> BigInt
 3 | drop(n + 1)
   |      ^~~~~
 tests/lang/stdlib/error_bigint_type.plum:4:16: error[E0402]: expected int, found BigInt
@@ -7,7 +7,8 @@ tests/lang/stdlib/error_bigint_type.plum:4:16: error[E0402]: expected int, found
 tests/lang/stdlib/error_bigint_type.plum:5:6: error[E0403]: '/' can't be used on BigInt; give BigInt a method divided_by(other: BigInt) -> BigInt
 5 | drop(n / n)
   |      ^~~~~
-tests/lang/stdlib/error_bigint_type.plum:6:6: error[E0403]: '//' can't be used on BigInt and BigInt
+tests/lang/stdlib/error_bigint_type.plum:6:6: error[E0403]: '//' can't be used on BigInt; give BigInt a method floor_divided_by(other: BigInt) -> BigInt
 6 | drop(n // n)
   |      ^~~~~~
 4 errors
+For more about these errors, run `plum explain E0403` (also E0402).

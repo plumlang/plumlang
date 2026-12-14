@@ -20,3 +20,4 @@ tests/lang/strings/error_format_spec.plum:10:10: error[E0129]: the width in "500
 10 | drop("{n:5000}")
    |          ^~~~
 7 errors
+For more about this error, run `plum explain E0129`.

@@ -8,3 +8,4 @@ tests/lang/kinds/error_qualified_patterns.plum:7:16: error[E0301]: unknown name 
 7 | drop(match s { Circle.Point(r) => r, else => 0.0 })
   |                ^~~~~~
 3 errors
+For more about these errors, run `plum explain E0309` (also E0301).

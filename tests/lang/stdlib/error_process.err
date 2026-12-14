@@ -11,3 +11,4 @@ tests/lang/stdlib/error_process.plum:5:26: error[E0402]: 'env' expects map[str, 
 5 | process.run(["ls"], env: {"A": 1})
   |                          ^~~~~~~~
 4 errors
+For more about these errors, run `plum explain E0402` (also E0415).

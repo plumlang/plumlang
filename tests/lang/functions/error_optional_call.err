@@ -8,3 +8,4 @@ tests/lang/functions/error_optional_call.plum:11:6: error[E0408]: this function 
 11 | drop(b?.g(1))
    |      ^~~~
 3 errors
+For more about this error, run `plum explain E0408`.

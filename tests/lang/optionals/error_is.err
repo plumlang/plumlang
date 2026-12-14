@@ -8,3 +8,4 @@ tests/lang/optionals/error_is.plum:6:6: error[E0434]: this is always int, so 'is
 6 | drop(k is int)
   |      ^~~~~~~~
 3 errors
+For more about this error, run `plum explain E0434`.

@@ -49,4 +49,3 @@ ValueError: Decimal.to_units: 12.345 has more than 2 places; quantize it first
 ValueError: Decimal.to_units: 92233720368547758.08 in units of 10^-2 is outside the range of an int
 ValueError: Decimal.to_int: the number is outside the range of an int
 ValueError: decimal.from_units: places must be from 0 to 10000, not -2
-ValueError: the precision in ".101" is too large (at most 100)

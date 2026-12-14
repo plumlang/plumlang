@@ -20,3 +20,4 @@ tests/lang/closures/error_block_result.plum:31:47: error[E0409]: the type of 'fi
 31 |     return if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
    |                                               ^~~
 7 errors
+For more about these errors, run `plum explain E0402` (also E0411, E0409).

@@ -38,3 +38,4 @@ tests/lang/trees/error_operator_numbers.plum:28:6: error[E0403]: '+' on Big call
 28 | drop(Big(1) + b)
    |      ^~~~~~~~~~
 13 errors
+For more about this error, run `plum explain E0403`.

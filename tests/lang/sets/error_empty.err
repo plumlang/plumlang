@@ -8,3 +8,4 @@ tests/lang/sets/error_empty.plum:5:11: error[E0406]: set[T]() makes an empty set
 5 | plant u = set[int]([1])
   |           ^~~~~~~~~~~~~
 3 errors
+For more about these errors, run `plum explain E0409` (also E0414, E0406).

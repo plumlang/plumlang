@@ -5,3 +5,4 @@ tests/lang/closures/error_block_result_path.plum:10:5: error[E0501]: this lambda
 10 |     if n > 0 {
    |     ^~~~~~~~~~
 2 errors
+For more about this error, run `plum explain E0501`.
