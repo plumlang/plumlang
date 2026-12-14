@@ -37,6 +37,7 @@ typedef struct Resolver {
     const PlumExpr *spawned;      /* the lambda of `spawn (() => ...)()` being resolved */
     int spawn_depth;              /* function depth inside the innermost such lambda; 0 outside */
     const PlumProgram *home;      /* the module being resolved; NULL for a REPL entry */
+    const PlumNativeModule *host; /* embedding: the host program's functions, or NULL */
 } Resolver;
 
 const char *plum_symbol_kind_text(PlumSymbolKind kind) {
@@ -1173,7 +1174,8 @@ static void resolve_seed(Resolver *r, PlumStmt *s) {
         resolve_file_seed(r, s);
         return;
     }
-    const PlumNativeModule *m = plum_native_module(path);
+    const PlumNativeModule *m =
+        r->host != NULL && strcmp(path, r->host->name) == 0 ? r->host : plum_native_module(path);
     if (m != NULL && plum_native_is_methods(m)) {
         m = NULL; /* the methods of a type can't be imported */
     }
@@ -1194,6 +1196,7 @@ static void resolve_seed(Resolver *r, PlumStmt *s) {
         }
         return;
     }
+    s->as.seed.native = m;
     if (s->as.seed.name_count > 0) {
         for (size_t i = 0; i < s->as.seed.name_count; i++) {
             const char *name = s->as.seed.names[i];
@@ -1394,6 +1397,7 @@ void plum_resolve_entry(const PlumProgram *program, PlumArena *arena, PlumIntern
     r.names = names;
     r.diags = diags;
     r.earlier_cases = &earlier->cases;
+    r.host = earlier->host;
     plum_map_init(&r.cases);
 
     /* The earlier entries' names sit in a scope of their own around this
@@ -1432,6 +1436,7 @@ void plum_resolve_entry(const PlumProgram *program, PlumArena *arena, PlumIntern
 void plum_repl_scope_init(PlumReplScope *scope) {
     plum_map_init(&scope->names);
     plum_map_init(&scope->cases);
+    scope->host = NULL;
 }
 
 void plum_repl_scope_merge(PlumReplScope *into, const PlumReplScope *from) {
@@ -1456,9 +1461,26 @@ void plum_repl_scope_free(PlumReplScope *scope) {
 /* ------------------------------------------------------------------ */
 
 static const PlumNativeModule *module_of(const PlumSymbol *sym) {
-    return sym->decl != NULL && sym->decl->kind == PLUM_STMT_SEED
-               ? plum_native_module(sym->decl->as.seed.path)
-               : NULL;
+    if (sym->decl == NULL || sym->decl->kind != PLUM_STMT_SEED) {
+        return NULL;
+    }
+    return sym->decl->as.seed.native != NULL ? sym->decl->as.seed.native
+                                             : plum_native_module(sym->decl->as.seed.path);
+}
+
+int plum_callee_native_id(const PlumExpr *callee, const PlumNativeFunction *fn) {
+    int id = plum_native_id(fn);
+    if (id >= 0) {
+        return id;
+    }
+    /* Not the standard library's: the host program's, by its module. */
+    const PlumExpr *name = callee->kind == PLUM_EXPR_FIELD ? callee->as.field.object : callee;
+    const PlumSymbol *sym = name->kind == PLUM_EXPR_NAME ? name->symbol : NULL;
+    const PlumNativeModule *m = sym != NULL ? module_of(sym) : NULL;
+    if (m == NULL || fn < m->functions || fn >= m->functions + m->function_count) {
+        return -1;
+    }
+    return PLUM_NATIVE_HOST_ID + (int)(fn - m->functions);
 }
 
 const PlumNativeFunction *plum_callee_native(const PlumExpr *callee, bool *is_method) {
