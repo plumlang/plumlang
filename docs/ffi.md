@@ -31,7 +31,9 @@ drop([1.0, 4.0, 9.0].map(sqrt))    # [1.0, 2.0, 3.0]
 
 ```console
 $ plum run maths.plum
-maths.plum:6: IOError: cos() is a foreign function, in C, and C code runs only when it is allowed: plum run --allow-ffi (docs/ffi.md)
+maths.plum:2: IOError: cos() is a foreign function, in C, and C code runs only when it is allowed: plum run --allow-ffi (docs/ffi.md)
+  in cos, line 2
+  in <main>, line 7
 $ plum run --allow-ffi maths.plum
 1.0
 1024.0
