@@ -2,3 +2,4 @@ tests/lang/modules/error_missing.plum:1:1: error[E0308]: can't read the module '
 1 | seed ./lib/nothing_here
   | ^~~~~~~~~~~~~~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0308`.

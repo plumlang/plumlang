@@ -14,3 +14,4 @@ tests/lang/lists/error_negative_index.plum:9:11: error[E0430]: index -1 is never
 9 | drop(j.at(-1))
   |           ^~
 5 errors
+For more about this error, run `plum explain E0430`.

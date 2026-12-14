@@ -17,3 +17,4 @@ tests/lang/closures/error_types.plum:8:6: error[E0406]: reduce() takes 2 argumen
 8 | drop(xs.reduce((t, n) => t + n))
   |      ^~~~~~~~~~~~~~~~~~~~~~~~~~
 6 errors
+For more about these errors, run `plum explain E0402` (also E0415, E0406).

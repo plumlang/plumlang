@@ -35,3 +35,4 @@ tests/lang/types/error_operators.plum:14:10: error[E0404]: the value after 'not'
 14 | drop(not 1)
    |          ^
 12 errors
+For more about these errors, run `plum explain E0402` (also E0403, E0404).

@@ -100,6 +100,7 @@ plum fmt .                          # format every .plum file here (--check: onl
 plum fmt --stdin < program.plum     # format standard input to standard output, for editors
 plum test                           # run the test_ functions in every *_test.plum, see docs/test.md
 plum stdlib [module]                # list the standard library
+plum explain E0402                  # the full explanation of an error code, see docs/errors.md
 plum lsp                            # the language server for editors, see docs/lsp.md
 plum run --check-leaks program.plum # report objects left alive in reference cycles
 plum run --mem-stats program.plum   # report how much memory the program used

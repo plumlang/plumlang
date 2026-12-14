@@ -2,3 +2,4 @@ tests/lang/trees/error_extends_itself.plum:2:1: error[E0427]: A extends itself, 
 2 | tree A : B {}
   | ^~~~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0427`.

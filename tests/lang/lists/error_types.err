@@ -23,3 +23,4 @@ tests/lang/lists/error_types.plum:11:19: error[E0402]: a list holds one type of 
 11 | plant mixed = [1, "a"]
    |                   ^~~
 8 errors
+For more about these errors, run `plum explain E0402` (also E0415, E0412, E0410).

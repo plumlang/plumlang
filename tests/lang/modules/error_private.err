@@ -11,3 +11,4 @@ tests/lang/modules/error_private.plum:3:20: error[E0301]: the module 'sh' has no
 3 | drop(sh._secret(), sh.triangle)
   |                    ^~~~~~~~~~~
 4 errors
+For more about this error, run `plum explain E0301`.

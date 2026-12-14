@@ -20,3 +20,4 @@ tests/lang/trees/error_operator_use.plum:16:1: error[E0403]: '-' can't be used o
 16 | v -= v
    | ^~~~~~
 7 errors
+For more about these errors, run `plum explain E0403` (also E0415).

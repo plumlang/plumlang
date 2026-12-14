@@ -2,3 +2,4 @@ tests/lang/parser/error_keyword_field.plum:2:5: error[E0217]: 'kind' is a keywor
 2 |     kind: int
   |     ^~~~
 1 error
+For more about this error, run `plum explain E0217`.

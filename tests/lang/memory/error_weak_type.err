@@ -5,3 +5,4 @@ tests/lang/memory/error_weak_type.plum:3:5: error[E0425]: a weak field holds an 
 3 |     owner: weak Cache
   |     ^~~~~~~~~~~~~~~~~
 2 errors
+For more about this error, run `plum explain E0425`.

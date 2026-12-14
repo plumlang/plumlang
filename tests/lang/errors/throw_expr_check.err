@@ -2,3 +2,4 @@ tests/lang/errors/throw_expr_check.plum:4:26: error[E0413]: only errors can be t
 4 |     plant v = x ?? throw 404
   |                          ^~~
 1 error
+For more about this error, run `plum explain E0413`.

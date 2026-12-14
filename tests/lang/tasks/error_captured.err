@@ -14,3 +14,4 @@ tests/lang/tasks/error_captured.plum:23:13: error[E0704]: a task can't change 't
 23 |             total = 2
    |             ^~~~~
 5 errors
+For more about this error, run `plum explain E0704`.

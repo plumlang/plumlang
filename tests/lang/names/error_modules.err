@@ -2,3 +2,4 @@ tests/lang/names/error_modules.plum:2:1: error[E0308]: can't read the module './
 2 | seed ./models/user
   | ^~~~~~~~~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0308`.

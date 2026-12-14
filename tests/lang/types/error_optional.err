@@ -23,3 +23,4 @@ tests/lang/types/error_optional.plum:10:15: error[E0409]: can't tell what this e
 10 | plant blank = {:}
    |               ^~~
 8 errors
+For more about these errors, run `plum explain E0408` (also E0409).

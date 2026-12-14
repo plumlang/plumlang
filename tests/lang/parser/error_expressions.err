@@ -29,3 +29,4 @@ tests/lang/parser/error_expressions.plum:11:6: error[E0130]: '[' is never closed
 11 | items[1
    |      ^
 10 errors
+For more about these errors, run `plum explain E0202` (also E0201, E0204, E0205, E0206, E0207, E0221, E0203, E0208, E0130).

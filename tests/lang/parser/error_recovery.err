@@ -50,3 +50,4 @@ tests/lang/parser/error_recovery.plum:41:17: error[E0201]: expected an expressio
 41 |         drop(1 +)
    |                 ^
 17 errors
+For more about these errors, run `plum explain E0201` (also E0210, E0205, E0104, E0105).

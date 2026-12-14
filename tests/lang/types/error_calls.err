@@ -47,3 +47,4 @@ tests/lang/types/error_calls.plum:17:1: error[E0401]: this comparison's result i
 17 | x == 6
    | ^~~~~~
 16 errors
+For more about these errors, run `plum explain E0406` (also E0402, E0407, E0405, E0411, E0416, E0401).

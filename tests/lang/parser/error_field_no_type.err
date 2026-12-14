@@ -2,3 +2,4 @@ tests/lang/parser/error_field_no_type.plum:4:10: error[E0201]: expected ':' and 
 4 |     greet
   |          ^
 1 error
+For more about this error, run `plum explain E0201`.

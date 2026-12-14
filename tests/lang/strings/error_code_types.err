@@ -14,3 +14,4 @@ tests/lang/strings/error_code_types.plum:6:20: error[E0402]: 'code' expects int,
 6 | drop(str.from_code("A"))
   |                    ^~~
 5 errors
+For more about these errors, run `plum explain E0415` (also E0402).

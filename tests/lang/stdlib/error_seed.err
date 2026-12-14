@@ -5,3 +5,4 @@ tests/lang/stdlib/error_seed.plum:2:1: error[E0301]: the module 'math' has no 'c
 2 | seed math { sqrt, cube_root }
   | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 2 errors
+For more about these errors, run `plum explain E0308` (also E0301).

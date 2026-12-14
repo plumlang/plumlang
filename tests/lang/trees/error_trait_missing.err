@@ -2,3 +2,4 @@ tests/lang/trees/error_trait_missing.plum:4:1: error[E0420]: Blob doesn't have t
 4 | tree Blob : Shape {
   | ^~~~~~~~~~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0420`.

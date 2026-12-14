@@ -17,3 +17,4 @@ tests/lang/maps/error_types.plum:9:16: error[E0408]: expected int, found int?, w
 9 | plant n: int = ages.get("ada")
   |                ^~~~~~~~~~~~~~~
 6 errors
+For more about these errors, run `plum explain E0402` (also E0410, E0415, E0408).

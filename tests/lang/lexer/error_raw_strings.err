@@ -5,3 +5,4 @@ tests/lang/lexer/error_raw_strings.plum:4:1: error[E0120]: string is not closed;
 4 | r"""never closed
   | ^~~~
 2 errors
+For more about this error, run `plum explain E0120`.

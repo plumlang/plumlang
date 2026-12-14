@@ -8,3 +8,4 @@ tests/lang/closures/error_assign.plum:19:5: error[E0304]: can't change 'LIMIT': 
 19 |     LIMIT = 5
    |     ^~~~~
 3 errors
+For more about this error, run `plum explain E0304`.

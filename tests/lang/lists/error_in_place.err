@@ -11,3 +11,4 @@ tests/lang/lists/error_in_place.plum:6:6: error[E0415]: str has no method 'rever
 6 | drop("abc".reversed())
   |      ^~~~~~~~~~~~~~
 4 errors
+For more about these errors, run `plum explain E0415` (also E0409).

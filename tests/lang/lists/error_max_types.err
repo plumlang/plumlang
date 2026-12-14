@@ -17,3 +17,4 @@ tests/lang/lists/error_max_types.plum:10:14: error[E0406]: 'max' takes 0 argumen
 10 | drop([1].max(2))
    |              ^
 6 errors
+For more about these errors, run `plum explain E0415` (also E0402, E0406).

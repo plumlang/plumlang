@@ -41,3 +41,4 @@ tests/lang/tuples/error_types.plum:26:24: error[E0426]: a task can't be given (B
 26 | plant job = spawn keep((Box(), 1))
    |                        ^~~~~~~~~~
 14 errors
+For more about these errors, run `plum explain E0432` (also E0409, E0408, E0402, E0403, E0417, E0410, E0426).

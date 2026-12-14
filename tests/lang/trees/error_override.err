@@ -2,3 +2,4 @@ tests/lang/trees/error_override.plum:5:40: error[E0421]: speak(bool) -> str must
 5 |     branch speak(loud: bool) -> str => "woof"
   |                                        ^~~~~~
 1 error
+For more about this error, run `plum explain E0421`.

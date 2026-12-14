@@ -8,3 +8,4 @@ tests/lang/names/error_patterns.plum:13:11: error[E0309]: '_' can only be used i
 13 | plant y = _
    |           ^
 3 errors
+For more about this error, run `plum explain E0309`.

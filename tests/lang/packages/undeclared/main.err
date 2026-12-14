@@ -2,3 +2,4 @@ tests/lang/packages/undeclared/main.plum:2:1: error[E0908]: 'colors' isn't a sta
 2 | seed colors
   | ^~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0908`.

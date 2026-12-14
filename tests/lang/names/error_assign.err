@@ -14,3 +14,4 @@ tests/lang/names/error_assign.plum:12:1: error[E0304]: can't change 'T': it is a
 12 | T = 1
    | ^
 5 errors
+For more about this error, run `plum explain E0304`.

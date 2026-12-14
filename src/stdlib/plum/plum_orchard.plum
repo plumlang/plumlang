@@ -933,6 +933,9 @@ try {
     if e.hint != "" {
         io.write_err("  hint: {e.hint}\n")
     }
+    if e.code != "" {
+        io.write_err("For more about this error, run `plum explain {e.code}`.\n")
+    }
     exit(if e.code == "" { 2 } else { 1 })
 } catch e {
     io.write_err("plum: error: {e.message}\n")

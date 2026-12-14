@@ -144,6 +144,14 @@ static void write_one_diagnostic(PlumJsonWriter *w, const PlumLspLines *lines, c
     plum_jw_int(w, d->severity == PLUM_ERROR ? 1 : 2);
     plum_jw_key(w, "code");
     plum_jw_string(w, d->code);
+    /* the code's explanation, as `plum explain` prints it, on the website */
+    char href[64];
+    snprintf(href, sizeof href, "https://plum.elixpo.com/docs/errors/#%s", d->code);
+    plum_jw_key(w, "codeDescription");
+    plum_jw_object(w);
+    plum_jw_key(w, "href");
+    plum_jw_string(w, href);
+    plum_jw_object_end(w);
     plum_jw_key(w, "source");
     plum_jw_string(w, "plum");
     plum_jw_key(w, "message");

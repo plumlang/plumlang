@@ -20,3 +20,4 @@ tests/lang/lexer/error_strings.plum:5:1: error[E0120]: string is not closed; add
 5 | "never closed
   | ^
 7 errors
+For more about these errors, run `plum explain E0121` (also E0124, E0123, E0122, E0125, E0120).

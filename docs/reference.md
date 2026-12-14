@@ -549,6 +549,7 @@ plum check program.plum            report every error without running
 plum fmt files-or-folders...       format in place (--check, --stdout)
 plum fmt --stdin                   format standard input to standard output
 plum stdlib [module]               list the standard library
+plum explain E0402                 explain an error code in full (errors.md)
 plum lsp                           the language server for editors (lsp.md)
 plum run --check-leaks file.plum   report objects kept alive by cycles
 plum run --mem-stats file.plum     report memory used
@@ -557,12 +558,15 @@ plum version
 
 Exit codes: 0 success, 1 the program failed, 2 wrong usage, 3 unreadable
 source. Errors give `file:line:column`, an error code (`E0402`), what is
-wrong and a hint; [errors.md](errors.md) explains each code.
+wrong and a hint; `plum explain CODE` prints the full explanation of a code,
+which is its section of [errors.md](errors.md).
 
 ## For coding agents
 
 - Run `plum check file.plum` after every edit, and fix the errors it reports
   before running. It reports all of them at once.
+- When an error isn't clear, run `plum explain CODE` (the code is in the
+  error, like `E0402`) for an example that causes it and the fix.
 - When a method name is unsure, run `plum stdlib` or `plum stdlib MODULE`
   rather than guessing names from other languages.
 - Format with `plum fmt`.

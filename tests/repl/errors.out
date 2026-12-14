@@ -2,15 +2,18 @@
 1 | plant broken: int = "three"
   |                     ^~~~~~~
 1 error
+For more about this error, run `plum explain E0402`.
 = 4 : int
 <repl>:1:1: error[E0301]: unknown name 'broken'
 1 | broken
   | ^~~~~~
 1 error
+For more about this error, run `plum explain E0301`.
 <repl>:1:1: error[E0301]: unknown name 'nope'; did you mean 'none'?
 1 | nope(1)
   | ^~~~
 1 error
+For more about this error, run `plum explain E0301`.
 <repl>:1: IndexError: index 10 is out of range: the list has 3 items (0 to 2)
   in <main>, line 1
 = [1, 2, 3] : list[int]
@@ -20,6 +23,7 @@
 1 | half
   | ^~~~
 1 error
+For more about this error, run `plum explain E0301`.
 = 6 : int
 <repl>:2: ValueError: no 2
   in fails, line 2
@@ -29,10 +33,12 @@ caught: no 3
 2 | 3]
   | ^
 1 error
+For more about this error, run `plum explain E0201`.
 <repl>:1:1: error[E0301]: unknown name 'nope'; did you mean 'none'?
 1 | nope
   | ^~~~
 1 error
+For more about this error, run `plum explain E0301`.
 error: :type needs an expression, like :type len("abc")
 error: :type needs an expression, like :type len("abc")
 error: there is no command ':frobnicate'; :help lists them

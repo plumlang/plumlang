@@ -8,3 +8,4 @@ tests/lang/strings/error_format_nested.plum:6:14: error[E0220]: a '{...}' in a f
 6 | drop("{1:{w}{w}}")
   |              ^
 3 errors
+For more about this error, run `plum explain E0220`.

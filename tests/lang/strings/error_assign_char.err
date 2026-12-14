@@ -8,3 +8,4 @@ tests/lang/strings/error_assign_char.plum:7:1: error[E0304]: can't change part o
 7 | names[0][0] = "A"
   | ^~~~~~~~~~~
 3 errors
+For more about this error, run `plum explain E0304`.

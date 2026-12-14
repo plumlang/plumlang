@@ -1,7 +1,26 @@
 # Plumlang error codes
 
 Every compile error has a code, shown as `error[E0201]`. This page explains
-each one, with an example that causes it and the fix.
+each one, with an example that causes it and the fix. The same text is built
+into `plum`, so it is there offline:
+
+```text
+$ plum explain E0402
+E0402: Types
+
+A value of the wrong type. The only automatic conversion is int to float;
+everything else is written: `int(x)`, `float(x)`, `str(x)`.
+...
+```
+
+`plum explain e0402` and `plum explain 0402` work too, and
+`plum explain --list` lists every code. After the errors of a file, `plum`
+names the command for their codes:
+
+```text
+1 error
+For more about this error, run `plum explain E0402`.
+```
 
 | Range | Stage |
 |---|---|
@@ -20,7 +39,10 @@ Codes never change meaning. A retired code is marked retired, not reused.
 A planned code is reserved for a feature the spec describes but `plum`
 doesn't have yet; the compiler doesn't report it until the feature lands.
 `make test` checks that every code in the compiler is documented here and
-that every code documented here is still used, retired or planned.
+that every code documented here is still used, retired or planned. After
+changing this page, run `make errors-embed` to rebuild the copy that
+`plum explain` prints (`src/cli/explain_text.c`); `make test` checks that it
+is up to date and that every code here can be explained.
 
 ## Characters
 

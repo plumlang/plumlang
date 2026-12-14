@@ -14,3 +14,4 @@ tests/lang/control/range_step_check.plum:10:15: error[E0431]: a step can only be
 10 |     0..4 step 2 => drop("even")
    |               ^
 5 errors
+For more about these errors, run `plum explain E0431` (also E0403).
