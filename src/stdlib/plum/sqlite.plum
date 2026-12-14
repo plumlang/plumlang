@@ -132,8 +132,8 @@ tree Statement {
     ## The first row it gives, or none if it gives none.
     branch query_one(params: Json = []) -> map[str, Json]? => _rows(self._id, params, 1, "sqlite.query_one").first()
 
-    ## The first column of the first row, or none if there is no row (or
-    ## the value is NULL).
+    ## The first column of the first row (a JSON null for NULL), or none if
+    ## there is no row.
     branch query_value(params: Json = []) -> Json? => _first_value(_rows(self._id, params, 1, "sqlite.query_value"))
 
     ## The names of the columns its rows have.
@@ -148,7 +148,6 @@ tree Statement {
 tree Database {
     path: str
     _id: int
-    _depth: int = 0  # transaction() calls under way
 
     ## Run one statement with `params` (a list for ?, a map for :name):
     ## the number of rows it inserted, changed or deleted.
@@ -190,8 +189,8 @@ tree Database {
         }
     }
 
-    ## The first column of the first row of a query, or none if there is
-    ## no row (or the value is NULL): `db.query_value("SELECT count(*) FROM t")`.
+    ## The first column of the first row of a query (a JSON null for NULL),
+    ## or none if there is no row: `db.query_value("SELECT count(*) FROM t")`.
     branch query_value(sql: str, params: Json = []) -> Json? {
         plant st = _prepare(self._id, sql, "sqlite.query_value")
         try {
@@ -207,11 +206,12 @@ tree Database {
     ## The rowid of the row the last INSERT added.
     branch last_insert_id() -> int => sys.last_insert_id(self._id)
 
-    ## Is a transaction open?
+    ## Is a transaction open? (Any task's: tasks share the connection.)
     branch in_transaction() -> bool => sys.in_transaction(self._id)
 
     ## Start a transaction; with `immediate`, take the write lock now
-    ## rather than at the first write.
+    ## rather than at the first write. The transaction is this task's:
+    ## SQL from another task on this connection waits for it to end.
     branch begin(immediate: bool = bad) {
         self._plain(if immediate { "BEGIN IMMEDIATE" } else { "BEGIN" }, "sqlite.begin")
     }
@@ -228,38 +228,34 @@ tree Database {
 
     ## Run `body` in a transaction: committed if it returns, rolled back
     ## if it throws (and the error thrown on). Inside another
-    ## transaction, it is a savepoint of that one.
+    ## transaction of this task, it is a savepoint of that one. While
+    ## another task's transaction is open, it waits for that to end.
     branch transaction(body: () -> none, immediate: bool = bad) {
-        plant nested = self._depth > 0 or self.in_transaction()
-        self._depth += 1
-        # The savepoint's name is made here from a number, not from input.
-        plant name = "plum_tx_{self._depth}"
+        plant nested = sys.own_transaction(self._id)
+        # Savepoints nest in one task, innermost first, so they can share
+        # a name: ROLLBACK TO and RELEASE find the latest one.
+        if nested {
+            self._plain("SAVEPOINT plum_tx", "sqlite.transaction")
+        } else {
+            self.begin(immediate)
+        }
         try {
+            body()
             if nested {
-                self._plain("SAVEPOINT {name}", "sqlite.transaction")
-            } else {
-                self.begin(immediate)
+                self._plain("RELEASE plum_tx", "sqlite.transaction")
+            } else if sys.own_transaction(self._id) {
+                self.commit()
             }
-            try {
-                body()
+        } catch e {
+            if sys.own_transaction(self._id) {
                 if nested {
-                    self._plain("RELEASE {name}", "sqlite.transaction")
-                } else if self.in_transaction() {
-                    self.commit()
+                    self._plain("ROLLBACK TO plum_tx", "sqlite.transaction")
+                    self._plain("RELEASE plum_tx", "sqlite.transaction")
+                } else {
+                    self.rollback()
                 }
-            } catch e {
-                if self.in_transaction() {
-                    if nested {
-                        self._plain("ROLLBACK TO {name}", "sqlite.transaction")
-                        self._plain("RELEASE {name}", "sqlite.transaction")
-                    } else {
-                        self.rollback()
-                    }
-                }
-                throw e
             }
-        } finally {
-            self._depth -= 1
+            throw e
         }
     }
 
