@@ -39,7 +39,7 @@ const PlumNativeModule *plum_native_handle_methods(const char *name) {
 }
 
 bool plum_native_is_internal(const PlumNativeModule *m) {
-    &plum_module_pkg, &plum_module_bigint_core, &plum_module_decimal_core,
+    return m == &plum_module_pkg || m == &plum_module_bigint_core || m == &plum_module_decimal_core;
 }
 
 const PlumNativeModule *plum_native_module_at(size_t i) {
