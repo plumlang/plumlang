@@ -58,6 +58,10 @@ check "run a program"               0 "^hello$"             out -- run "$tmp/hel
 check "file shorthand"              0 "^hello$"             out -- "$tmp/hello.plum"
 check "check a correct file"        0 ""                    out -- check "$tmp/hello.plum"
 check "run a package directory"     0 "^tallest: sunflower" out -- run "$here/../examples/garden"
+STDIN="$tmp/hello.plum" check "run - reads standard input" 0 "^hello$" out -- run -
+printf 'drop(1 +)\n' >"$tmp/bad-stdin.txt"
+STDIN="$tmp/bad-stdin.txt" check "run - names it <stdin>" 1 "^<stdin>:1:9: error" err -- run -
+STDIN="$tmp/hello.plum" check "check - reads standard input" 0 "" out -- check -
 check "a directory without plum.toml" 3 "without a plum.toml" err -- run "$tmp"
 check "an unknown run option"       2 "unknown option"      err -- run --fast "$tmp/hello.plum"
 check "the leak check"              0 "every object was freed" err -- run --check-leaks "$tmp/hello.plum"

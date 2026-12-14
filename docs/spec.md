@@ -2443,7 +2443,8 @@ the client (`http.get`, `http.post_json`, ...). Some standard modules, like
 plum run program.plum [args...]     # run a program
 plum run --check-leaks program.plum # ...and report objects left in cycles (11.3)
 plum run --mem-stats program.plum   # ...and print the memory it used (11.5)
-plum program.plum [args...]         # the same
+plum run - [args...]                # run the program on standard input
+plum program.plum [args...]         # the same as plum run
 plum check program.plum             # check for errors without running
 plum test [paths...]                # run the tests (14.3)
 plum fmt files-or-directories...    # format source files in place (14.1)
@@ -2453,6 +2454,11 @@ plum                                # interactive prompt, on a terminal (14.2)
 plum repl                           # the interactive prompt, also with piped input
 plum lsp                            # the language server, for editors (docs/lsp.md)
 ```
+
+`plum run -` (and `plum check -`) reads the program from standard input,
+named `<stdin>` in messages, and finds relative `seed`s from the current
+directory: `echo 'drop(1 + 1)' | plum run -`. The program's own `ask()`
+then sees the end of input.
 
 Exit codes: 0 success, 1 the program failed (compile or runtime error, or
 `exit(1)`), 2 the command was used wrongly, 3 a source file could not be

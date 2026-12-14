@@ -31,6 +31,10 @@ patterns, the same on every platform:
 | `%j` | day of the year, 001 to 366 | `%Z` | time zone name |
 | `%%` | a `%` | | |
 
+Day and month names, and `AM` / `PM`, are always in English, whatever the
+system's language: Plumlang writes them itself rather than leaving them to
+the C library's locale.
+
 ## Errors
 
 - `ValueError`: `sleep` with a negative time (or more than 10,000,000

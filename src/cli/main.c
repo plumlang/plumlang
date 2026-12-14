@@ -48,6 +48,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 enum {
     PLUM_EXIT_OK = 0,
@@ -60,7 +64,7 @@ static void print_help(FILE *out) {
     fputs("Plumlang " PLUM_VERSION " - a small, fast, memory-safe programming language\n"
           "\n"
           "Usage:\n"
-          "  plum run <file> [args...]   Run a Plumlang program\n"
+          "  plum run <file> [args...]   Run a Plumlang program (`-`: from standard input)\n"
           "    --check-leaks             ...and report objects left alive in cycles\n"
           "    --mem-stats               ...and print how much memory it used\n"
           "  plum <file.plum> [args...]  Same as `plum run`\n"
@@ -236,7 +240,23 @@ static int cmd_front(const char *name, FrontStage stage, int argc, char **argv,
         path = entry;
     }
     PlumModules modules;
-    int err = plum_modules_load(&modules, path);
+    int err = 0;
+    if (strcmp(path, "-") == 0) {
+        /* plum run -: the program is standard input (the program's own
+         * ask() then sees the end of input) */
+#ifdef _WIN32
+        _setmode(_fileno(stdin), _O_BINARY);
+#endif
+        size_t len = 0;
+        char *text = plum_read_stream(stdin, &len, &err);
+        if (text == NULL) {
+            fprintf(stderr, "plum: error: cannot read standard input: %s\n", strerror(err));
+            return PLUM_EXIT_NOINPUT;
+        }
+        plum_modules_load_text(&modules, "<stdin>", text, len);
+    } else {
+        err = plum_modules_load(&modules, path);
+    }
     if (err != 0) {
         fprintf(stderr, "plum: error: cannot read '%s': %s\n", path, strerror(err));
         plum_free(entry);

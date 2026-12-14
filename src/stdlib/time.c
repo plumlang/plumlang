@@ -87,12 +87,49 @@ static bool t_format(ARGS) {
     if (!broken_down(n, "format", args, argc, 2, &tm)) {
         return false;
     }
-    char out[512];
+    /* Day and month names, and AM / PM, are written here in English: what
+     * strftime writes for them depends on the C library's locale. */
+    static const char *const days[] = {"Sunday",   "Monday", "Tuesday", "Wednesday",
+                                       "Thursday", "Friday", "Saturday"};
+    static const char *const months[] = {"January",   "February", "March",    "April",
+                                         "May",       "June",     "July",     "August",
+                                         "September", "October",  "November", "December"};
+    char expanded[2048];
+    size_t e = 0;
+    for (size_t i = 0; i < plen && e + 16 < sizeof expanded; i++) {
+        char c = pattern[i] == '%' ? pattern[i + 1] : '\0';
+        const char *name = NULL;
+        size_t take = 0;
+        int wday = tm.tm_wday >= 0 && tm.tm_wday < 7 ? tm.tm_wday : 0;
+        int mon = tm.tm_mon >= 0 && tm.tm_mon < 12 ? tm.tm_mon : 0;
+        if (c == 'A' || c == 'a') {
+            name = days[wday];
+            take = c == 'a' ? 3 : strlen(name);
+        } else if (c == 'B' || c == 'b') {
+            name = months[mon];
+            take = c == 'b' ? 3 : strlen(name);
+        } else if (c == 'p') {
+            name = tm.tm_hour < 12 ? "AM" : "PM";
+            take = 2;
+        }
+        if (name != NULL) {
+            memcpy(expanded + e, name, take);
+            e += take;
+            i++;
+        } else if (pattern[i] == '%') {
+            expanded[e++] = '%';
+            expanded[e++] = pattern[++i]; /* a pattern strftime writes the same everywhere */
+        } else {
+            expanded[e++] = pattern[i];
+        }
+    }
+    expanded[e] = '\0';
+    char out[2048];
 #if defined(__GNUC__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-nonliteral" /* checked against the list above */
 #endif
-    size_t len = plen == 0 ? 0 : strftime(out, sizeof out, pattern, &tm);
+    size_t len = e == 0 ? 0 : strftime(out, sizeof out, expanded, &tm);
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif

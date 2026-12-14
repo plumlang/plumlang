@@ -1,6 +1,13 @@
 good good
 1970-01-01 00:00:00 01/01/1971
 Tuesday 29 February 2000, day 060
+Tue Tuesday Feb February PM %
+Sun Sunday Mar March PM %
+Fri Friday Mar March PM %
+Wed Wednesday Mar March PM %
+Mon Monday Mar March PM %
+Sat Saturday Mar March PM %
+Thu Thursday Mar March PM %
 {"year": 2000, "month": 2, "day": 29, "hour": 0, "minute": 0, "second": 0, "weekday": 2, "yearday": 60}
 good
 format: '%Q' isn't a pattern this knows; use %Y %m %d %H %M %S %y %j %b %B %a %A %p %Z or %%

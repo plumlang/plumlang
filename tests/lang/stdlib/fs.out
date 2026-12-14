@@ -1,6 +1,8 @@
 ["hello, world", "line two"] ["a.txt", "b.txt"]
 good bad good bad
 ["b.txt", "c.txt", "sub"]
+good
+IOError: a file is in the way
 IOError reading <dir>/missing.txt
 IOError reading <dir>
 IOError reading 

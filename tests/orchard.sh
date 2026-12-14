@@ -123,6 +123,9 @@ publish "$P/colors-2.0.0" '{}'
 index colors
 publish "$P/paint-1.0.0" '{"colors": "^1.0"}'
 publish "$P/brush-1.0.0" '{"colors": "^2.0"}'
+# packaging installs the dependencies quietly: one line about the package (#276)
+expect "package doesn't print the install line" sh -c "! grep -q 'installed; plum.lock written' '$tmp/pack'"
+expect "package says 'files'" grep -q '^packaged brush 1.0.0: [0-9]* files, ' "$tmp/pack"
 for n in hello-orchard colors paint brush; do index "$n"; done
 cat >"$registry/search.json" <<'EOF'
 {"packages": [
@@ -166,7 +169,7 @@ expect "add writes plum.lock"           grep -q '^\[packages.hello-orchard\]$' p
 expect "the lock has the checksum"      grep -q "^sha256 = \"[0-9a-f]\{64\}\"$" plum.lock
 check "run with the package"            0 "^Hi, Ada, from the orchard!$" out -- run .
 check "seed a module of a package"      0 "^QUIET$" out -- run .
-check "install from the lock"           0 "1 packages from plum.lock, 0 downloaded" out -- install
+check "install from the lock"           0 "^1 package from plum.lock, 0 downloaded$" out -- install
 rm -rf "$tmp/home"
 check "install downloads again"         0 "installed hello-orchard 1.1.0" out -- install
 check "and it runs"                     0 "^Hi, Ada" out -- run .
@@ -244,7 +247,7 @@ mkdir -p "$bad"
 cd "$bad" || exit 1
 printf '[package]\nname = "bad-pkg"\nversion = "1.0.0"\nentry = "lib.plum"\n' >plum.toml
 printf 'drop(1 +)\n' >lib.plum
-check "package runs plum check"         1 "E0925.*errors in the package's files" err -- package
+check "package runs plum check"         1 "E0925.*1 error in the package's files" err -- package
 printf 'drop(1)\n' >lib.plum
 printf 'x\000y' >bin.plum
 check "package refuses binary files"    1 "E0925.*'bin.plum' isn't UTF-8 text" err -- package

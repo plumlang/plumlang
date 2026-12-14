@@ -12,17 +12,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-char *plum_read_file(const char *path, size_t *len_out, int *err) {
-    FILE *f = fopen(path, "rb");
-    if (f == NULL) {
-        *err = errno;
-        return NULL;
-    }
+char *plum_read_stream(FILE *f, size_t *len_out, int *err) {
     size_t cap = 4096;
     size_t len = 0;
     char *buf = malloc(cap);
     if (buf == NULL) {
-        fclose(f);
         *err = ENOMEM;
         return NULL;
     }
@@ -35,14 +29,12 @@ char *plum_read_file(const char *path, size_t *len_out, int *err) {
         if (len == cap - 1) {
             if (cap > ((size_t)-1) / 2) {
                 free(buf);
-                fclose(f);
                 *err = EFBIG;
                 return NULL;
             }
             char *grown = realloc(buf, cap * 2);
             if (grown == NULL) {
                 free(buf);
-                fclose(f);
                 *err = ENOMEM;
                 return NULL;
             }
@@ -53,12 +45,21 @@ char *plum_read_file(const char *path, size_t *len_out, int *err) {
     if (ferror(f)) {
         *err = errno != 0 ? errno : EIO;
         free(buf);
-        fclose(f);
         return NULL;
     }
-    fclose(f);
     buf[len] = '\0';
     *len_out = len;
+    return buf;
+}
+
+char *plum_read_file(const char *path, size_t *len_out, int *err) {
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        *err = errno;
+        return NULL;
+    }
+    char *buf = plum_read_stream(f, len_out, err);
+    fclose(f);
     return buf;
 }
 

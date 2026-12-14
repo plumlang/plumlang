@@ -16,6 +16,7 @@ for line in fs.read("notes.txt").lines() {
 if not fs.exists("out") {
     fs.make_dir("out")
 }
+fs.make_dirs("build/cache/today")   # and build/ and build/cache/ if missing
 drop(fs.list("."))          # the names here, sorted
 ```
 
@@ -47,6 +48,7 @@ try {
 | `remove` | `remove(path: str)` | delete a file, or an empty directory |
 | `rename` | `rename(from: str, to: str)` | move or rename a file or directory |
 | `make_dir` | `make_dir(path: str)` | make a directory (fine if it already exists) |
+| `make_dirs` | `make_dirs(path: str)` | make a directory and every missing one above it (fine if they exist) |
 | `list` | `list(path: str) -> list[str]` | the names in a directory, sorted |
 | `temp_dir` | `temp_dir() -> str` | a directory for temporary files |
 <!-- reference:end -->
