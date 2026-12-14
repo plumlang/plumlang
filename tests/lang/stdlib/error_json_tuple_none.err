@@ -1,0 +1,4 @@
+tests/lang/stdlib/error_json_tuple_none.plum:4:30: error[E0402]: expected (Json, int), found (int?, int)
+4 | plant as_json: (Json, int) = pair
+  |                              ^~~~
+1 error

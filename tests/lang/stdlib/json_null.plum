@@ -53,3 +53,24 @@ plant still: Json? = opt
 drop(still == none)
 plant some: Json? = maybe
 drop(some)
+
+# fields, kind values, parameters and items of a Json type convert too
+tree Holder {
+    name: str
+    doc: Json = none
+    maybe: Json? = none
+}
+plant h = Holder("a")
+drop(h.doc == json.parse("null"), h.maybe == none, Holder("b", none, none).maybe == none)
+kind Slot {
+    Empty
+    Full(v: Json)
+}
+match Slot.Full(none) {
+    Full(v) => drop(v, v == json.parse("null"))
+    Empty => drop("empty")
+}
+branch null_by_default(x: Json = none) -> bool => x.is_null() and x == json.parse("null")
+drop(null_by_default())
+plant tuple_out: (Json, int) = (none, 1)
+drop(tuple_out)

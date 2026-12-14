@@ -461,10 +461,8 @@ static int none_depth(const PlumTy *t) {
  * A value of type `from` becomes a Json (or Json?): a none in it becomes a
  * JSON null (#271), except a none that is the whole of a Json? (absent).
  */
-static void to_json(Compiler *c, const PlumTy *from, const PlumTy *to, uint32_t line) {
-    bool optional = ty_is(to, PLUM_TY_OPTIONAL);
-    if (!ty_is(optional ? to->as.elem : to, PLUM_TY_JSON) || ty_is(from, PLUM_TY_JSON) ||
-        plum_ty_is_loose(from)) {
+static void emit_to_json(Compiler *c, const PlumTy *from, bool optional, uint32_t line) {
+    if (ty_is(from, PLUM_TY_JSON) || plum_ty_is_loose(from)) {
         return;
     }
     int depth = none_depth(from);
@@ -472,6 +470,13 @@ static void to_json(Compiler *c, const PlumTy *from, const PlumTy *to, uint32_t 
         return;
     }
     op1(c, PLUM_OP_TO_JSON, (uint16_t)((unsigned)depth << 1 | (optional ? 1u : 0u)), line);
+}
+
+static void to_json(Compiler *c, const PlumTy *from, const PlumTy *to, uint32_t line) {
+    bool optional = ty_is(to, PLUM_TY_OPTIONAL);
+    if (ty_is(optional ? to->as.elem : to, PLUM_TY_JSON)) {
+        emit_to_json(c, from, optional, line);
+    }
 }
 
 static void widen(Compiler *c, const PlumTy *from, const PlumTy *to, uint32_t line) {
@@ -1550,6 +1555,16 @@ static bool declared_float(const PlumType *t) {
     return t != NULL && t->kind == PLUM_TYPE_NAME && strcmp(t->as.name.name, "float") == 0;
 }
 
+/* Is the field's declared type Json or Json? (so a none in its value becomes a JSON null)? */
+static bool declared_json(const PlumType *t, bool *optional) {
+    *optional = t != NULL && t->kind == PLUM_TYPE_OPTIONAL;
+    if (*optional) {
+        t = t->as.optional;
+    }
+    return t != NULL && t->kind == PLUM_TYPE_NAME && t->as.name.module == NULL &&
+           strcmp(t->as.name.name, "Json") == 0;
+}
+
 /* Tree(args): the fields in order, by position or name, else their defaults. */
 static void compile_constructor(Compiler *c, const PlumExpr *e, PlumSymbol *tree, bool by_init) {
     FieldSlot fields[MAX_FIELDS];
@@ -1594,6 +1609,10 @@ static void compile_constructor(Compiler *c, const PlumExpr *e, PlumSymbol *tree
         c->fs->depth = saved;
         if (fields[k].decl != NULL && declared_float(fields[k].decl->type) && int_like(v->ty)) {
             op(c, PLUM_OP_INT_TO_FLOAT, e->span.line);
+        }
+        bool optional = false;
+        if (fields[k].decl != NULL && declared_json(fields[k].decl->type, &optional)) {
+            emit_to_json(c, v->ty, optional, e->span.line);
         }
         if (fields[k].decl != NULL && fields[k].decl->weak) {
             op(c, PLUM_OP_WEAK, e->span.line); /* hold it without keeping it alive */

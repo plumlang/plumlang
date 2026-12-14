@@ -1,0 +1,4 @@
+# A tuple that may hold none isn't a tuple of Json as it is: its none
+# would have to become a JSON null (#271). Write the tuple out instead.
+plant pair: (int?, int) = (none, 1)
+plant as_json: (Json, int) = pair

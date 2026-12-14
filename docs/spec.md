@@ -645,8 +645,13 @@ every `none` inside a list, map value or tuple given as a `Json`:
 `plant j: Json = xs` with `xs: list[int?]` holds nulls where `xs` holds
 `none`, and `xs` itself is unchanged. Where a `Json?` is expected, a
 `none` that is the whole value stays `none`, while those inside still
-become nulls. A tree object given as a `Json` keeps its fields as they
-are; `json.stringify` writes a `none` field as `null`.
+become nulls. The same goes for a tree's field, a parameter and a kind
+case's value declared `Json`. A tree object given as a `Json` keeps its
+fields as they are; `json.stringify` writes a `none` field as `null`. A
+tuple variable that may hold `none` can't be given as a tuple with
+`Json` items, `(int?, int)` as a `(Json, int)` (E0402), just as an
+`(int, int)` one can't be given as a `(float, int)`: its items would have
+to change. Write the tuple out, `(p.0, p.1)`, so each item converts.
 
 *Why its own value.* While a null was `none` (before 2.5), a `Json?`
 could not say whether a value was missing or present and null, so
