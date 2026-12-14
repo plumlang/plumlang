@@ -41,5 +41,11 @@
 {"jsonrpc":"2.0","id":19,"method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":7,"character":10},"newName":"tree"}}
 # rename: a built-in
 {"jsonrpc":"2.0","id":20,"method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":4,"character":52},"newName":"size"}}
-{"jsonrpc":"2.0","id":21,"method":"shutdown"}
+# a foreign function's name is the C function's: it can't be renamed, at a call or where it is declared
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/pkg/ffi.plum","languageId":"plum","version":1,"text":"foreign \"./plumffi\" {\n    branch plum_add(a: int, b: int) -> int\n}\ndrop(plum_add(1, 2))\n"}}}
+{"jsonrpc":"2.0","id":21,"method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT@/pkg/ffi.plum"},"position":{"line":3,"character":7},"newName":"add_two"}}
+{"jsonrpc":"2.0","id":22,"method":"textDocument/prepareRename","params":{"textDocument":{"uri":"@ROOT@/pkg/ffi.plum"},"position":{"line":1,"character":13}}}
+# its parameters are only Plumlang's, and can be
+{"jsonrpc":"2.0","id":23,"method":"textDocument/rename","params":{"textDocument":{"uri":"@ROOT@/pkg/ffi.plum"},"position":{"line":1,"character":20},"newName":"x"}}
+{"jsonrpc":"2.0","id":24,"method":"shutdown"}
 {"jsonrpc":"2.0","method":"exit"}

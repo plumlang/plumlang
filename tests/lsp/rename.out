@@ -19,4 +19,8 @@
 {"jsonrpc":"2.0","id":18,"error":{"code":-32602,"message":"'2x' isn't a name: use letters, digits and '_', not starting with a digit"}}
 {"jsonrpc":"2.0","id":19,"error":{"code":-32602,"message":"'tree' is a keyword; choose another name"}}
 {"jsonrpc":"2.0","id":20,"error":{"code":-32803,"message":"'len' is built into Plumlang; it can't be renamed"}}
-{"jsonrpc":"2.0","id":21,"result":null}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"@ROOT@/pkg/ffi.plum","diagnostics":[]}}
+{"jsonrpc":"2.0","id":21,"error":{"code":-32803,"message":"'plum_add' is a foreign function; its name is the C function's, so it can't be renamed"}}
+{"jsonrpc":"2.0","id":22,"error":{"code":-32803,"message":"'plum_add' is a foreign function; its name is the C function's, so it can't be renamed"}}
+{"jsonrpc":"2.0","id":23,"result":{"changes":{"@ROOT@/pkg/ffi.plum":[{"range":{"start":{"line":1,"character":20},"end":{"line":1,"character":21}},"newText":"x"}]}}}
+{"jsonrpc":"2.0","id":24,"result":null}
