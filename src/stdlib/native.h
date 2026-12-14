@@ -67,7 +67,8 @@ typedef struct PlumNativeModule {
 
 /* ---- Looking modules up (compile time) ---------------------------- */
 
-/* The methods of the handle type `name` (Listener, Connection, UdpSocket), or NULL. */
+/* The methods of the handle type `name` (Listener, Connection, UdpSocket,
+ * Pointer), or NULL. */
 const PlumNativeModule *plum_native_handle_methods(const char *name);
 
 /* Is `m` the methods of a type (str, Json, Task) rather than a module to seed? */
@@ -155,6 +156,11 @@ void **plum_native_call_state(PlumNative *n, void (*free_fn)(void *));
  */
 void **plum_native_program_data(PlumNative *n, const void *key, void (*free_fn)(void *));
 
+/* May foreign functions call C in this run (plum run --allow-ffi)? Is the
+ * run sandboxed (PlumRunOptions.sandbox), which refuses them anyway? */
+bool plum_native_ffi_allowed(PlumNative *n);
+bool plum_native_sandboxed(PlumNative *n);
+
 int plum_native_argc(PlumNative *n);
 const char *plum_native_arg(PlumNative *n, int i);
 
@@ -222,5 +228,7 @@ extern const PlumNativeModule plum_module_markdown;
 extern const PlumNativeModule plum_module_template;
 extern const PlumNativeModule plum_module_websocket_core; /* plum.websocket, internal */
 extern const PlumNativeModule plum_module_sqlite_core;    /* plum.sqlite, internal */
+extern const PlumNativeModule plum_module_ffi_core; /* plum.ffi, internal: foreign functions */
+extern const PlumNativeModule plum_module_pointer;  /* the methods of Pointer */
 
 #endif /* PLUM_STDLIB_NATIVE_H */

@@ -758,3 +758,132 @@ int plum_poller_wait(PlumPoller *p, int timeout_ms, void **ready, int max) {
     return got;
 }
 #endif
+
+/* ------------------------------------------------------------------ */
+/* Shared libraries, for foreign functions (docs/ffi.md)               */
+/* ------------------------------------------------------------------ */
+
+#if defined(_WIN32)
+const char *plum_os_library_suffix(void) {
+    return ".dll";
+}
+
+/* The system's text for error `code`, without its line break. */
+static void library_error(DWORD code, char *why, size_t size) {
+    DWORD n = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, code,
+                             0, why, (DWORD)size, NULL);
+    while (n > 0 &&
+           (why[n - 1] == '\n' || why[n - 1] == '\r' || why[n - 1] == ' ' || why[n - 1] == '.')) {
+        why[--n] = '\0';
+    }
+    if (n == 0) {
+        snprintf(why, size, "Windows error %lu", (unsigned long)code);
+    }
+}
+
+void *plum_os_library_open(const char *path, char *why, size_t size) {
+    /* UTF-8 to UTF-16, with '\\' for '/' (LoadLibrary wants backslashes) */
+    int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
+    wchar_t *wide = n > 0 ? calloc((size_t)n, sizeof *wide) : NULL;
+    if (wide == NULL ||
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, n) <= 0) {
+        free(wide);
+        snprintf(why, size, "the name isn't valid UTF-8");
+        return NULL;
+    }
+    bool has_dir = false;
+    for (int i = 0; wide[i] != 0; i++) {
+        if (wide[i] == L'/') {
+            wide[i] = L'\\';
+        }
+        has_dir = has_dir || wide[i] == L'\\' || wide[i] == L':';
+    }
+    HMODULE lib = NULL;
+    if (has_dir) {
+        /* A path: made absolute, and the library's own folder searched for
+         * the libraries it needs. */
+        wchar_t full[MAX_PATH * 4];
+        DWORD len = GetFullPathNameW(wide, (DWORD)(sizeof full / sizeof full[0]), full, NULL);
+        if (len > 0 && len < sizeof full / sizeof full[0]) {
+            lib = LoadLibraryExW(full, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+        } else {
+            lib = LoadLibraryW(wide);
+        }
+    } else {
+        lib = LoadLibraryW(wide); /* a name: the system's search */
+    }
+    DWORD err = GetLastError();
+    free(wide);
+    if (lib == NULL) {
+        library_error(err, why, size);
+    }
+    return (void *)lib;
+}
+
+PlumOsFunction plum_os_library_symbol(void *lib, const char *name) {
+    return (PlumOsFunction)GetProcAddress((HMODULE)lib, name);
+}
+
+void plum_os_library_close(void *lib) {
+    FreeLibrary((HMODULE)lib);
+}
+
+#elif defined(__EMSCRIPTEN__)
+/* The browser (make wasm): no C libraries to load. */
+const char *plum_os_library_suffix(void) {
+    return ".so";
+}
+
+void *plum_os_library_open(const char *path, char *why, size_t size) {
+    (void)path;
+    snprintf(why, size, "C libraries can't be loaded in the browser");
+    return NULL;
+}
+
+PlumOsFunction plum_os_library_symbol(void *lib, const char *name) {
+    (void)lib;
+    (void)name;
+    return NULL;
+}
+
+void plum_os_library_close(void *lib) {
+    (void)lib;
+}
+
+#else
+#include <dlfcn.h>
+
+const char *plum_os_library_suffix(void) {
+#if defined(__APPLE__)
+    return ".dylib";
+#else
+    return ".so";
+#endif
+}
+
+void *plum_os_library_open(const char *path, char *why, size_t size) {
+    dlerror(); /* clear an earlier error */
+    void *lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (lib == NULL) {
+        const char *e = dlerror();
+        snprintf(why, size, "%s", e != NULL ? e : "the system gave no reason");
+    }
+    return lib;
+}
+
+/* POSIX has dlsym give functions as data pointers of the same size. */
+_Static_assert(sizeof(PlumOsFunction) == sizeof(void *), "function pointers fit in void *");
+
+PlumOsFunction plum_os_library_symbol(void *lib, const char *name) {
+    void *sym = dlsym(lib, name);
+    PlumOsFunction fn = NULL;
+    if (sym != NULL) {
+        memcpy(&fn, &sym, sizeof fn);
+    }
+    return fn;
+}
+
+void plum_os_library_close(void *lib) {
+    dlclose(lib);
+}
+#endif

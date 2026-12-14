@@ -27,7 +27,8 @@ static const PlumNativeModule *const modules[] = {
     &plum_module_text,         &plum_module_yaml,
     &plum_module_xml,          &plum_module_markdown,
     &plum_module_template,     &plum_module_websocket_core,
-    &plum_module_sqlite_core,
+    &plum_module_sqlite_core,  &plum_module_ffi_core,
+    &plum_module_pointer,
 };
 
 #define MODULE_COUNT (sizeof modules / sizeof modules[0])
@@ -43,20 +44,23 @@ const PlumNativeModule *plum_native_module(const char *name) {
 
 bool plum_native_is_methods(const PlumNativeModule *m) {
     return m == &plum_module_str || m == &plum_module_json_value || m == &plum_module_tasks ||
-           m == &plum_module_listener || m == &plum_module_connection || m == &plum_module_udp;
+           m == &plum_module_listener || m == &plum_module_connection || m == &plum_module_udp ||
+           m == &plum_module_pointer;
 }
 
 const PlumNativeModule *plum_native_handle_methods(const char *name) {
     return strcmp(name, "Listener") == 0     ? &plum_module_listener
            : strcmp(name, "Connection") == 0 ? &plum_module_connection
            : strcmp(name, "UdpSocket") == 0  ? &plum_module_udp
+           : strcmp(name, "Pointer") == 0    ? &plum_module_pointer
                                              : NULL;
 }
 
 bool plum_native_is_internal(const PlumNativeModule *m) {
     return m == &plum_module_pkg || m == &plum_module_bigint_core ||
            m == &plum_module_decimal_core || m == &plum_module_zone || m == &plum_module_process ||
-           m == &plum_module_websocket_core || m == &plum_module_sqlite_core;
+           m == &plum_module_websocket_core || m == &plum_module_sqlite_core ||
+           m == &plum_module_ffi_core;
 }
 
 const PlumNativeModule *plum_native_module_at(size_t i) {
