@@ -1,0 +1,13 @@
+tests/lang/optionals/error_narrowing.plum:5:10: error[E0408]: '+' can't use int?, which may be none; give a default with '??' or check it with 'if plant' first
+ 5 |     drop(a + 1)
+   |          ^~~~~
+tests/lang/optionals/error_narrowing.plum:15:10: error[E0408]: '+' can't use int?, which may be none; give a default with '??' or check it with 'if plant' first
+15 |     drop(b + 1)
+   |          ^~~~~
+tests/lang/optionals/error_narrowing.plum:23:19: error[E0408]: '+' can't use int?, which may be none; give a default with '??' or check it with 'if plant' first
+23 |         f = () => c + 1
+   |                   ^~~~~
+tests/lang/optionals/error_narrowing.plum:36:10: error[E0408]: 'next' may be none; write '?.value' to skip it when it is none, or check it first with 'if plant'
+36 |     drop(node.next.value)
+   |          ^~~~~~~~~
+4 errors

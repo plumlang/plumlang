@@ -3100,6 +3100,19 @@ static void compile_expr(Compiler *c, const PlumExpr *e) {
     case PLUM_EXPR_IS: {
         const PlumType *ty = e->as.cast.type;
         PlumSymbol *tree = ty->kind == PLUM_TYPE_NAME ? ty->as.name.symbol : NULL;
+        const PlumTy *vt = e->as.cast.value->ty;
+        if (vt != NULL && vt->kind == PLUM_TY_OPTIONAL &&
+            (tree == NULL || (tree->kind != PLUM_SYM_TREE && tree->kind != PLUM_SYM_TRAIT))) {
+            /* x is none, x is T for an optional x: the checker allowed only those */
+            bool none = tree != NULL && tree->kind == PLUM_SYM_BUILTIN_TYPE &&
+                        strcmp(tree->name, "none") == 0;
+            compile_expr(c, e->as.cast.value);
+            op(c, PLUM_OP_IS_NONE, line);
+            if (!none) {
+                op(c, PLUM_OP_NOT, line);
+            }
+            return;
+        }
         if (tree != NULL && tree->kind == PLUM_SYM_TRAIT) {
             compile_expr(c, e->as.cast.value);
             uint16_t k = constant(

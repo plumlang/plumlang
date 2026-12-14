@@ -1,0 +1,69 @@
+# A condition that shows a name isn't none narrows it (spec 3.3, #276).
+branch label(count: int?) -> str {
+    if count == none {
+        return "none yet"
+    }
+    return "{count + 1} items"
+}
+drop(label(none), label(2))
+
+branch both(a: int?, b: int?) -> int {
+    if a == none or b == none {
+        return 0
+    }
+    return a * b
+}
+drop(both(3, 4), both(3, none))
+
+plant a: int? = 3
+if a != none {
+    drop(a + 1)
+}
+if none != a {
+    drop(a + 2)
+}
+if a is int {
+    drop(a * 2)
+}
+if not (a is none) {
+    drop(a * 3)
+}
+if a == none {
+    drop("none")
+} else {
+    drop(a - 1)
+}
+drop(a != none and a > 2, a == none or a > 5)
+drop(if a != none { a } else { 0 })
+
+# code written for the optional type still works where it is narrowed
+plant name: str? = "plum"
+if name != none {
+    drop(name.upper(), name ?? "", name?.upper(), name != none)
+    if plant n = name {
+        drop(n)
+    }
+}
+
+# a plant the narrowed code doesn't change is narrowed too
+branch first_even(xs: list[int]) -> int? {
+    for x in xs {
+        if x % 2 == 0 {
+            return x
+        }
+    }
+    return none
+}
+plant found = first_even([1, 3, 4])
+found = first_even([6])
+if found == none {
+    exit(1)
+}
+drop(found + 100)
+
+for maybe in [1, none, 3] {
+    if maybe == none {
+        continue
+    }
+    drop(maybe * 10)
+}

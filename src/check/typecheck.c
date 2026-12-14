@@ -28,6 +28,13 @@ typedef struct Checker {
     struct Returns *returns;  /* a block lambda whose result comes from its returns, or NULL */
     const PlumExpr *match_statement; /* a match whose value isn't used: its arms may differ */
     const PlumProgram *home;         /* the module being checked; NULL for a REPL entry */
+    /* Names whose optional type a condition narrowed (spec 3.3), innermost
+     * last, with the types they were declared with */
+    struct {
+        PlumSymbol *sym;
+        PlumTy *declared;
+    } narrowed[32];
+    size_t narrowed_count;
 } Checker;
 
 /*
@@ -1815,18 +1822,433 @@ static PlumTy *binary_type(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, P
     return c->t.error;
 }
 
+/* ------------------------------------------------------------------ */
+/* Narrowing: `if a != none { a + 1 }` (spec 3.3)                      */
+/* ------------------------------------------------------------------ */
+
+/* What a condition says about a name: when it holds, `sym` has type `ty`. */
+typedef struct Fact {
+    PlumSymbol *sym;
+    PlumTy *ty;
+} Fact;
+
+#define MAX_FACTS 8
+
+/* A name of optional type whose value nothing but the code in front of
+ * us can change: not a module variable or a captured local assigned from
+ * another function or lambda. */
+static PlumSymbol *narrowable(const PlumExpr *e) {
+    if (e->kind != PLUM_EXPR_NAME || e->symbol == NULL) {
+        return NULL;
+    }
+    PlumSymbol *sym = e->symbol;
+    if (sym->ty == NULL || sym->ty->kind != PLUM_TY_OPTIONAL) {
+        return NULL;
+    }
+    switch (sym->kind) {
+    case PLUM_SYM_CONST:
+    case PLUM_SYM_PARAM:
+    case PLUM_SYM_LOOP:
+    case PLUM_SYM_BINDING:
+        return sym;
+    case PLUM_SYM_VAR:
+        return sym->assigned_away ? NULL : sym;
+    default:
+        return NULL;
+    }
+}
+
+static bool is_none_type(const PlumType *type) {
+    return type != NULL && type->kind == PLUM_TYPE_NAME && type->as.name.symbol != NULL &&
+           type->as.name.symbol->kind == PLUM_SYM_BUILTIN_TYPE &&
+           strcmp(type->as.name.name, "none") == 0;
+}
+
+static size_t add_fact(Fact *out, size_t n, PlumSymbol *sym) {
+    if (sym != NULL && n < MAX_FACTS) {
+        out[n].sym = sym;
+        out[n].ty = sym->ty->as.elem;
+        n++;
+    }
+    return n;
+}
+
+/* The names `cond` (already checked) proves not none when it is `when`. */
+static size_t facts_of(const PlumExpr *cond, bool when, Fact *out, size_t n) {
+    switch (cond->kind) {
+    case PLUM_EXPR_UNARY:
+        if (cond->as.unary.op == PLUM_TOK_NOT) {
+            return facts_of(cond->as.unary.operand, !when, out, n);
+        }
+        return n;
+    case PLUM_EXPR_BINARY: {
+        PlumTokenKind op = cond->as.binary.op;
+        const PlumExpr *l = cond->as.binary.left, *r = cond->as.binary.right;
+        if ((op == PLUM_TOK_AND && when) || (op == PLUM_TOK_OR && !when)) {
+            n = facts_of(l, when, out, n);
+            return facts_of(r, when, out, n);
+        }
+        if ((op == PLUM_TOK_BANG_EQ && when) || (op == PLUM_TOK_EQ_EQ && !when)) {
+            if (r->kind == PLUM_EXPR_NONE) {
+                return add_fact(out, n, narrowable(l));
+            }
+            if (l->kind == PLUM_EXPR_NONE) {
+                return add_fact(out, n, narrowable(r));
+            }
+        }
+        return n;
+    }
+    case PLUM_EXPR_IS: {
+        /* `a is none` false, or `a is T` true for a's own T */
+        PlumSymbol *sym = narrowable(cond->as.cast.value);
+        if (sym == NULL) {
+            return n;
+        }
+        /* `a is Dog` for an Animal? shows a is at least not none */
+        bool none = is_none_type(cond->as.cast.type);
+        return none != when ? add_fact(out, n, sym) : n;
+    }
+    default:
+        return n;
+    }
+}
+
+/*
+ * Visit every expression and statement in `e` (or `s`), stopping as soon
+ * as a visit returns true; returns whether one did.
+ */
+typedef struct Walk {
+    bool (*expr)(const PlumExpr *e, void *ctx); /* NULL: none */
+    bool (*stmt)(const PlumStmt *s, void *ctx);
+    void *ctx;
+} Walk;
+
+static bool walk_stmt(const PlumStmt *s, const Walk *w);
+
+static bool walk_expr(const PlumExpr *e, const Walk *w) {
+    if (e == NULL) {
+        return false;
+    }
+    if (w->expr != NULL && w->expr(e, w->ctx)) {
+        return true;
+    }
+    switch (e->kind) {
+    case PLUM_EXPR_INTERP:
+        for (size_t i = 0; i < e->as.interp.count; i++) {
+            const PlumInterpPart *p = &e->as.interp.parts[i];
+            if (walk_expr(p->expr, w) || walk_expr(p->width, w) || walk_expr(p->precision, w)) {
+                return true;
+            }
+        }
+        return false;
+    case PLUM_EXPR_LIST:
+    case PLUM_EXPR_TUPLE:
+        for (size_t i = 0; i < e->as.list.count; i++) {
+            if (walk_expr(e->as.list.items[i], w)) {
+                return true;
+            }
+        }
+        return false;
+    case PLUM_EXPR_MAP:
+        for (size_t i = 0; i < e->as.map.count; i++) {
+            if (walk_expr(e->as.map.entries[i].key, w) ||
+                walk_expr(e->as.map.entries[i].value, w)) {
+                return true;
+            }
+        }
+        return false;
+    case PLUM_EXPR_UNARY:
+        return walk_expr(e->as.unary.operand, w);
+    case PLUM_EXPR_BINARY:
+        return walk_expr(e->as.binary.left, w) || walk_expr(e->as.binary.right, w);
+    case PLUM_EXPR_RANGE:
+        return walk_expr(e->as.range.low, w) || walk_expr(e->as.range.high, w) ||
+               walk_expr(e->as.range.step, w);
+    case PLUM_EXPR_IS:
+    case PLUM_EXPR_AS:
+        return walk_expr(e->as.cast.value, w);
+    case PLUM_EXPR_CALL:
+        if (walk_expr(e->as.call.callee, w)) {
+            return true;
+        }
+        for (size_t i = 0; i < e->as.call.arg_count; i++) {
+            if (walk_expr(e->as.call.args[i].value, w)) {
+                return true;
+            }
+        }
+        return false;
+    case PLUM_EXPR_INDEX:
+        return walk_expr(e->as.index.object, w) || walk_expr(e->as.index.index, w);
+    case PLUM_EXPR_FIELD:
+        return walk_expr(e->as.field.object, w);
+    case PLUM_EXPR_LAMBDA:
+        return walk_expr(e->as.lambda.body, w) || walk_stmt(e->as.lambda.block, w);
+    case PLUM_EXPR_IF:
+        return walk_expr(e->as.if_.cond, w) || walk_expr(e->as.if_.then, w) ||
+               walk_expr(e->as.if_.otherwise, w);
+    case PLUM_EXPR_TRY:
+    case PLUM_EXPR_SPAWN:
+    case PLUM_EXPR_THROW:
+        return walk_expr(e->as.inner, w);
+    case PLUM_EXPR_MATCH:
+        if (walk_expr(e->as.match.subject, w)) {
+            return true;
+        }
+        for (size_t i = 0; i < e->as.match.arm_count; i++) {
+            if (walk_stmt(e->as.match.arms[i].body, w)) {
+                return true;
+            }
+        }
+        return false;
+    default:
+        return false;
+    }
+}
+
+static bool walk_stmt(const PlumStmt *s, const Walk *w) {
+    if (s == NULL) {
+        return false;
+    }
+    if (w->stmt != NULL && w->stmt(s, w->ctx)) {
+        return true;
+    }
+    switch (s->kind) {
+    case PLUM_STMT_EXPR:
+    case PLUM_STMT_THROW:
+    case PLUM_STMT_RETURN:
+        return walk_expr(s->as.expr, w);
+    case PLUM_STMT_DECL:
+        return walk_expr(s->as.decl.value, w);
+    case PLUM_STMT_ASSIGN:
+        return walk_expr(s->as.assign.target, w) || walk_expr(s->as.assign.value, w);
+    case PLUM_STMT_BLOCK:
+        for (size_t i = 0; i < s->as.block.count; i++) {
+            if (walk_stmt(s->as.block.stmts[i], w)) {
+                return true;
+            }
+        }
+        return false;
+    case PLUM_STMT_IF:
+    case PLUM_STMT_IF_PLANT:
+        return walk_expr(s->as.if_.cond, w) || walk_expr(s->as.if_.value, w) ||
+               walk_stmt(s->as.if_.then, w) || walk_stmt(s->as.if_.otherwise, w);
+    case PLUM_STMT_WHILE:
+        return walk_expr(s->as.while_.cond, w) || walk_stmt(s->as.while_.body, w);
+    case PLUM_STMT_FOR:
+        return walk_expr(s->as.for_.iterable, w) || walk_stmt(s->as.for_.body, w);
+    case PLUM_STMT_TRY:
+        if (walk_stmt(s->as.try_.body, w) || walk_stmt(s->as.try_.finally, w)) {
+            return true;
+        }
+        for (size_t i = 0; i < s->as.try_.catch_count; i++) {
+            if (walk_stmt(s->as.try_.catches[i].body, w)) {
+                return true;
+            }
+        }
+        return false;
+    case PLUM_STMT_BRANCH:
+        return walk_stmt(s->as.branch.body, w) || walk_expr(s->as.branch.arrow, w);
+    default:
+        return false;
+    }
+}
+
+static bool assigns_target(const PlumExpr *t, const PlumSymbol *sym) {
+    if (t->kind == PLUM_EXPR_NAME) {
+        return t->symbol == sym;
+    }
+    if (t->kind == PLUM_EXPR_TUPLE) {
+        for (size_t i = 0; i < t->as.list.count; i++) {
+            if (assigns_target(t->as.list.items[i], sym)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool assign_visit(const PlumStmt *s, void *ctx) {
+    return s->kind == PLUM_STMT_ASSIGN && assigns_target(s->as.assign.target, ctx);
+}
+
+/* Whether an assignment to `sym` is written anywhere in `s` or `e`. */
+static bool assigns_stmt(const PlumStmt *s, const PlumSymbol *sym) {
+    Walk w = {NULL, assign_visit, (void *)sym};
+    return walk_stmt(s, &w);
+}
+
+static bool assigns_expr(const PlumExpr *e, const PlumSymbol *sym) {
+    Walk w = {NULL, assign_visit, (void *)sym};
+    return walk_expr(e, &w);
+}
+
+/* A region of code a narrowing covers: a statement, an expression, or
+ * the statements of a block from one on. */
+typedef struct Region {
+    const PlumStmt *stmt;
+    const PlumExpr *expr;
+    PlumStmt *const *stmts;
+    size_t count;
+} Region;
+
+static bool assigns_region(const Region *r, const PlumSymbol *sym) {
+    if (assigns_stmt(r->stmt, sym) || assigns_expr(r->expr, sym)) {
+        return true;
+    }
+    for (size_t i = 0; i < r->count; i++) {
+        if (assigns_stmt(r->stmts[i], sym)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Give each fact's name its narrowed type for `region`, unless the region
+ * assigns it; the old types go into `saved`, for unnarrow(). */
+static size_t narrow(Checker *c, const Fact *facts, size_t n, const Region *region, Fact *saved) {
+    size_t k = 0;
+    for (size_t i = 0; i < n; i++) {
+        PlumSymbol *sym = facts[i].sym;
+        if (sym->ty == NULL || sym->ty->kind != PLUM_TY_OPTIONAL || assigns_region(region, sym) ||
+            c->narrowed_count >= sizeof c->narrowed / sizeof c->narrowed[0]) {
+            continue; /* already narrowed by an earlier fact, or changed in the region */
+        }
+        saved[k].sym = sym;
+        saved[k].ty = sym->ty;
+        k++;
+        c->narrowed[c->narrowed_count].sym = sym;
+        c->narrowed[c->narrowed_count].declared = sym->ty;
+        c->narrowed_count++;
+        sym->ty = facts[i].ty;
+    }
+    return k;
+}
+
+static void unnarrow(Checker *c, const Fact *saved, size_t k) {
+    while (k > 0) {
+        k--;
+        saved[k].sym->ty = saved[k].ty;
+        c->narrowed_count--;
+    }
+}
+
+/* Whether `e` names a variable a condition narrowed, or is a ?. chain
+ * from one: code written before narrowing, `a?.b ?? ""`, stays valid. */
+static bool is_narrowed(const Checker *c, const PlumExpr *e) {
+    for (;;) {
+        if (e->kind == PLUM_EXPR_FIELD) {
+            e = e->as.field.object;
+        } else if (e->kind == PLUM_EXPR_CALL) {
+            e = e->as.call.callee;
+        } else if (e->kind == PLUM_EXPR_INDEX) {
+            e = e->as.index.object;
+        } else {
+            break;
+        }
+    }
+    if (e->kind != PLUM_EXPR_NAME || e->symbol == NULL) {
+        return false;
+    }
+    for (size_t i = 0; i < c->narrowed_count; i++) {
+        if (c->narrowed[i].sym == e->symbol && e->symbol->ty != c->narrowed[i].declared) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*
+ * A function or lambda may run after the code around it has changed a
+ * variable, so inside one a narrowed `plant` has its declared type again
+ * (parameters, constants and other names that never change keep theirs).
+ * Call it again to swap back.
+ */
+static void swap_narrowed_vars(Checker *c) {
+    for (size_t i = 0; i < c->narrowed_count; i++) {
+        PlumSymbol *sym = c->narrowed[i].sym;
+        if (sym->kind == PLUM_SYM_VAR) {
+            PlumTy *t = sym->ty;
+            sym->ty = c->narrowed[i].declared;
+            c->narrowed[i].declared = t;
+        }
+    }
+}
+
+/* Whether running `s` never reaches the statement after it. */
+static bool leaves(const PlumStmt *s) {
+    if (s == NULL) {
+        return false;
+    }
+    switch (s->kind) {
+    case PLUM_STMT_RETURN:
+    case PLUM_STMT_THROW:
+    case PLUM_STMT_BREAK:
+    case PLUM_STMT_CONTINUE:
+        return true;
+    case PLUM_STMT_BLOCK:
+        return s->as.block.count > 0 && leaves(s->as.block.stmts[s->as.block.count - 1]);
+    case PLUM_STMT_IF:
+    case PLUM_STMT_IF_PLANT:
+        return leaves(s->as.if_.then) && leaves(s->as.if_.otherwise);
+    case PLUM_STMT_EXPR: {
+        const PlumExpr *e = s->as.expr;
+        if (e->kind == PLUM_EXPR_THROW) {
+            return true;
+        }
+        return e->kind == PLUM_EXPR_CALL && e->as.call.callee->kind == PLUM_EXPR_NAME &&
+               e->as.call.callee->symbol != NULL &&
+               e->as.call.callee->symbol->kind == PLUM_SYM_BUILTIN_FUNC &&
+               strcmp(e->as.call.callee->as.name, "exit") == 0;
+    }
+    default:
+        return false;
+    }
+}
+
+/* Check `s` with what `cond` proves when it is `when`. */
+static void check_stmt_narrowed(Checker *c, const PlumExpr *cond, bool when, PlumStmt *s) {
+    Fact facts[MAX_FACTS], saved[MAX_FACTS];
+    size_t n = facts_of(cond, when, facts, 0);
+    Region region = {s, NULL, NULL, 0};
+    size_t k = narrow(c, facts, n, &region, saved);
+    check_stmt(c, s);
+    unnarrow(c, saved, k);
+}
+
+static PlumTy *check_expr_narrowed(Checker *c, const PlumExpr *cond, bool when, PlumExpr *e,
+                                   PlumTy *expected) {
+    Fact facts[MAX_FACTS], saved[MAX_FACTS];
+    size_t n = facts_of(cond, when, facts, 0);
+    Region region = {NULL, e, NULL, 0};
+    size_t k = narrow(c, facts, n, &region, saved);
+    PlumTy *t = check_expr(c, e, expected);
+    unnarrow(c, saved, k);
+    return t;
+}
+
 static PlumTy *check_binary(Checker *c, PlumExpr *e) {
     PlumTokenKind op = e->as.binary.op;
     if (op == PLUM_TOK_AND || op == PLUM_TOK_OR) {
         const char *where = op == PLUM_TOK_AND ? "each side of 'and'" : "each side of 'or'";
         expect_bool(c, e->as.binary.left, where);
+        /* `a != none and a > 0`, `a == none or a > 0`: the right side runs
+         * only when the left is good (and) or bad (or) */
+        Fact facts[MAX_FACTS], saved[MAX_FACTS];
+        size_t n = facts_of(e->as.binary.left, op == PLUM_TOK_AND, facts, 0);
+        Region region = {NULL, e->as.binary.right, NULL, 0};
+        size_t k = narrow(c, facts, n, &region, saved);
         expect_bool(c, e->as.binary.right, where);
+        unnarrow(c, saved, k);
         return c->t.boolean;
     }
     if (op == PLUM_TOK_QUESTION_QUESTION) {
         PlumTy *l = check_expr(c, e->as.binary.left, NULL);
         if (plum_ty_is_loose(l)) {
             return check_expr(c, e->as.binary.right, NULL);
+        }
+        if (l->kind != PLUM_TY_OPTIONAL && is_narrowed(c, e->as.binary.left)) {
+            check_expr(c, e->as.binary.right, l);
+            return l; /* a ?? 0 where a condition showed a isn't none */
         }
         if (l->kind != PLUM_TY_OPTIONAL) {
             char a[TYBUF];
@@ -1852,6 +2274,11 @@ static PlumTy *check_binary(Checker *c, PlumExpr *e) {
         c->range_ok = e->as.binary.right; /* x in 0..10 */
     }
     PlumTy *r = check_expr(c, e->as.binary.right, NULL);
+    if ((op == PLUM_TOK_EQ_EQ || op == PLUM_TOK_BANG_EQ) &&
+        ((r->kind == PLUM_TY_NONE && is_narrowed(c, e->as.binary.left)) ||
+         (l->kind == PLUM_TY_NONE && is_narrowed(c, e->as.binary.right)))) {
+        return c->t.boolean; /* a != none again, where a condition showed it */
+    }
     return binary_type(c, op, l, r, e->span);
 }
 
@@ -2221,7 +2648,16 @@ static PlumTy *check_index(Checker *c, PlumExpr *e) {
 
 static void check_function(Checker *c, PlumBranch *b, PlumTy *sig, PlumSymbol *self_tree);
 
+static PlumTy *check_lambda_body(Checker *c, PlumExpr *e, PlumTy *expected);
+
 static PlumTy *check_lambda(Checker *c, PlumExpr *e, PlumTy *expected) {
+    swap_narrowed_vars(c);
+    PlumTy *t = check_lambda_body(c, e, expected);
+    swap_narrowed_vars(c);
+    return t;
+}
+
+static PlumTy *check_lambda_body(Checker *c, PlumExpr *e, PlumTy *expected) {
     size_t n = e->as.lambda.param_count;
     PlumTy *f = plum_ty_new(&c->t, PLUM_TY_FUNC);
     f->as.func.params = plum_arena_alloc_zeroed(c->arena, (n ? n : 1) * sizeof(PlumTyParam));
@@ -2292,11 +2728,11 @@ static PlumTy *check_lambda(Checker *c, PlumExpr *e, PlumTy *expected) {
 
 static PlumTy *check_if_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
     expect_bool(c, e->as.if_.cond, "the condition of 'if'");
-    PlumTy *a = check_expr(c, e->as.if_.then, expected);
+    PlumTy *a = check_expr_narrowed(c, e->as.if_.cond, true, e->as.if_.then, expected);
     if (e->as.if_.otherwise == NULL) {
         return c->t.error; /* reported by the parser */
     }
-    PlumTy *b = check_expr(c, e->as.if_.otherwise, expected);
+    PlumTy *b = check_expr_narrowed(c, e->as.if_.cond, false, e->as.if_.otherwise, expected);
     PlumTy *u = unify(c, a, b);
     if (u == NULL) {
         char x[TYBUF], y[TYBUF];
@@ -2527,6 +2963,52 @@ static bool not_a_value(Checker *c, const PlumExpr *e) {
     }
 }
 
+/*
+ * `x is T` (spec 4.9): for an optional x, whether it is none (`x is none`)
+ * or holds a value (`x is T`, its own T); for a trait or tree value, and
+ * an optional one, whether its object's tree is or extends T, or has the
+ * trait T. Anything else always gives the same answer: E0434.
+ */
+static void check_is(Checker *c, PlumExpr *e) {
+    PlumTy *vt = check_expr(c, e->as.cast.value, NULL);
+    PlumTy *target = from_syntax(c, e->as.cast.type);
+    if (plum_ty_is_loose(vt) || plum_ty_is_loose(target)) {
+        return;
+    }
+    char a[TYBUF], b[TYBUF];
+    bool object = target->kind == PLUM_TY_TREE || target->kind == PLUM_TY_TRAIT;
+    if (vt->kind == PLUM_TY_OPTIONAL) {
+        PlumTy *inner = vt->as.elem;
+        if (target->kind == PLUM_TY_NONE || plum_ty_equal(target, inner) ||
+            (object && (inner->kind == PLUM_TY_TREE || inner->kind == PLUM_TY_TRAIT))) {
+            return;
+        }
+        char d[TYBUF];
+        plum_diag_error(c->diags, e->span, "E0434",
+                        "%s holds %s or none, never %s, so this is always bad; ask 'is none' "
+                        "or 'is %s'",
+                        tx(vt, a), tx(inner, b), tx(target, d), tx(inner, b));
+        return;
+    }
+    if (object && (vt->kind == PLUM_TY_TREE || vt->kind == PLUM_TY_TRAIT)) {
+        return;
+    }
+    if (target->kind == PLUM_TY_NONE) {
+        plum_diag_error(c->diags, e->span, "E0434",
+                        "this is %s, which is never none, so 'is none' is always bad; only an "
+                        "optional type like %s? can be none",
+                        tx(vt, a), tx(vt, b));
+        return;
+    }
+    if (vt->kind == PLUM_TY_JSON || vt->kind == PLUM_TY_UNKNOWN) {
+        return; /* left to the compiler */
+    }
+    plum_diag_error(c->diags, e->span, "E0434",
+                    "this is always %s, so 'is %s' always gives the same answer; 'is' tests "
+                    "an optional, trait or tree value",
+                    tx(vt, a), tx(target, b));
+}
+
 static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
     PlumTy *t = c->t.error;
     char a[TYBUF];
@@ -2654,8 +3136,7 @@ static PlumTy *check_expr(Checker *c, PlumExpr *e, PlumTy *expected) {
         break;
     }
     case PLUM_EXPR_IS:
-        check_expr(c, e->as.cast.value, NULL);
-        from_syntax(c, e->as.cast.type);
+        check_is(c, e);
         t = c->t.boolean;
         break;
     case PLUM_EXPR_AS: {
@@ -3159,6 +3640,113 @@ static void check_catch_type(Checker *c, const PlumCatch *cat) {
     }
 }
 
+/*
+ * W0403: a function that changes a list, map or set parameter in place,
+ * `xs.push(1)` or `xs[0] = 1`, and never reads it otherwise, changes its
+ * own copy for nothing (spec 6.3): the caller's value stays as it was.
+ */
+typedef struct ParamUse {
+    const PlumSymbol *param;
+    size_t names;   /* every mention */
+    size_t changes; /* the ones that change it in place */
+    const PlumStmt *sites[8];
+    size_t site_count;
+} ParamUse;
+
+/* The name under `xs[i][j]`, if it is `param`. */
+static bool based_on(const PlumExpr *e, const PlumSymbol *param) {
+    while (e->kind == PLUM_EXPR_INDEX) {
+        e = e->as.index.object;
+    }
+    return e->kind == PLUM_EXPR_NAME && e->symbol == param;
+}
+
+static bool param_name_visit(const PlumExpr *e, void *ctx) {
+    ParamUse *u = ctx;
+    if (e->kind == PLUM_EXPR_NAME && e->symbol == u->param) {
+        u->names++;
+    }
+    return false;
+}
+
+static bool param_change_visit(const PlumStmt *s, void *ctx) {
+    ParamUse *u = ctx;
+    char why[160];
+    bool change =
+        (s->kind == PLUM_STMT_ASSIGN && s->as.assign.target->kind == PLUM_EXPR_INDEX &&
+         based_on(s->as.assign.target, u->param)) ||
+        (s->kind == PLUM_STMT_EXPR && in_place_reason(s->as.expr, why, sizeof why) != NULL &&
+         based_on(s->as.expr->as.call.callee->as.field.object, u->param));
+    if (change) {
+        u->changes++;
+        if (u->site_count < sizeof u->sites / sizeof u->sites[0]) {
+            u->sites[u->site_count++] = s;
+        }
+    }
+    return false;
+}
+
+static void warn_param_changes(Checker *c, const PlumBranch *b) {
+    for (size_t i = 0; i < b->param_count; i++) {
+        const PlumSymbol *param = b->params[i].symbol;
+        if (param == NULL || param->ty == NULL) {
+            continue;
+        }
+        const char *what = param->ty->kind == PLUM_TY_LIST  ? "list"
+                           : param->ty->kind == PLUM_TY_MAP ? "map"
+                           : param->ty->kind == PLUM_TY_SET ? "set"
+                                                            : NULL;
+        if (what == NULL) {
+            continue;
+        }
+        ParamUse u = {param, 0, 0, {NULL}, 0};
+        Walk w = {param_name_visit, param_change_visit, &u};
+        walk_stmt(b->body, &w);
+        walk_expr(b->arrow, &w);
+        if (u.changes == 0 || u.names > u.changes) {
+            continue; /* read afterwards (returned, say): the copy is used */
+        }
+        for (size_t k = 0; k < u.site_count; k++) {
+            const PlumStmt *s = u.sites[k];
+            const PlumExpr *at = s->kind == PLUM_STMT_ASSIGN ? s->as.assign.target : s->as.expr;
+            plum_diag_warning(c->diags, at->span, "W0403",
+                              "this changes the function's own copy of the parameter '%s', "
+                              "never the caller's %s, and the copy isn't used after; return "
+                              "the changed %s instead",
+                              param->name, what, what);
+        }
+    }
+}
+
+/*
+ * Statements in order. After `if a == none { return }`, a is not none
+ * for the rest of them (spec 3.3).
+ */
+static void check_stmts(Checker *c, PlumStmt *const *stmts, size_t count) {
+    Fact saved[64];
+    size_t k = 0;
+    for (size_t i = 0; i < count; i++) {
+        PlumStmt *s = stmts[i];
+        check_stmt(c, s);
+        if (s->kind != PLUM_STMT_IF || i + 1 == count) {
+            continue;
+        }
+        bool then_leaves = leaves(s->as.if_.then);
+        bool else_leaves = s->as.if_.otherwise != NULL && leaves(s->as.if_.otherwise);
+        if (then_leaves == else_leaves) {
+            continue;
+        }
+        Fact facts[MAX_FACTS];
+        size_t n = facts_of(s->as.if_.cond, !then_leaves, facts, 0);
+        if (n > 64 - k) {
+            n = 64 - k;
+        }
+        Region rest = {NULL, NULL, stmts + i + 1, count - i - 1};
+        k += narrow(c, facts, n, &rest, saved + k);
+    }
+    unnarrow(c, saved, k);
+}
+
 static void check_stmt(Checker *c, PlumStmt *s) {
     switch (s->kind) {
     case PLUM_STMT_EXPR:
@@ -3175,15 +3763,13 @@ static void check_stmt(Checker *c, PlumStmt *s) {
         check_assign(c, s);
         break;
     case PLUM_STMT_BLOCK:
-        for (size_t i = 0; i < s->as.block.count; i++) {
-            check_stmt(c, s->as.block.stmts[i]);
-        }
+        check_stmts(c, s->as.block.stmts, s->as.block.count);
         break;
     case PLUM_STMT_IF:
         expect_bool(c, s->as.if_.cond, "the condition of 'if'");
-        check_stmt(c, s->as.if_.then);
+        check_stmt_narrowed(c, s->as.if_.cond, true, s->as.if_.then);
         if (s->as.if_.otherwise != NULL) {
-            check_stmt(c, s->as.if_.otherwise);
+            check_stmt_narrowed(c, s->as.if_.cond, false, s->as.if_.otherwise);
         }
         break;
     case PLUM_STMT_IF_PLANT: {
@@ -3191,6 +3777,8 @@ static void check_stmt(Checker *c, PlumStmt *s) {
         PlumTy *inner = c->t.error;
         if (t->kind == PLUM_TY_OPTIONAL) {
             inner = t->as.elem;
+        } else if (is_narrowed(c, s->as.if_.value)) {
+            inner = t; /* a condition already showed it isn't none */
         } else if (!plum_ty_is_loose(t)) {
             char a[TYBUF];
             plum_diag_error(c->diags, s->as.if_.value->span, "E0408",
@@ -3239,7 +3827,9 @@ static void check_stmt(Checker *c, PlumStmt *s) {
             if (s->symbol != NULL) {
                 s->symbol->ty = sig;
             }
+            swap_narrowed_vars(c);
             check_function(c, &s->as.branch, sig, NULL);
+            swap_narrowed_vars(c);
         }
         break; /* module functions are checked after the top level */
     case PLUM_STMT_TREE:
@@ -3281,6 +3871,7 @@ static void check_function(Checker *c, PlumBranch *b, PlumTy *sig, PlumSymbol *s
     } else if (b->body != NULL) {
         check_stmt(c, b->body);
     }
+    warn_param_changes(c, b);
     c->result = outer_result;
     c->returns = outer_returns;
     c->self_tree = outer_self;
@@ -3702,9 +4293,7 @@ static void typecheck(const PlumProgram *program, PlumArena *arena, PlumInterner
         }
     }
     /* 2. The top level, in order, giving module variables their types. */
-    for (size_t i = 0; i < program->count; i++) {
-        check_stmt(&c, program->stmts[i]);
-    }
+    check_stmts(&c, program->stmts, program->count);
     /* 3. Function and method bodies, and field defaults. */
     for (size_t i = 0; i < program->count; i++) {
         PlumStmt *s = program->stmts[i];

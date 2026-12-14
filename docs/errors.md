@@ -899,6 +899,21 @@ plant size = len                       # error
 plant size = (s: str) => len(s)        # fix
 ```
 
+### E0434
+
+An `is` test that gives the same answer every time (spec 4.9). On an
+optional `T?`, `is` asks `is none` or `is T`; on a trait or tree value, it
+asks about the object's tree. A value that is never none can't be `none`,
+and an `int` is always an `int`.
+
+```plum
+plant n: int? = find(xs)
+if n is str { }        # error: an int? never holds a str
+if n is int { }        # fix: n holds a value
+plant k = 3
+if k is none { }       # error: k is an int, never none
+```
+
 ## Control flow
 
 ### E0501
@@ -963,6 +978,23 @@ its step is negative (spec 4.11).
 for n in 99..0 { }                # warning: never runs
 for n in 99..0 step -1 { }        # fix: 99 down to 1
 for n in 99..=0 step -1 { }       # or 99 down to 0
+```
+
+### W0403
+
+A function changes a list, map or set parameter in place and never reads
+it otherwise. Parameters are values (spec 6.3): the function changes its
+own copy, the caller's list stays as it was, and the change is lost.
+
+```plum
+branch add_one(xs: list[int]) {
+    xs.push(1)                        # warning: the caller's list is unchanged
+}
+
+branch add_one(xs: list[int]) -> list[int] {
+    xs.push(1)                        # fix: return the changed copy
+    return xs
+}
 ```
 
 ### W0501
