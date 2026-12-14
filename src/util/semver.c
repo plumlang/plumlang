@@ -61,18 +61,18 @@ static bool parse_identifiers(const char **s, const char *end, bool numeric_rule
 /*
  * One to three numbers, and with `full` (only after all three) a
  * prerelease and build. Returns how many numbers, or 0 if the text isn't
- * that.
+ * that. A '.' always leads to another number: "1.2.3." is refused (#354).
  */
 static int parse_partial(const char *text, const char *end, bool full, PlumVersion *out) {
     uint32_t parts[3] = {0, 0, 0};
     int n = 0;
     const char *p = text;
-    while (n < 3) {
+    for (;;) {
         if (!parse_number(&p, end, &parts[n])) {
             return 0;
         }
         n++;
-        if (p >= end || *p != '.') {
+        if (n == 3 || p >= end || *p != '.') {
             break;
         }
         p++;

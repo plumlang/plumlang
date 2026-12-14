@@ -1,0 +1,19 @@
+        1.2.3. bad
+   1.2.3.-beta bad
+  1.2.3.+build bad
+        0.0.0. bad
+          1.2. bad
+            1. bad
+             . bad
+        1.2.3. bad
+       ^1.2.3. bad
+       ~1.2.3. bad
+       =1.2.3. bad
+      >=1.2.3. bad
+  =1.2.3.-beta bad
+         1.2.3 good
+   ^1.2.3-beta good
+semver.parse: "1.2.3." isn't a version; write MAJOR.MINOR.PATCH, like "1.4.2" or "2.0.0-beta.1"
+semver.compare: "1.2.3." isn't a version; write MAJOR.MINOR.PATCH, like "1.4.2" or "2.0.0-beta.1"
+semver.satisfies: "^1.2.3." isn't a version range; use ^1.2, ~1.2.3, =1.2.3, >=1.2 or *
+semver.satisfies: "1.2.3." isn't a version; write MAJOR.MINOR.PATCH, like "1.4.2" or "2.0.0-beta.1"

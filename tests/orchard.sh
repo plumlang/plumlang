@@ -265,6 +265,10 @@ manifest() {
     printf '%b' "$2" >plum.toml
     check "$1" 3 "$3" err -- run .
 }
+# a '.' after the last number is no version (#354)
+manifest "a version and a dot" '[package]\nname = "x1"\nversion = "1.0.0."\nentry = "lib.plum"\n' "plum.toml:3:11: error\[E0906\]"
+manifest "a range and a dot"   '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "lib.plum"\n[dependencies]\ncolors = "1.2.3."\n' "E0907"
+manifest "a plum and a dot"    '[package]\nname = "x1"\nversion = "1.0.0"\nentry = "lib.plum"\nplum = ">=1.2.3."\n' "E0907"
 manifest "a number"         '[package]\nname = "x1"\nversion = 1\n' "plum.toml:3:11: error\[E0901\]"
 manifest "a key twice"      '[package]\nname = "x1"\nname = "x2"\n' "plum.toml:3:1: error\[E0902\]"
 manifest "an unknown key"   '[package]\nnmae = "x1"\nname = "x1"\nversion = "1.0.0"\nentry = "lib.plum"\n' "E0903.*'nmae'"
