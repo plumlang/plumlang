@@ -1,0 +1,11 @@
+# A foreign function takes and gives only what C can: int, float, bool,
+# str, str?, Pointer and Pointer?, at most 4 of them, without defaults.
+foreign "./plumffi" {
+    branch takes_list(xs: list[int]) -> int
+    branch takes_int_optional(x: int?) -> int
+    branch gives_map() -> map[str, int]
+    branch gives_byte() -> byte
+    branch too_many(a: int, b: int, c: int, d: int, e: int) -> int
+    branch with_default(a: int = 1) -> int
+    branch fine(a: int, b: float, c: bool, d: str?) -> Pointer?
+}

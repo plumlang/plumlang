@@ -75,6 +75,7 @@ static void print_help(FILE *out) {
           "  plum run <file> [args...]   Run a Plumlang program (`-`: from standard input)\n"
           "    --check-leaks             ...and report objects left alive in cycles\n"
           "    --mem-stats               ...and print how much memory it used\n"
+          "    --allow-ffi               ...and let its foreign functions call C (docs/ffi.md)\n"
           "  plum <file.plum> [args...]  Same as `plum run`\n"
           "  plum check <file>           Report every error without running\n"
           "  plum fmt <paths...>         Format files, and the .plum files in directories\n"
@@ -84,6 +85,7 @@ static void print_help(FILE *out) {
           "    --filter TEXT             ...only those whose name contains TEXT\n"
           "    --json                    ...and report as JSON\n"
           "    --coverage[=lcov FILE]    ...and show which lines of your code ran (LCOV to FILE)\n"
+          "    --allow-ffi               ...and let foreign functions call C (docs/ffi.md)\n"
           "  plum doc [package | file]   API docs from ## comments, as HTML in doc/ (docs/doc.md)\n"
           "    --format md|json          ...as Markdown pages, or one JSON file\n"
           "    --out DIR                 ...into DIR (json: - for standard output)\n"
@@ -144,10 +146,13 @@ static int cmd_run(int argc, char **argv) {
             options.check_leaks = true;
         } else if (strcmp(argv[0], "--mem-stats") == 0) {
             options.mem_stats = true;
+        } else if (strcmp(argv[0], "--allow-ffi") == 0) {
+            options.allow_ffi = true;
         } else {
             fprintf(stderr,
                     "plum: error: unknown option '%s'\n"
-                    "  hint: plum run [--check-leaks] [--mem-stats] hello.plum [args...]\n",
+                    "  hint: plum run [--check-leaks] [--mem-stats] [--allow-ffi] hello.plum "
+                    "[args...]\n",
                     argv[0]);
             return PLUM_EXIT_USAGE;
         }

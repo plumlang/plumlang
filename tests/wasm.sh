@@ -35,11 +35,11 @@ mkdir "$work/blocks" "$work/wasm"
 
 # Can this program run the same in the browser? Not with the network,
 # files, commands (os, process), SQLite (not in the browser build),
-# packages, imports of other files or the clock
+# packages, imports of other files, C (foreign functions) or the clock
 # (sleeping is limited there), nor a golden test run some other way.
 portable() {
     [ ! -f "$(dirname "$1")/plum.toml" ] &&
-        ! grep -Eq '^seed (fs|net|http|tls|os|process|websocket|sqlite)([. ]|$)|^seed \.|^# (command|module|pending|ignore):' "$1"
+        ! grep -Eq '^seed (fs|net|http|tls|os|process|websocket|sqlite)([. ]|$)|^seed \.|^foreign "|^# (command|module|pending|ignore):' "$1"
 }
 
 list="$work/list"

@@ -1,0 +1,5 @@
+tests/lang/ffi/error_ffi_top_level.plum:3:5: error[E0801]: a foreign block goes at the top level of a file, not inside a function or a block
+3 |     foreign "libm.so.6" {
+  |     ^~~~~~~
+1 error
+For more about this error, run `plum explain E0801`.

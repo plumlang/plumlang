@@ -1,0 +1,35 @@
+# command: run --allow-ffi
+# What goes wrong at the border with C is an error the program can catch.
+foreign "./plumffi" {
+    branch plum_no_such_function() -> int
+    branch plum_nothing() -> str
+    branch plum_null() -> Pointer
+    branch plum_length(s: str?) -> int
+}
+
+# a function the library doesn't have
+try {
+    plum_no_such_function()
+} catch e: IOError {
+    drop(e.message)
+}
+
+# NULL where the declaration promised a value
+try {
+    drop(plum_nothing())
+} catch e: ValueError {
+    drop(e.message)
+}
+try {
+    drop(plum_null())
+} catch e: ValueError {
+    drop(e.message)
+}
+
+# text with a zero byte, which C would see cut short
+try {
+    drop(plum_length("ab\u{0}cd"))
+} catch e: ValueError {
+    drop(e.message)
+}
+drop(plum_length("abcd"))

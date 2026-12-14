@@ -79,6 +79,11 @@ static void test_run(void) {
     CHECK(run("seed fs\ndrop(fs.read(\"/etc/hostname\"))\n", NULL, out, err, sizeof out) == 1);
     CHECK(strstr(err, "sandbox") != NULL);
 
+    /* Nor C: a foreign function is refused before anything is loaded. */
+    CHECK(run("foreign \"libc.so.6\" {\n    branch abs(x: int) -> int\n}\ndrop(abs(-1))\n", NULL,
+              out, err, sizeof out) == 1);
+    CHECK(strstr(err, "abs() calls C, which isn't allowed in this run (sandbox)") != NULL);
+
     /* Sleeping is allowed, up to the limit, and tasks take turns. */
     CHECK(run("seed time\ntime.sleep(0.01)\ndrop(\"woke\")\n", NULL, out, err, sizeof out) == 0);
     CHECK_STR(out, "woke\n");

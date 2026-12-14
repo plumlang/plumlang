@@ -1,0 +1,6 @@
+# A foreign block goes at the top level of a file.
+branch setup() {
+    foreign "libm.so.6" {
+        branch cos(x: float) -> float
+    }
+}

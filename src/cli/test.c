@@ -2,7 +2,7 @@
 /*
  * The `plum test` command (spec 14.3, docs/test.md):
  *
- *   plum test [paths...] [--filter TEXT] [--json] [--coverage[=lcov FILE]]
+ *   plum test [paths...] [--filter TEXT] [--json] [--coverage[=lcov FILE]] [--allow-ffi]
  *
  * A test file is a file whose name ends in _test.plum (directories are
  * searched for them; a file named on the command line is a test file
@@ -68,6 +68,7 @@ typedef struct TestRun {
     int status;
     bool first_json; /* nothing written into "tests" yet */
     Strings broken_files;
+    bool allow_ffi;   /* --allow-ffi: foreign functions may call C (docs/ffi.md) */
     bool coverage;    /* --coverage */
     const char *lcov; /* --coverage=lcov FILE: write it there */
     PLUM_ARRAY(CoverFile) cover;
@@ -473,6 +474,7 @@ static void run_test(TestRun *run, const char *path, const char *text, size_t le
         PlumRunOptions options = {0};
         options.argc = 1;
         options.argv = argv;
+        options.allow_ffi = run->allow_ffi;
         uint64_t *hits = NULL;
         if (run->coverage && compiled.probe_count > 0) {
             hits = plum_alloc_zeroed(compiled.probe_count, sizeof *hits);
@@ -878,7 +880,7 @@ static int usage(const char *problem, const char *arg) {
     fprintf(stderr,
             "plum: error: %s '%s'\n"
             "  hint: plum test [files or directories...] [--filter TEXT] [--json] "
-            "[--coverage[=lcov FILE]]\n",
+            "[--coverage[=lcov FILE]] [--allow-ffi]\n",
             problem, arg);
     return EXIT_USAGE;
 }
@@ -899,6 +901,8 @@ int plum_test_command(int argc, char **argv) {
             run.filter = argv[++i];
         } else if (strncmp(a, "--filter=", 9) == 0) {
             run.filter = a + 9;
+        } else if (strcmp(a, "--allow-ffi") == 0) {
+            run.allow_ffi = true;
         } else if (strcmp(a, "--coverage") == 0) {
             run.coverage = true;
         } else if (strcmp(a, "--coverage=lcov") == 0) {

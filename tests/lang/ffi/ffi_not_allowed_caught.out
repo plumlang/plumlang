@@ -1,0 +1,2 @@
+-1
+plum_add() is a foreign function, in C, and C code runs only when it is allowed: plum run --allow-ffi (docs/ffi.md)

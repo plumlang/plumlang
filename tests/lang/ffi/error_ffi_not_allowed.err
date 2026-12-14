@@ -1,0 +1,3 @@
+tests/lang/ffi/error_ffi_not_allowed.plum:4: IOError: plum_add() is a foreign function, in C, and C code runs only when it is allowed: plum run --allow-ffi (docs/ffi.md)
+  in plum_add, line 4
+  in <main>, line 8
