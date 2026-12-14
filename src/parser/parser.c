@@ -1109,7 +1109,17 @@ static PlumExpr *parse_prec_in(PlumParser *p, int min_prec) {
                 left = e;
                 continue;
             }
-            PlumExpr *index = plum_parse_expr(p);
+            PlumExpr *index;
+            if (check(p, PLUM_TOK_DOT_DOT) || check(p, PLUM_TOK_DOT_DOT_EQ)) {
+                /* xs[..3]: a slice from the start */
+                const PlumToken *dots = advance(p);
+                PlumExpr *high = parse_prec(p, PREC_RANGE + 1);
+                index = new_expr(p, PLUM_EXPR_RANGE, join(dots->span, high->span));
+                index->as.range.high = high;
+                index->as.range.inclusive = dots->kind == PLUM_TOK_DOT_DOT_EQ;
+            } else {
+                index = plum_parse_expr(p);
+            }
             expect(p, PLUM_TOK_RBRACKET, "']'");
             PlumExpr *e = new_expr(p, PLUM_EXPR_INDEX, join(left->span, previous(p)->span));
             e->as.index.object = left;
@@ -1149,6 +1159,14 @@ static PlumExpr *parse_prec_in(PlumParser *p, int min_prec) {
         }
         case PLUM_TOK_DOT_DOT:
         case PLUM_TOK_DOT_DOT_EQ: {
+            if (op->kind == PLUM_TOK_DOT_DOT && check(p, PLUM_TOK_RBRACKET)) {
+                /* xs[1..]: a slice to the end; the checker allows it only
+                 * as a slice */
+                PlumExpr *e = new_expr(p, PLUM_EXPR_RANGE, join(left->span, op->span));
+                e->as.range.low = left;
+                left = e;
+                continue;
+            }
             PlumExpr *high = parse_prec(p, prec + 1);
             PlumExpr *e = new_expr(p, PLUM_EXPR_RANGE, join(left->span, high->span));
             e->as.range.low = left;
@@ -1815,7 +1833,14 @@ static PlumStmt *parse_stmt_in(PlumParser *p) {
     case PLUM_TOK_WHILE: {
         advance(p);
         s = new_stmt(p, PLUM_STMT_WHILE, tok->span);
-        s->as.while_.cond = plum_parse_expr(p);
+        if (match(p, PLUM_TOK_PLANT)) {
+            /* while plant name = optional { }: until it is none */
+            s->as.while_.name = expect_name(p, "a name after 'while plant'");
+            expect(p, PLUM_TOK_EQ, "'=' and the optional value to unwrap");
+            s->as.while_.value = plum_parse_expr(p);
+        } else {
+            s->as.while_.cond = plum_parse_expr(p);
+        }
         s->as.while_.body = parse_block(p);
         return finish(p, s);
     }

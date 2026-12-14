@@ -144,7 +144,7 @@
     X(INDEX_LIST_L, 1, "local [a][index] for a list in a local, which isn't pushed or counted")    \
     X(INDEX_LIST_LL, 2, "local [a][local [b]] for a list and an int in locals, nothing counted")   \
     X(LEN_L, 1, "len() of the str, list, map or set in local [a], which isn't pushed or counted")  \
-    X(SLICE, 1, "list or str [low..high] (..= if [a]) as a new one")                               \
+    X(SLICE, 1, "list or str [low..high] as a new one: ..= if [a] & 1, to the end if [a] & 2")     \
     X(CONTAINS, 0, "item in collection")                                                           \
     X(CONCAT_LIST, 0, "a + b for lists")                                                           \
     X(METHOD, 2, "call method [a] with [b] arguments on the value under them")                     \

@@ -1,0 +1,2 @@
+set(["a"]) set([3]) set([]) set([]) 0 set[bool]
+set([(1, "a")])

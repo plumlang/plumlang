@@ -1,0 +1,15 @@
+# A line that starts with `.name` or `?.name` continues the line before it:
+# a method chain over several lines (spec 2.3, #276).
+plant xs = [1, 2, 3, 4]
+plant total = xs
+    .map((x) => x * 2)
+    # comments and blank lines may come between the links
+
+    .filter((x) => x > 2)
+    .sum()
+drop(total)
+plant name: str? = "plum"
+drop(name
+    ?.upper())
+plant n = 3
+drop(n, 0.5, xs[1..])

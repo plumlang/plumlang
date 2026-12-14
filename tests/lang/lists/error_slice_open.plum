@@ -1,0 +1,4 @@
+# Only a slice can leave out an end of its range (E0418).
+plant xs = [1, 2, 3]
+drop([1..])
+drop(2 in xs[1..])

@@ -1,0 +1,5 @@
+# set() needs a type from context, or set[T]() (E0409); a set holds
+# values that can be keys (E0414).
+plant s = set()
+plant t = set[list[int]]()
+plant u = set[int]([1])

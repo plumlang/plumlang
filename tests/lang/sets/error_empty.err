@@ -1,0 +1,10 @@
+tests/lang/sets/error_empty.plum:3:11: error[E0409]: can't tell what this empty set holds; give the type, like 'plant s: set[int] = set()', or write set[int]()
+3 | plant s = set()
+  |           ^~~~~
+tests/lang/sets/error_empty.plum:4:15: error[E0414]: a set can't hold list[int]; its items are int, str, bool, byte, a kind, or a tuple of them
+4 | plant t = set[list[int]]()
+  |               ^~~~~~~~~
+tests/lang/sets/error_empty.plum:5:11: error[E0406]: set[T]() makes an empty set and takes no arguments; for a set of a list's items write set(xs)
+5 | plant u = set[int]([1])
+  |           ^~~~~~~~~~~~~
+3 errors

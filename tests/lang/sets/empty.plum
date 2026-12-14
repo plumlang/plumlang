@@ -1,0 +1,13 @@
+# An empty set: set() takes its type from context, like [], and
+# set[T]() says it (spec 3.4, #276).
+plant seen: set[str] = set()
+seen.add("a")
+plant ids = set[int]()
+ids.add(3)
+ids.add(3)
+plant none_yet: set[int] = set([])
+branch names() -> set[str] => set()
+drop(seen, ids, none_yet, names(), len(set[str]()), type_of(set[bool]()))
+plant pairs = set[(int, str)]()
+pairs.add((1, "a"))
+drop(pairs)
