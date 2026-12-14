@@ -1190,11 +1190,19 @@ static const char *type_name(PlumValue v) {
                                             : "value";
 }
 
+/* none, or a JSON null (#271): both are "nothing" to a template */
+static bool is_nothing(PlumValue v) {
+    return plum_is_none(v) || plum_is_json_null(v);
+}
+
 static bool truthy(Val v) {
     if (v.undef) {
         return false;
     }
     PlumValue x = v.v;
+    if (plum_is_json_null(x)) {
+        return false;
+    }
     switch (plum_value_type(x)) {
     case PLUM_VAL_NONE:
         return false;
@@ -1277,7 +1285,7 @@ static PlumString *text_of(Render *r, PlumValue v) {
     if (is_str(v)) {
         return (PlumString *)plum_as_obj(plum_retain(v));
     }
-    if (plum_is_none(v)) {
+    if (is_nothing(v)) {
         return plum_string_new("", 0);
     }
     return plum_native_text(r->n, v);
@@ -1306,7 +1314,7 @@ static bool eval(Render *r, const Template *t, const Expr *e, Val *out);
 static bool apply_filter(Render *r, const Template *t, const Expr *e, Val *v) {
     Filter f = (Filter)e->op;
     if (f == F_DEFAULT) {
-        if (v->undef || plum_is_none(v->v)) {
+        if (v->undef || is_nothing(v->v)) {
             plum_release(v->v);
             return eval(r, t, e->b, v);
         }
@@ -1489,7 +1497,7 @@ static bool contains(Render *r, const Template *t, const Expr *e, PlumValue a, P
     } else if (plum_is_obj(b, PLUM_OBJ_TUPLE)) {
         items = plum_as_tuple(b)->items;
         len = plum_as_tuple(b)->len;
-    } else if (!plum_is_none(b)) {
+    } else if (!is_nothing(b)) {
         return fail_render(r, t, e->b->at, "'in' needs a str, list or map, not %s", type_name(b));
     }
     for (size_t i = 0; i < len && !*out; i++) {
@@ -1638,7 +1646,7 @@ static bool render_for(Render *r, const Template *t, const Node *node) {
     } else if (plum_is_obj(v, PLUM_OBJ_MAP)) {
         table = plum_as_table(v);
         len = table->count;
-    } else if (!plum_is_none(v)) {
+    } else if (!is_nothing(v)) {
         bool ok =
             fail_render(r, t, node->expr->at, "a for needs a list or a map, not %s", type_name(v));
         plum_release(v);

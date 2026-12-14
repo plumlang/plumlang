@@ -917,7 +917,7 @@ static bool write_node(Writer *w, PlumValue v, int depth) {
         return plum_native_throw(w->n, PLUM_ERROR_VALUE,
                                  "xml.stringify: a node is an element (a map with a \"name\") or a "
                                  "str, not %s",
-                                 plum_is_none(v) ? "null" : "this");
+                                 plum_is_none(v) || plum_is_json_null(v) ? "null" : "this");
     }
     const PlumValue *name = field(v, "name");
     if (name == NULL || !plum_is_obj(*name, PLUM_OBJ_STRING)) {
@@ -933,7 +933,7 @@ static bool write_node(Writer *w, PlumValue v, int depth) {
     plum_array_push(&w->out, '<');
     put(&w->out, nm->chars, nm->len);
     const PlumValue *attrs = field(v, "attrs");
-    if (attrs != NULL && !plum_is_none(*attrs)) {
+    if (attrs != NULL && !plum_is_none(*attrs) && !plum_is_json_null(*attrs)) {
         if (!is_map(*attrs)) {
             return plum_native_throw(w->n, PLUM_ERROR_VALUE,
                                      "xml.stringify: an element's \"attrs\" is a map of str");
@@ -963,7 +963,7 @@ static bool write_node(Writer *w, PlumValue v, int depth) {
     }
     const PlumValue *children = field(v, "children");
     const PlumList *list = NULL;
-    if (children != NULL && !plum_is_none(*children)) {
+    if (children != NULL && !plum_is_none(*children) && !plum_is_json_null(*children)) {
         if (!plum_is_obj(*children, PLUM_OBJ_LIST)) {
             return plum_native_throw(w->n, PLUM_ERROR_VALUE,
                                      "xml.stringify: an element's \"children\" is a list");
