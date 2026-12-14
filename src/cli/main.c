@@ -25,8 +25,8 @@
  * Exit codes: 0 success, 1 the program failed, 2 wrong usage,
  * 3 the source file could not be read.
  */
-#include "cli/explain.h"
 #include "cli/doc.h"
+#include "cli/explain.h"
 #include "cli/orchard.h"
 #include "cli/pipeline.h"
 #include "cli/reference.h"
