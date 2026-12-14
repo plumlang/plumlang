@@ -466,6 +466,21 @@ Imports come first in a file. Names starting with `_` are private. A folder
 with a `plum.toml` (`[package]` with `name`, `version`, `entry`) is a
 package: `plum run folder` runs its entry file.
 
+## Foreign functions (C)
+
+```plum
+foreign "libm.so.6", "libm.dylib", "msvcrt" {   # the first that loads
+    branch cos(x: float) -> float
+    branch pow(x: float, y: float) -> float
+}
+```
+
+C functions in a shared library, declared at the top level without a
+body. Unsafe, so they run only with `plum run --allow-ffi`. Types:
+`int` (`int64_t`), `float`, `bool`, `str` / `str?` (`const char *`),
+`Pointer` / `Pointer?` (`void *`), at most 4 parameters. See
+[ffi.md](ffi.md).
+
 ## Tasks and channels
 
 ```plum
@@ -560,6 +575,7 @@ plum doctor [--network]            check the installation (doctor.md)
 plum upgrade [--check]             install the newest release (upgrade.md)
 plum run --check-leaks file.plum   report objects kept alive by cycles
 plum run --mem-stats file.plum     report memory used
+plum run --allow-ffi file.plum     let foreign functions call C (ffi.md)
 plum version
 ```
 

@@ -20,6 +20,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`json`](json.md) | parse and produce JSON; [`Json` values](json.value.md) |
 | [`Task` and `Channel`](task.methods.md) | waiting for tasks, channels between them (no `seed`) |
 | [`net`](net.md) | TCP and UDP sockets, DNS; [`Listener`](net.listener.md), [`Connection`](net.connection.md), [`UdpSocket`](net.udp.md) |
+| [`Pointer`](pointer.md) | addresses from C, which foreign functions give and take ([ffi.md](../ffi.md); no `seed`) |
 | [`net.http`](net.http.md) | an HTTP/1.1 server and client, written in Plumlang |
 | [`hash`](hash.md) | cryptographic digests: SHA-256 |
 | [`path`](path.md) | file paths as text: join them, take them apart |
