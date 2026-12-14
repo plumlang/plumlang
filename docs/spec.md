@@ -1095,7 +1095,13 @@ local variable.
 
 Calling the tree's name creates an object. By default the arguments fill
 the fields in declaration order; fields with defaults may be left out or
-named: `Account("Ada", balance: 10.0)`.
+named: `Account("Ada", balance: 10.0)`. A private field (section 9.4) can
+be filled this way only by code in the module that declares it, or in the
+methods of its tree and the trees extending it; elsewhere it takes its
+default, and an argument that would fill it, by position or by name, is an
+error. A tree whose private field has no default is built outside its
+module through an `init`, or through a function of its module that
+returns one.
 
 A tree may define `init` to construct objects differently. When it does,
 calls to the tree's name call `init`. Fields with defaults are set first;
@@ -1332,7 +1338,25 @@ run. Version ranges, the lock file and the commands are described in
 
 Every top-level name is visible to modules that import it, except names
 starting with `_`, which are private to their module. Fields and methods
-starting with `_` are private to their tree (and the trees that extend it).
+starting with `_` are private to their tree (and the trees that extend it):
+only its methods read and write them. Construction is the one exception:
+code in the tree's module may also fill its private fields when it calls
+the tree's name (section 8.2), so the module can offer functions that make
+its objects; code in other modules can't.
+
+```plum
+# secret.plum
+tree Secret {
+    _key: str
+    branch show() -> str => self._key
+}
+branch secret(key: str) -> Secret => Secret(key)   # its module: allowed
+
+# main.plum
+seed ./secret { Secret, secret }
+plant s = secret("kept")          # fine
+plant t = Secret("set outside")   # error: '_key' is private to Secret
+```
 
 ## 10. Errors (Stage 5)
 

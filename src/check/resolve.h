@@ -49,8 +49,11 @@ struct PlumSymbol {
     bool captured;      /* a local used by a nested function or lambda */
     bool used;          /* referred to at least once */
     PlumTy *ty;         /* its type, filled in by the type checker */
-    int slot;           /* the compiler's local or global slot */
-    bool has_slot;      /* slot has been assigned */
+    /* The module that declared it: its program, or NULL for a REPL entry
+     * (every entry counts as one module) and for the built-ins. */
+    const PlumProgram *home;
+    int slot;      /* the compiler's local or global slot */
+    bool has_slot; /* slot has been assigned */
     /* Trees and traits, for the type checker: 1 + the longest chain of
      * trees and traits it extends; 0 not measured yet, -1 while measuring. */
     int lineage;

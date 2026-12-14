@@ -1,0 +1,16 @@
+tests/lang/modules/error_private_construct.plum:2:18: error[E0423]: '_key' is private to Secret: only code in its module can set it, so Secret(...) can't be given it here
+2 | plant s = Secret("set by the caller")
+  |                  ^~~~~~~~~~~~~~~~~~~
+tests/lang/modules/error_private_construct.plum:3:18: error[E0423]: '_key' is private to Secret: only code in its module can set it, so Secret(...) can't be given it here
+3 | plant t = Secret(_key: "named too")
+  |                  ^~~~~~~~~~~~~~~~~
+tests/lang/modules/error_private_construct.plum:4:11: error[E0423]: Secret(...) can't be called here: its private field '_key' has no default, and only code in Secret's module can set it; that module can give Secret an init, or a function that makes one
+4 | plant u = Secret()
+  |           ^~~~~~~~
+tests/lang/modules/error_private_construct.plum:5:29: error[E0423]: '_count' is private to Counter: only code in its module can set it, so Counter(...) can't be given it here
+5 | plant c = Counter("clicks", 5)
+  |                             ^
+tests/lang/modules/error_private_construct.plum:6:29: error[E0423]: '_count' is private to Counter: only code in its module can set it, so Counter(...) can't be given it here
+6 | plant d = Counter("clicks", _count: 5)
+  |                             ^~~~~~~~~
+5 errors

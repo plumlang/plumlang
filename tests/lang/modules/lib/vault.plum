@@ -1,0 +1,19 @@
+# module: private fields set only here (spec 9.4); see private_construct.plum
+tree Secret {
+    _key: str
+    branch show() -> str => self._key
+}
+
+tree Counter {
+    name: str
+    _count: int = 0
+    step: int = 1
+    branch count() -> int => self._count
+}
+
+## Code in this module may fill private fields, at the top level too.
+branch secret(key: str) -> Secret => Secret(key)
+
+tree Keeper {
+    branch make(key: str) -> Secret => Secret(_key: key)
+}

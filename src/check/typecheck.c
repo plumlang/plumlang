@@ -27,6 +27,7 @@ typedef struct Checker {
     PlumTy *num_list;         /* list[num] in a native signature: a list of any numbers */
     struct Returns *returns;  /* a block lambda whose result comes from its returns, or NULL */
     const PlumExpr *match_statement; /* a match whose value isn't used: its arms may differ */
+    const PlumProgram *home;         /* the module being checked; NULL for a REPL entry */
 } Checker;
 
 /*
@@ -1130,6 +1131,86 @@ static PlumTy *call_conversion(Checker *c, PlumExpr *call, PlumSymbol *type) {
     return target;
 }
 
+/*
+ * Code may set a tree's private fields (spec 9.4) only in the module that
+ * declares them, or in the methods of their tree and the trees extending
+ * it; the same places that may write `x._field` in a method.
+ */
+static bool may_set_private(const Checker *c, const PlumSymbol *owner) {
+    return owner->home == c->home || inside_tree(c, owner);
+}
+
+/*
+ * The generated constructor of `tree`, outside the module that declares
+ * its private fields: an argument may not fill one, by position or by
+ * name (E0423), and one without a default makes the call impossible.
+ * Reports and returns false when the call breaks this.
+ */
+static bool may_construct(Checker *c, const PlumExpr *call, PlumSymbol *tree, const char *what) {
+    PlumSymbol *chain[32];
+    size_t depth = 0;
+    for (PlumSymbol *t = tree; t != NULL && depth < 32; t = parent_tree(t)) {
+        chain[depth++] = t;
+    }
+    /* The fields in the constructor's order, with the tree declaring each. */
+    const PlumField *fields[PLUM_MAX_PARAMS];
+    const PlumSymbol *owners[PLUM_MAX_PARAMS];
+    size_t count = 0;
+    for (size_t d = depth; d > 0; d--) {
+        const PlumStmt *s = chain[d - 1]->decl;
+        if (s == NULL) {
+            if (count < PLUM_MAX_PARAMS) {
+                fields[count] = NULL; /* message, of a built-in error */
+                owners[count++] = chain[d - 1];
+            }
+            continue;
+        }
+        for (size_t i = 0; i < s->as.tree.field_count && count < PLUM_MAX_PARAMS; i++) {
+            fields[count] = &s->as.tree.fields[i];
+            owners[count++] = chain[d - 1];
+        }
+    }
+    bool ok = true;
+    size_t positional = 0;
+    for (size_t i = 0; i < call->as.call.arg_count; i++) {
+        const PlumArg *arg = &call->as.call.args[i];
+        size_t slot = count;
+        if (arg->name == NULL) {
+            slot = positional++;
+        } else {
+            for (size_t k = 0; k < count; k++) {
+                if (fields[k] != NULL && fields[k]->name == arg->name) {
+                    slot = k;
+                }
+            }
+        }
+        if (slot >= count || fields[slot] == NULL || fields[slot]->name[0] != '_' ||
+            may_set_private(c, owners[slot])) {
+            continue;
+        }
+        plum_diag_error(c->diags, arg->span, "E0423",
+                        "'%s' is private to %s: only code in its module can set it, so %s "
+                        "can't be given it here",
+                        fields[slot]->name, owners[slot]->name, what);
+        ok = false;
+    }
+    if (!ok) {
+        return false;
+    }
+    for (size_t k = 0; k < count; k++) {
+        if (fields[k] != NULL && fields[k]->name[0] == '_' && fields[k]->fallback == NULL &&
+            !may_set_private(c, owners[k])) {
+            plum_diag_error(c->diags, call->span, "E0423",
+                            "%s can't be called here: its private field '%s' has no default, "
+                            "and only code in %s's module can set it; that module can give "
+                            "%s an init, or a function that makes one",
+                            what, fields[k]->name, owners[k]->name, tree->name);
+            return false;
+        }
+    }
+    return true;
+}
+
 /* Tree(...): the fields in order (or init's parameters), named or not. */
 static PlumTy *call_constructor(Checker *c, PlumExpr *call, PlumSymbol *tree) {
     PlumTy *object = plum_ty_named(&c->t, PLUM_TY_TREE, tree);
@@ -1147,6 +1228,10 @@ static PlumTy *call_constructor(Checker *c, PlumExpr *call, PlumSymbol *tree) {
         return object;
     }
     /* The generated constructor: every field, parents' first. */
+    if (!may_construct(c, call, tree, what)) {
+        args_loose(c, call);
+        return object;
+    }
     PlumSymbol *chain[32];
     size_t depth = 0;
     for (PlumSymbol *t = tree; t != NULL && depth < 32; t = parent_tree(t)) {
@@ -3575,7 +3660,7 @@ static bool check_lineage(Checker *c, const PlumProgram *program) {
 }
 
 static void typecheck(const PlumProgram *program, PlumArena *arena, PlumInterner *names,
-                      PlumDiagList *diags, const PlumExpr *echoed) {
+                      PlumDiagList *diags, const PlumExpr *echoed, bool entry) {
     Checker c;
     memset(&c, 0, sizeof c);
     plum_types_init(&c.t, arena);
@@ -3584,6 +3669,7 @@ static void typecheck(const PlumProgram *program, PlumArena *arena, PlumInterner
     c.names = names;
     c.diags = diags;
     c.echoed = echoed;
+    c.home = entry ? NULL : program;
 
     /* 1. Signatures: every module function's type is known up front. */
     for (size_t i = 0; i < program->count; i++) {
@@ -3644,7 +3730,7 @@ static void typecheck(const PlumProgram *program, PlumArena *arena, PlumInterner
 
 void plum_typecheck(const PlumProgram *program, PlumArena *arena, PlumInterner *names,
                     PlumDiagList *diags) {
-    typecheck(program, arena, names, diags, NULL);
+    typecheck(program, arena, names, diags, NULL, false);
 }
 
 void plum_typecheck_entry(const PlumProgram *program, PlumArena *arena, PlumInterner *names,
@@ -3653,5 +3739,5 @@ void plum_typecheck_entry(const PlumProgram *program, PlumArena *arena, PlumInte
     if (program->count == 1 && program->stmts[0]->kind == PLUM_STMT_EXPR) {
         echoed = program->stmts[0]->as.expr;
     }
-    typecheck(program, arena, names, diags, echoed);
+    typecheck(program, arena, names, diags, echoed, true);
 }

@@ -1,0 +1,18 @@
+# Outside its module, a private field takes its default, or comes from an
+# init or a function of that module.
+seed ./lib/vault { Secret, Counter, Keeper, secret }
+
+plant c = Counter("clicks", step: 2)
+drop(c.name, c.count(), c.step)
+drop(secret("from the module").show())
+drop(Keeper().make("from a method").show())
+
+# A tree extending Secret sets its private field in its own methods.
+tree Named : Secret {
+    label: str = ""
+    branch init(label: str) {
+        self._key = "key of {label}"
+        self.label = label
+    }
+}
+drop(Named("door").show())
