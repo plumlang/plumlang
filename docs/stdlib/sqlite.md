@@ -56,22 +56,23 @@ schema, say) and takes no parameters.
 
 | SQLite | Plumlang |
 |---|---|
-| `NULL` | `none` |
+| `NULL` | JSON null (`is_null()` is `good`) |
 | `INTEGER` | `int` (64-bit) |
 | `REAL` | `float` |
 | `TEXT` | `str` |
 | `BLOB` | `str` (its bytes) |
 
-A parameter may be an `int`, `float`, `str`, `bool` (stored as 1 or 0) or
-`none`; a `str` is stored as `TEXT`, whatever bytes it holds, and comes
+A parameter may be an `int`, `float`, `str`, `bool` (stored as 1 or 0),
+`none` or a JSON null (both stored as `NULL`); a `str` is stored as `TEXT`, whatever bytes it holds, and comes
 back unchanged.
 
 A row is a `map[str, Json]` from column name to value, the columns in
 their order: take values out with the [`Json` methods](json.value.md),
 `row["price"].float() ?? 0.0`. Two columns with the same name keep the
-last one, so name them with `AS`. `query_value` gives the first column of
-the first row, and `none` both when there is no row and when the value is
-`NULL`.
+last one, so name them with `AS`. A `NULL` is a JSON null, as in
+[`json`](json.md): `row["price"].is_null()`. `query_value` gives the
+first column of the first row, or `none` when there is no row; a `NULL`
+value is a JSON null, so the two can be told apart.
 
 ## Transactions
 
@@ -209,7 +210,7 @@ if not sqlite.available() {
 | `Statement.execute` | `Statement.execute(params: Json = []) -> int` | run it with `params`: the number of rows it inserted, changed or deleted |
 | `Statement.query` | `Statement.query(params: Json = []) -> list[map[str, Json]]` | run it with `params` and give every row, each a map from column name to value |
 | `Statement.query_one` | `Statement.query_one(params: Json = []) -> map[str, Json]?` | the first row it gives, or none if it gives none |
-| `Statement.query_value` | `Statement.query_value(params: Json = []) -> Json?` | the first column of the first row, or none if there is no row (or the value is NULL) |
+| `Statement.query_value` | `Statement.query_value(params: Json = []) -> Json?` | the first column of the first row (a JSON null for NULL), or none if there is no row |
 | `Statement.columns` | `Statement.columns() -> list[str]` | the names of the columns its rows have |
 | `Statement.close` | `Statement.close()` | free it; using it afterwards is a ValueError |
 | `Database` | `tree Database` | an open database (sqlite.open) |
@@ -218,7 +219,7 @@ if not sqlite.available() {
 | `Database.execute_script` | `Database.execute_script(sql: str)` | run several statements separated by `;`, without parameters: a schema, say |
 | `Database.query` | `Database.query(sql: str, params: Json = []) -> list[map[str, Json]]` | run one statement with `params` and give every row, each a map from column name to value |
 | `Database.query_one` | `Database.query_one(sql: str, params: Json = []) -> map[str, Json]?` | the first row of a query, or none if it gives none |
-| `Database.query_value` | `Database.query_value(sql: str, params: Json = []) -> Json?` | the first column of the first row of a query, or none if there is no row (or the value is NULL): `db.query_value("SELECT count(*) FROM t")` |
+| `Database.query_value` | `Database.query_value(sql: str, params: Json = []) -> Json?` | the first column of the first row of a query (a JSON null for NULL), or none if there is no row: `db.query_value("SELECT count(*) FROM t")` |
 | `Database.prepare` | `Database.prepare(sql: str) -> Statement` | prepare one statement to run many times |
 | `Database.last_insert_id` | `Database.last_insert_id() -> int` | the rowid of the row the last INSERT added |
 | `Database.in_transaction` | `Database.in_transaction() -> bool` | is a transaction open? |

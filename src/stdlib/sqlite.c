@@ -440,6 +440,8 @@ static const char *type_name(PlumValue v) {
         return "a tuple";
     case PLUM_OBJ_OBJECT:
         return "a tree object";
+    case PLUM_OBJ_JSON_NULL:
+        return "null";
     default:
         return "a value of another type";
     }
@@ -462,6 +464,10 @@ static bool bind_one(PlumNative *n, sqlite3_stmt *stmt, int i, const char *name,
         rc = sqlite3_bind_double(stmt, i, plum_as_float(v));
         break;
     default:
+        if (plum_is_json_null(v)) {
+            rc = sqlite3_bind_null(stmt, i);
+            break;
+        }
         if (plum_is_obj(v, PLUM_OBJ_STRING)) {
             const PlumString *str = plum_as_string(v);
             rc = sqlite3_bind_text64(stmt, i, str->chars, (sqlite3_uint64)str->len,
@@ -495,7 +501,7 @@ static bool sq_bind(ARGS) {
     PlumValue params = args[1];
     int count = sqlite3_bind_parameter_count(stmt);
     *result = plum_none();
-    if (plum_is_none(params)) {
+    if (plum_is_none(params) || plum_is_json_null(params)) {
         if (count > 0) {
             return plum_native_throw(n, PLUM_ERROR_VALUE,
                                      "sqlite: the statement has %d parameter%s but none were given",
@@ -592,8 +598,9 @@ static bool sq_step(ARGS) {
     return true;
 }
 
-/* A column of the current row as a Plumlang value: NULL is none, an
- * INTEGER an int, a REAL a float, TEXT and BLOB a str. */
+/* A column of the current row as a Plumlang value: NULL is a JSON null
+ * (a row is a map of Json), an INTEGER an int, a REAL a float, TEXT and
+ * BLOB a str. */
 static bool column_value(PlumNative *n, sqlite3_stmt *stmt, int i, PlumValue *out) {
     switch (sqlite3_column_type(stmt, i)) {
     case SQLITE_INTEGER:
@@ -617,7 +624,7 @@ static bool column_value(PlumNative *n, sqlite3_stmt *stmt, int i, PlumValue *ou
         return true;
     }
     default:
-        *out = plum_none();
+        *out = plum_json_null();
         return true;
     }
 }

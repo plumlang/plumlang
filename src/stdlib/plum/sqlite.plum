@@ -132,8 +132,8 @@ tree Statement {
     ## The first row it gives, or none if it gives none.
     branch query_one(params: Json = []) -> map[str, Json]? => _rows(self._id, params, 1, "sqlite.query_one").first()
 
-    ## The first column of the first row, or none if there is no row (or
-    ## the value is NULL).
+    ## The first column of the first row (a JSON null for NULL), or none if
+    ## there is no row.
     branch query_value(params: Json = []) -> Json? => _first_value(_rows(self._id, params, 1, "sqlite.query_value"))
 
     ## The names of the columns its rows have.
@@ -190,8 +190,8 @@ tree Database {
         }
     }
 
-    ## The first column of the first row of a query, or none if there is
-    ## no row (or the value is NULL): `db.query_value("SELECT count(*) FROM t")`.
+    ## The first column of the first row of a query (a JSON null for NULL),
+    ## or none if there is no row: `db.query_value("SELECT count(*) FROM t")`.
     branch query_value(sql: str, params: Json = []) -> Json? {
         plant st = _prepare(self._id, sql, "sqlite.query_value")
         try {
