@@ -1,0 +1,31 @@
+# Compile errors of deques, heaps and counters (spec 3.4).
+tree Job {
+    due: int
+}
+plant a = deque()
+plant b = heap()
+plant c = counter()
+plant d = heap[Job]()
+plant e = counter[list[int]]()
+plant f = deque[int]([1])
+plant g = heap[int](reverse: good)
+plant h = heap([1], key: (x: int) => x)
+plant i = heap[Job](key: (j) => j)
+plant j = heap[Job](key: (j: int) => j)
+plant k = deque("abc")
+plant q = deque([1, 2])
+drop(q[0], q.push(3), q.pop())
+plant hp = heap([1])
+drop(hp[0])
+plant ct = counter(["a"])
+ct["a"] = 2
+ct["b"] += 1
+drop(ct.get("a"), ct["a"] + "x")
+for x, n in q {
+    drop(x, n)
+}
+branch takes(xs: list[int]) {}
+takes(q)
+plant opt: deque[int]? = none
+opt?.push_back(1)
+drop(len(opt))

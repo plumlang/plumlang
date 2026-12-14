@@ -778,7 +778,7 @@ static PlumDocModule native_module(const PlumNativeModule *n) {
 }
 
 /* Every standard module, as `plum stdlib` lists them: those written in C,
- * the methods of list, map and set beside str's, then those written in
+ * the methods of the collections beside str's, then those written in
  * Plumlang (but not plum's own tools, plum.*). */
 static int read_stdlib(PlumDocSet *set, Source *src) {
     PLUM_ARRAY(PlumDocModule) modules = {0};
@@ -790,7 +790,7 @@ static int read_stdlib(PlumDocSet *set, Source *src) {
     for (size_t i = 0; plum_native_module_at(i) != NULL; i++) {
         plum_array_push(&modules, native_module(plum_native_module_at(i)));
         if (plum_native_module_at(i) == &plum_module_str) {
-            for (int r = PLUM_RECEIVER_LIST; r <= PLUM_RECEIVER_SET; r++) {
+            for (int r = PLUM_RECEIVER_LIST; r < PLUM_RECEIVER_COUNT; r++) {
                 plum_array_push(&modules,
                                 native_module(plum_method_reference_of((PlumMethodReceiver)r)));
             }

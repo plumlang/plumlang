@@ -1,0 +1,60 @@
+# counter[T]: how many times each value was counted (spec 3.4.3, #323).
+plant words = counter("the cat and the hat and the end".split(" "))
+drop(words, len(words), type_of(words))
+drop(words["the"], words["and"], words["dog"], "cat" in words, "dog" in words)
+drop(words.most_common(2), words.total())
+
+# add more, add fewer: a count at 0 or below takes the value out
+words.add("dog")
+words.add("cat", 4)
+words.add("hat", -1)
+words.add("end", -5)
+words.add("new", 0)
+words.add("ghost", -2)
+drop(words, words.total())
+drop(words.remove("the"), words.remove("the"), words)
+
+# most_common: most first, equal counts in the order first counted
+plant c = counter([3, 1, 2, 1, 2, 3])
+drop(c.most_common(), c.most_common(1), c.most_common(0), c.most_common(9))
+
+# from context, and empty; loops with and without counts
+plant seen: counter[str] = counter()
+branch tally(xs: list[str]) -> counter[str] => counter(xs)
+for x in ["b", "a", "b"] {
+    seen.add(x)
+}
+for x in seen {
+    drop(x)
+}
+for x, n in tally(["q", "q", "r"]) {
+    drop(x, n)
+}
+drop(counter[int](), counter[(int, str)]().total(), seen.to_map(), type_of(seen.to_map()))
+
+# == and a value: a copy is changed apart from the original (spec 11.1)
+plant a = counter(["x"])
+plant b = a
+b.add("x")
+drop(a, b, a == b, a == counter(["x"]), counter(["y", "x"]) == counter(["x", "y"]))
+a.clear()
+drop(a, len(a), a["x"])
+
+# kinds and bools are counted too
+kind Coin {
+    Heads
+    Tails
+}
+plant flips = counter([Coin.Heads, Coin.Tails, Coin.Heads])
+drop(flips[Coin.Heads], flips.most_common(1), counter([good, bad, good]))
+
+# in a map and a field, changed in place
+tree Stats {
+    hits: counter[str]
+}
+plant s = Stats(counter[str]())
+s.hits.add("home")
+s.hits.add("home")
+plant per_day = {"mon": counter(["a"])}
+per_day["mon"].add("a", 2)
+drop(s.hits, per_day, per_day["mon"]["a"])

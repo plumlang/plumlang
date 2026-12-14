@@ -1,0 +1,68 @@
+# deque[T]: a queue open at both ends (spec 3.4.1, #323).
+plant q = deque[int]()
+q.push_back(2)
+q.push_back(3)
+q.push_front(1)
+drop(q, len(q), q.first(), q.last(), type_of(q))
+drop(q.pop_front(), q.pop_back(), q)
+
+# from a list, from context, and empty
+plant names = deque(["a", "b"])
+plant none_yet: deque[str] = deque()
+branch fresh() -> deque[float] => deque()
+drop(names, none_yet, fresh(), deque[bool]().first(), none_yet.last())
+
+# a ring buffer: pushing at the front wraps round, and growing keeps order
+plant ring = deque[int]()
+for i in 0..20 {
+    if i % 2 == 0 {
+        ring.push_front(i)
+    } else {
+        ring.push_back(i)
+    }
+}
+drop(ring)
+for _ in 0..15 {
+    ring.pop_front()
+}
+ring.push_back(100)
+drop(ring, ring.to_list())
+
+# loops, in and ==
+for x in deque(["x", "y"]) {
+    drop(x)
+}
+drop(3 in deque([1, 2, 3]), 4 in deque([1, 2, 3]), deque([1, 2]) == deque([1, 2]),
+     deque([1, 2]) != deque([2, 1]))
+
+# a value: a copy is changed apart from the original (spec 11.1)
+plant a = deque([1])
+plant b = a
+b.push_back(2)
+a.clear()
+drop(a, b)
+
+# in a map, a list and an object's field, changed in place
+tree Line {
+    waiting: deque[str]
+}
+plant line = Line(deque[str]())
+line.waiting.push_back("ada")
+line.waiting.push_front("bo")
+plant lines = {"x": deque([1])}
+lines["x"].push_back(2)
+plant all = [deque([0])]
+all[0].push_front(-1)
+drop(line.waiting, lines, all, len(all[0]))
+
+# items that are themselves collections
+plant nested = deque([[1, 2], [3]])
+nested.push_front([])
+drop(nested, nested.pop_back())
+
+# objects with equals are found and compared with it
+tree P {
+    n: int
+    branch equals(other: P) -> bool => self.n == other.n
+}
+drop(P(1) in deque([P(1)]), deque([P(2)]) == deque([P(2)]))

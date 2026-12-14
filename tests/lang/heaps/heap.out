@@ -1,0 +1,14 @@
+heap([1, 1, 3, 4, 5]) 5 1 heap[int]
+1 1 3 heap([4, 5])
+heap(["apple", "fig", "pear"]) ["apple", "fig", "pear"] heap([]) none none
+(1, "plan") (1, "plan")
+(2, "test") (2, "test")
+(2, "write") (2, "write")
+200 good 1 1008
+1
+2
+3
+good bad good good heap([1, 2, 3])
+heap([]) heap([0, 1, 2])
+heap([0.5, 2.0]) 0.5
+heap(["a", "b"]) {"k": heap([1, 3])} [heap([8, 9])]

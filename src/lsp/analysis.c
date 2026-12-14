@@ -934,19 +934,17 @@ static void native_function_doc(Buf *b, const char *name, const PlumNativeFuncti
     }
 }
 
-/* The reference of method `name` of a list, map or set type, or NULL. */
+/* The reference of method `name` of a list, map, set, deque, heap or
+ * counter type, or NULL. */
 static const PlumNativeFunction *collection_method(const PlumTy *t, const char *name) {
     if (t != NULL && t->kind == PLUM_TY_OPTIONAL) {
         t = t->as.elem;
     }
-    if (t == NULL ||
-        (t->kind != PLUM_TY_LIST && t->kind != PLUM_TY_MAP && t->kind != PLUM_TY_SET)) {
+    int r = plum_ty_receiver(t);
+    if (r < 0) {
         return NULL;
     }
-    PlumMethodReceiver r = t->kind == PLUM_TY_LIST  ? PLUM_RECEIVER_LIST
-                           : t->kind == PLUM_TY_MAP ? PLUM_RECEIVER_MAP
-                                                    : PLUM_RECEIVER_SET;
-    return plum_native_function(plum_method_reference_of(r), name);
+    return plum_native_function(plum_method_reference_of((PlumMethodReceiver)r), name);
 }
 
 static void native_constant_doc(Buf *b, const PlumNativeConstant *k) {
@@ -2064,6 +2062,9 @@ static void ty_decls(const PlumTy *t, TypeDecls *out, int depth) {
     case PLUM_TY_OPTIONAL:
     case PLUM_TY_TASK:
     case PLUM_TY_CHANNEL:
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_HEAP:
+    case PLUM_TY_COUNTER:
         ty_decls(t->as.elem, out, depth + 1);
         break;
     case PLUM_TY_MAP:
@@ -2943,7 +2944,10 @@ static void add_type_members(Items *items, const PlumLspAnalysis *a, const PlumT
         add_collection_methods(items, PLUM_RECEIVER_MAP);
         break;
     case PLUM_TY_SET:
-        add_collection_methods(items, PLUM_RECEIVER_SET);
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_HEAP:
+    case PLUM_TY_COUNTER:
+        add_collection_methods(items, (PlumMethodReceiver)plum_ty_receiver(t));
         break;
     case PLUM_TY_STR:
         add_native_members(items, &plum_module_str);

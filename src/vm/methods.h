@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0 */
 /*
- * The built-in methods of collections, listed once: the type checker gives
- * them types, the compiler numbers them, the VM runs them.
+ * The built-in methods of collections (list, map, set, deque, heap and
+ * counter), listed once: the type checker gives them types, the compiler
+ * numbers them, the VM runs them.
  *
  * X(ID, receiver, name, changes the receiver)
  *
@@ -58,7 +59,26 @@
     X(SET_ADD, SET, "add", true)                                 \
     X(SET_REMOVE, SET, "remove", true)                           \
     X(SET_CONTAINS, SET, "contains", false)                      \
-    X(SET_CLEAR, SET, "clear", true)
+    X(SET_CLEAR, SET, "clear", true)                             \
+    X(DEQUE_PUSH_BACK, DEQUE, "push_back", true)                 \
+    X(DEQUE_PUSH_FRONT, DEQUE, "push_front", true)               \
+    X(DEQUE_POP_BACK, DEQUE, "pop_back", true)                   \
+    X(DEQUE_POP_FRONT, DEQUE, "pop_front", true)                 \
+    X(DEQUE_FIRST, DEQUE, "first", false)                        \
+    X(DEQUE_LAST, DEQUE, "last", false)                          \
+    X(DEQUE_CLEAR, DEQUE, "clear", true)                         \
+    X(DEQUE_TO_LIST, DEQUE, "to_list", false)                    \
+    X(HEAP_PUSH, HEAP, "push", true)                             \
+    X(HEAP_POP, HEAP, "pop", true)                               \
+    X(HEAP_PEEK, HEAP, "peek", false)                            \
+    X(HEAP_CLEAR, HEAP, "clear", true)                           \
+    X(HEAP_SORTED, HEAP, "sorted", false)                        \
+    X(COUNTER_ADD, COUNTER, "add", true)                         \
+    X(COUNTER_REMOVE, COUNTER, "remove", true)                   \
+    X(COUNTER_MOST_COMMON, COUNTER, "most_common", false)        \
+    X(COUNTER_TOTAL, COUNTER, "total", false)                    \
+    X(COUNTER_TO_MAP, COUNTER, "to_map", false)                  \
+    X(COUNTER_CLEAR, COUNTER, "clear", true)
 
 typedef enum PlumMethod {
 #define PLUM_METHOD_ENUM(id, receiver, name, mutates) PLUM_METHOD_##id,
@@ -72,6 +92,10 @@ typedef enum PlumMethodReceiver {
     PLUM_RECEIVER_LIST,
     PLUM_RECEIVER_MAP,
     PLUM_RECEIVER_SET,
+    PLUM_RECEIVER_DEQUE,
+    PLUM_RECEIVER_HEAP,
+    PLUM_RECEIVER_COUNTER,
+    PLUM_RECEIVER_COUNT
 } PlumMethodReceiver;
 
 #include "vm/value.h"
@@ -84,6 +108,10 @@ typedef enum PlumMethodReceiver {
  * first, or a stack slot for a temporary. `args` are borrowed. On success
  * stores the result (with its own reference) and returns true; otherwise
  * writes the reason into `error`, and the error to throw into `kind`.
+ *
+ * A heap with a key function orders by what the function gives, which is
+ * Plumlang code: the VM runs it, and passes its result to HEAP_PUSH as a
+ * second argument after the item.
  */
 bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, int argc,
                      PlumValue *result, PlumErrorKind *kind, char *error, size_t error_size);
@@ -98,14 +126,15 @@ const char *plum_method_name(PlumMethod m);
 bool plum_method_mutates(PlumMethod m);
 
 /*
- * The reference of the methods of list, map or set: a signature and a line
+ * The reference of the methods of list, map, set, deque, heap or counter: a
+ * signature and a line
  * of text for each method a program can name, as a module of functions
  * that `plum stdlib list` prints and the language server shows. Not a
  * module to `seed`: these are always there. NULL for another name.
  */
 struct PlumNativeModule;
 const struct PlumNativeModule *plum_method_reference(const char *name);
-/* The receiver whose methods plum_method_reference() describes. */
+/* The reference of a receiver's methods (below PLUM_RECEIVER_COUNT). */
 const struct PlumNativeModule *plum_method_reference_of(PlumMethodReceiver receiver);
 
 #endif /* PLUM_VM_METHODS_H */

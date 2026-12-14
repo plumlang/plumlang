@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0 */
 /*
  * Every built-in method a program can name is documented: the methods of
- * list, map and set (vm/methods.c) and of str (stdlib/string.c), which
- * `plum stdlib list|map|set|str`, docs/stdlib and the language server show.
+ * list, map, set, deque, heap and counter (vm/methods.c) and of str
+ * (stdlib/string.c), which `plum stdlib list|map|set|...|str`, docs/stdlib
+ * and the language server show.
  */
 #include "check.h"
 #include "stdlib/native.h"
@@ -17,7 +18,7 @@ static bool documented(const PlumNativeFunction *fn) {
 }
 
 void plum_test_methods(void) {
-    for (int r = PLUM_RECEIVER_LIST; r <= PLUM_RECEIVER_SET; r++) {
+    for (int r = PLUM_RECEIVER_LIST; r < PLUM_RECEIVER_COUNT; r++) {
         const PlumNativeModule *ref = plum_method_reference_of((PlumMethodReceiver)r);
         REQUIRE(ref != NULL);
         CHECK(plum_method_reference(ref->name) == ref);

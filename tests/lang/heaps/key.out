@@ -1,0 +1,14 @@
+4 plan
+plan 1
+write 2
+review 2
+ship 3
+heap(["abc", "ab", "a"]) ["abc", "ab", "a"]
+a 1
+a 2
+b 1
+1 2 3 3
+heap(["ccc"]) heap(["a", "ccc"])
+soon y
+ZeroDivisionError 1
+push: the heap's key function replaced the heap it was ordering

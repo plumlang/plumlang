@@ -1,0 +1,71 @@
+tests/lang/deques/error_types.plum:5:11: error[E0409]: can't tell what this empty deque holds; give the type, like 'plant x: deque[int] = deque()', or write deque[int]()
+ 5 | plant a = deque()
+   |           ^~~~~~~
+tests/lang/deques/error_types.plum:6:11: error[E0409]: can't tell what this empty heap holds; give the type, like 'plant x: heap[int] = heap()', or write heap[int]()
+ 6 | plant b = heap()
+   |           ^~~~~~
+tests/lang/deques/error_types.plum:7:11: error[E0409]: can't tell what this empty counter holds; give the type, like 'plant x: counter[int] = counter()', or write counter[int]()
+ 7 | plant c = counter()
+   |           ^~~~~~~~~
+tests/lang/deques/error_types.plum:8:16: error[E0414]: a heap without a key orders its items, so they must be numbers, strings or tuples of them, not Job; give it a key to order them by, like heap[Job](key: (x) => ...)
+ 8 | plant d = heap[Job]()
+   |                ^~~
+tests/lang/deques/error_types.plum:9:19: error[E0414]: a counter can't count list[int]; its values are int, str, bool, byte, a kind, or a tuple of them
+ 9 | plant e = counter[list[int]]()
+   |                   ^~~~~~~~~
+tests/lang/deques/error_types.plum:10:11: error[E0406]: deque[T]() makes an empty deque and takes no arguments; for a deque of a list's items write deque(xs)
+10 | plant f = deque[int]([1])
+   |           ^~~~~~~~~~~~~~~
+tests/lang/deques/error_types.plum:11:11: error[E0406]: heap[T]() makes an empty heap and takes no arguments but a key, heap[T](key: f); for a heap of a list's items write heap(xs)
+11 | plant g = heap[int](reverse: good)
+   |           ^~~~~~~~~~~~~~~~~~~~~~~~
+tests/lang/deques/error_types.plum:12:11: error[E0406]: heap() takes a list, or nothing; to order a list's items by a key, push them into heap[T](key: f)
+12 | plant h = heap([1], key: (x: int) => x)
+   |           ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+tests/lang/deques/error_types.plum:13:26: error[E0415]: a heap orders by numbers, strings or tuples of them, but this key gives Job
+13 | plant i = heap[Job](key: (j) => j)
+   |                          ^~~~~~~~
+tests/lang/deques/error_types.plum:14:26: error[E0402]: the heap's key takes int, but the heap holds Job
+14 | plant j = heap[Job](key: (j: int) => j)
+   |                          ^~~~~~~~~~~~~
+tests/lang/deques/error_types.plum:15:17: error[E0416]: deque() makes a deque from a list, not str
+15 | plant k = deque("abc")
+   |                 ^~~~~
+tests/lang/deques/error_types.plum:17:6: error[E0410]: deque[int] can't be indexed with [ ]; read its ends with first() and last(), or turn it into a list with to_list()
+17 | drop(q[0], q.push(3), q.pop())
+   |      ^~~~
+tests/lang/deques/error_types.plum:17:12: error[E0415]: deque[int] has no method 'push'; a deque has push_back/push_front and pop_back/pop_front
+17 | drop(q[0], q.push(3), q.pop())
+   |            ^~~~~~
+tests/lang/deques/error_types.plum:17:23: error[E0415]: deque[int] has no method 'pop'; a deque has push_back/push_front and pop_back/pop_front
+17 | drop(q[0], q.push(3), q.pop())
+   |                       ^~~~~
+tests/lang/deques/error_types.plum:19:6: error[E0410]: heap[int] can't be indexed with [ ]; read its smallest item with peek(), or turn it into a list with sorted()
+19 | drop(hp[0])
+   |      ^~~~~
+tests/lang/deques/error_types.plum:21:1: error[E0410]: a counter's counts can't be assigned; count with ct.add(value, times), or take a value out with ct.remove(value)
+21 | ct["a"] = 2
+   | ^~~~~~~
+tests/lang/deques/error_types.plum:22:1: error[E0410]: a counter's counts can't be assigned; count with ct.add(value, times), or take a value out with ct.remove(value)
+22 | ct["b"] += 1
+   | ^~~~~~~
+tests/lang/deques/error_types.plum:23:6: error[E0415]: counter[str] has no method 'get'; c[value] is its count, 0 if it hasn't been counted
+23 | drop(ct.get("a"), ct["a"] + "x")
+   |      ^~~~~~
+tests/lang/deques/error_types.plum:23:19: error[E0403]: can't add int and str; to put a value in text, use interpolation: "text {value}"
+23 | drop(ct.get("a"), ct["a"] + "x")
+   |                   ^~~~~~~~~~~~~
+tests/lang/deques/error_types.plum:24:1: error[E0412]: two loop names need a map; for a position and a value write 'for i, x in items.enumerate()'
+24 | for x, n in q {
+   | ^~~~~~~~~~~~~~~
+tests/lang/deques/error_types.plum:28:7: error[E0402]: 'xs' expects list[int], found deque[int]
+28 | takes(q)
+   |       ^
+tests/lang/deques/error_types.plum:30:1: error[E0408]: '?.' can't call push_back(), which changes deque[int] in place; unwrap it with 'if plant' and store the result back in 'opt'
+30 | opt?.push_back(1)
+   | ^~~~~~~~~~~~~~
+tests/lang/deques/error_types.plum:31:10: error[E0408]: len() needs a str, list, map, set, deque, heap or counter, found deque[int]?
+31 | drop(len(opt))
+   |          ^~~
+23 errors
+For more about these errors, run `plum explain E0409` (also E0414, E0406, E0415, E0402, E0416, E0410, E0403, E0412, E0408).

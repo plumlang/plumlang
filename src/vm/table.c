@@ -50,15 +50,24 @@ static uint64_t hash_key(const PlumTable *t, PlumValue key) {
     return 0; /* other key types are refused by the type checker */
 }
 
-PlumTable *plum_table_new(bool is_set, const uint64_t seed[2]) {
+static PlumTable *table_new(bool is_set, bool is_counter, const uint64_t seed[2]) {
     PlumTable *t = plum_alloc_zeroed(1, sizeof *t);
     t->obj.refcount = 1;
     t->obj.type = PLUM_OBJ_MAP;
-    plum_alloc_count(is_set ? PLUM_MADE_SET : PLUM_MADE_MAP);
+    plum_alloc_count(is_set ? PLUM_MADE_SET : is_counter ? PLUM_MADE_COUNTER : PLUM_MADE_MAP);
     t->is_set = is_set;
+    t->is_counter = is_counter;
     t->seed[0] = seed[0];
     t->seed[1] = seed[1];
     return t;
+}
+
+PlumTable *plum_table_new(bool is_set, const uint64_t seed[2]) {
+    return table_new(is_set, false, seed);
+}
+
+PlumTable *plum_counter_new(const uint64_t seed[2]) {
+    return table_new(false, true, seed);
 }
 
 /* Rebuild the index for at least `want` live entries, closing gaps. */
@@ -178,7 +187,7 @@ PlumTable *plum_table_unique(PlumValue *slot) {
     if (plum_obj_unique(&t->obj)) {
         return t;
     }
-    PlumTable *copy = plum_table_new(t->is_set, t->seed);
+    PlumTable *copy = table_new(t->is_set, t->is_counter, t->seed);
     for (size_t i = 0; i < t->used; i++) {
         const PlumTableEntry *e = &t->entries[i];
         if (!e->removed) {
@@ -201,7 +210,7 @@ const PlumTableEntry *plum_table_next(const PlumTable *t, int64_t *pos) {
 }
 
 bool plum_tables_equal(const PlumTable *a, const PlumTable *b) {
-    if (a->count != b->count || a->is_set != b->is_set) {
+    if (a->count != b->count || a->is_set != b->is_set || a->is_counter != b->is_counter) {
         return false;
     }
     for (size_t i = 0; i < a->used; i++) {

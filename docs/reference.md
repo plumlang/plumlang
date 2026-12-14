@@ -21,7 +21,8 @@ every `output` block is exactly what the block before it prints.
   an error, never wrap-around.
 - `and`, `or`, `not`: there is no `&&`, `||`, `!`, `++` or `--`.
 - Only `T?` types can be `none`. Use `??`, `?.` or `if plant x = opt`.
-- Strings, lists, maps, sets and tuples are values: assigning copies them.
+- Strings, lists, maps, sets, deques, heaps, counters and tuples are
+  values: assigning copies them.
   Tree objects are shared references.
 - An empty list or map needs a type: `plant xs: list[int] = []`,
   `plant m: map[str, int] = {:}`.
@@ -64,6 +65,7 @@ Hello, Earth! 510064472 km²
 | `list[T]` | `[1, 2, 3]` |
 | `map[K, V]` | `{"a": 1}`, empty `{:}` |
 | `set[T]` | `set([1, 2])` |
+| `deque[T]`, `heap[T]`, `counter[T]` | `deque([1, 2])`, `heap([2, 1])`, `counter(["a", "a"])` |
 | `T?` | a `T` or `none` |
 | `(int, int) -> int` | a function |
 
@@ -125,7 +127,7 @@ From lowest to highest precedence: `??` · `or` · `and` · `not` ·
 `* / // %` · unary `- ~` · `**` · `as` · call, index, `.`, `?.`.
 
 Comparisons don't chain (`a < b < c` is an error). `x in xs` tests
-membership in a list, set, map (keys) or string. Compound assignment:
+membership in a list, set, map (keys), deque, heap, counter or string. Compound assignment:
 `+= -= *= /= //= %= **= &= |= ^= <<= >>=`.
 
 ## Collections
@@ -173,6 +175,33 @@ set([1, 2, 3]) 3
 [1, 2] [1, 2, 3]
 ```
 
+### Deques, heaps and counters
+
+```plum
+plant todo = deque([2, 3])
+todo.push_front(1)                 # O(1) at either end
+drop(todo.pop_front(), todo.pop_back(), todo)
+
+plant h = heap([5, 1, 4])          # the smallest first
+h.push(2)
+drop(h.pop(), h.peek() ?? 0, h)
+plant by_length = heap[str](key: (s) => len(s))
+by_length.push("ccc")
+by_length.push("a")
+drop(by_length.pop())
+
+plant words = counter(["a", "b", "a"])
+words.add("c", 3)
+drop(words["a"], words["z"], words.most_common(2))
+```
+
+```output
+1 3 deque([2])
+1 2 heap([2, 4, 5])
+a
+2 0 [("c", 3), ("a", 2)]
+```
+
 ### Tuples
 
 ```plum
@@ -207,8 +236,11 @@ start good one
 | `list[T]` | `push pop insert remove_at clear first last repeat reverse reversed sort sorted sorted_by contains index_of join map filter reduce any all find max min max_by min_by sum enumerate` |
 | `map[K, V]` | `get remove keys values clear` (`m[k]` throws `KeyError` if missing; `m.get(k)` gives `V?`) |
 | `set[T]` | `add remove contains clear` |
+| `deque[T]` | `push_back push_front pop_back pop_front first last clear to_list` |
+| `heap[T]` | `push pop peek clear sorted` (`heap[T](key: f)` orders by `f(item)`) |
+| `counter[T]` | `add remove most_common total to_map clear` (`c[x]` is 0 if never counted) |
 
-`plum stdlib list` (or `map`, `set`) lists the methods with their
+`plum stdlib list` (or `map`, `set`, `deque`, `heap`, `counter`) lists the methods with their
 signatures and what they do.
 
 ## Control flow

@@ -369,6 +369,7 @@ There is no truthiness: `if count {` is a type error; write `if count > 0 {`.
 | `none` | `none` |
 | a JSON null (3.9) | `null` |
 | list, map, set | `[1, 2]`, `{"a": 1}`, `set([1, 2])`, with strings inside quoted |
+| deque, heap, counter | `deque([1, 2])`, `heap([1, 2])` (in the order it pops), `counter({"a": 2})` |
 | tuple | `(1, "a")`, with strings inside quoted |
 | tree | its `to_str()` (trait `Show`), else `<TreeName>` |
 
@@ -447,6 +448,9 @@ a narrowed name can't be none when it is read.
 | `list[T]` | `[1, 2, 3]`, `[]`, `[x].repeat(n)`, `list(a..b)` | Ordered, growable. Index from 0 |
 | `map[K, V]` | `{"a": 1}`, `{:}` | Keys are `int`, `str`, `bool`, `byte`, a `kind`, or a tuple of them (3.8); insertion order is kept |
 | `set[T]` | `set([1, 2])`, `set()`, `set[int]()` | Unique values, insertion order kept |
+| `deque[T]` | `deque([1, 2])`, `deque()`, `deque[int]()` | A queue open at both ends (3.4.1) |
+| `heap[T]` | `heap([3, 1])`, `heap()`, `heap[int]()`, `heap[Job](key: f)` | A priority queue: the smallest item first (3.4.2) |
+| `counter[T]` | `counter(["a", "b", "a"])`, `counter()`, `counter[str]()` | How many times each value was counted (3.4.3) |
 
 The empty literals `[]` and `{:}`, and the empty set `set()`, need a type
 from context; `set[T]()` says it:
@@ -463,6 +467,96 @@ Without one, they are E0409. `set[T]()` takes no arguments, like
 
 Reading a list out of bounds, or a missing map key with `m[k]`, is a
 runtime error; `m.get(k)` returns `V?` instead.
+
+`deque`, `heap` and `counter` are made the same way as sets: from a
+list's items (`deque(xs)`), or empty, with the type from context
+(`plant q: deque[int] = deque()`) or written (`deque[int]()`, E0409
+without either). Like lists, maps and sets they are values (11.1): a copy
+shares the items until one side changes, and a method that changes one
+works on the variable in place (`q.push_back(1)`), copying it first if
+another variable shares it. `len()` counts their items, `x in c` looks
+for an item, `==` compares two of the same type, and `str()` and `drop`
+print them as `deque([1, 2])`, `heap([1, 2])` and `counter({"a": 2})`.
+None of them is a `Json` value or a map key; `json.stringify` writes one
+held in an object's field as an array (a deque front to back, a heap in
+the order it pops) or, for a counter of `str`, an object. Their methods
+are listed by `plum stdlib deque` (`heap`, `counter`), like a list's.
+
+*Why built in.* A deque needs a buffer that can start anywhere, a heap
+needs to order its items, and both are generic in their item type, which
+neither Plumlang code nor a native module can express yet (16, open
+question 3). Built in beside `list`, `map` and `set`, they are typed,
+copied on write and printed like them, and cost nothing for programs
+that don't use them.
+
+#### 3.4.1 Deques
+
+A `deque[T]` (a double-ended queue) adds and removes items at either end
+in O(1): `push_back`, `push_front`, `pop_back`, `pop_front`. `first()` and
+`last()` read the ends as `T?`, `none` for an empty deque; popping one is
+an `IndexError`. A deque has no index, `d[i]`, since it is for its ends
+(E0410): `to_list()` gives its items front to back, and `for x in d`
+goes over them in that order.
+
+```plum
+plant queue = deque[str]()
+queue.push_back("b")
+queue.push_back("c")
+queue.push_front("a")
+drop(queue, queue.pop_front(), queue.first())   # deque(["a", "b", "c"]) a b
+```
+
+#### 3.4.2 Heaps
+
+A `heap[T]` gives back its smallest item first: `push(x)` in O(log n),
+`pop()` in O(log n) (an `IndexError` when empty), `peek()` in O(1) as
+`T?`. Items with equal order come out in the order they went in, so what
+a heap pops is fully determined. `sorted()`, `for x in h`, printing and
+`==` see the items in the order they would pop, without changing the
+heap.
+
+A heap orders its items as `sort()` orders numbers, strings and tuples of
+them (E0414 for other items). Any other items, objects of a tree
+included, need a key: `heap[T](key: f)`, or `heap(key: f)` with the type
+from context, makes an empty heap that orders each item by `f(item)`,
+which must give a number, a string or a tuple of them (E0415), as for
+`sorted_by`. The key runs once, when an item is pushed; to make the
+largest come first, give a key that turns the order round, like
+`(j) => -j.priority`. A heap of a list's items, `heap(xs)`, is built in
+O(n) and orders by the items themselves.
+
+```plum
+tree Job {
+    name: str
+    due: int
+}
+plant jobs = heap[Job](key: (j) => j.due)
+jobs.push(Job("write", 2))
+jobs.push(Job("plan", 1))
+drop(jobs.pop().name, jobs.pop().name)          # plan write
+drop(heap([3, 1, 2]))                           # heap([1, 2, 3])
+```
+
+#### 3.4.3 Counters
+
+A `counter[T]` counts values that could be map keys (E0414 for others):
+`add(x)` counts `x` once more, `add(x, n)` n more, and a count that falls
+to 0 or below takes the value out, so every value in a counter has a
+count of 1 or more. `c[x]` is the count of `x`, `0` for a value never
+counted (not a `KeyError`); counts change only through `add` and
+`remove`, never `c[x] = n` (E0410). `remove(x)` takes a value out and
+gives its count. `most_common(n)` gives the `n` values counted most, as
+`(value, count)` tuples, most first, equal counts in the order they were
+first counted (all of them without `n`); `total()` adds the counts up;
+`to_map()` gives a `map[T, int]`. `len(c)` is the number of different
+values, and `for x in c` and `for x, n in c` go over them in the order
+they were first counted.
+
+```plum
+plant words = counter(["a", "b", "a"])
+words.add("c", 3)
+drop(words["a"], words["z"], words.most_common(2))  # 2 0 [("c", 3), ("a", 2)]
+```
 
 A list filled with one value is `[x].repeat(n)`, like `"ab".repeat(n)`
 for text; `*` is only arithmetic, for lists as for strings. `list(a..b)`
@@ -779,8 +873,8 @@ Bitwise operators bind tighter than comparisons, as in Rust, Go and Swift:
 
 ### 4.9 Membership and type tests
 
-`x in collection` tests membership in a list, set, map (keys) or string
-(substring). `value is Type` tests the runtime type of a trait or optional
+`x in collection` tests membership in a list, set, map (keys), deque,
+heap, counter (a value counted at least once) or string (substring). `value is Type` tests the runtime type of a trait or optional
 value:
 
 | `x` is | `x is none` | `x is T` |
@@ -1012,8 +1106,10 @@ could only end with `break`, which `while good` says better.
 
 ### 5.5 for
 
-`for` walks over a range, a list, a set, a map, a string (its characters)
-or anything with an `iter()` method (trait `Iterable`).
+`for` walks over a range, a list, a set, a map, a string (its characters),
+a deque (front to back), a heap (in the order it pops), a counter (its
+values, or `for x, n in c` with their counts) or anything with an `iter()`
+method (trait `Iterable`).
 
 ```plum
 for i in 0..10 { drop(i) }
@@ -1255,7 +1351,7 @@ These are always available without `seed`:
 |---|---|
 | `drop(values...)` | print the values separated by spaces, then a newline |
 | `ask(prompt: str = "") -> str?` | print the prompt, read a line from standard input; `none` at end of input |
-| `len(x) -> int` | length of a string (in characters), list, map or set |
+| `len(x) -> int` | length of a string (in characters), list, map, set, deque, heap or counter |
 | `int`, `float`, `str`, `byte` | conversions (section 3.2) |
 | `type_of(x) -> str` | the name of `x`'s type, for messages and debugging (below) |
 | `assert(cond: bool, message: str = "")` | throw an `AssertError` if `cond` is `bad`; its message is `message`, or `assertion failed` without one |
@@ -1748,8 +1844,8 @@ and `AssertError`. The errors the language itself raises are these:
 
 ### 11.1 Value types and reference types
 
-Numbers, booleans, `none`, strings, lists, maps, sets, tuples and kinds
-are **values**: assigning or passing one gives the receiver its own copy, so
+Numbers, booleans, `none`, strings, lists, maps, sets, deques, heaps,
+counters, tuples and kinds are **values**: assigning or passing one gives the receiver its own copy, so
 changing one never changes the other.
 
 ```plum
@@ -1843,7 +1939,7 @@ counted). "Still in use at exit" is what the run allocated and didn't
 free: more than 0 means objects left alive in reference cycles (find them
 with `--check-leaks`). Values made are counted by kind: strings, lists,
 maps, sets, tree objects, kind values, closures, captured variables, weak
-references, tasks, channels and tuples. Without `--mem-stats` nothing is counted
+references, tasks, channels, tuples, deques, heaps and counters. Without `--mem-stats` nothing is counted
 and the run costs the same.
 
 ## 12. Tasks and concurrency (Stage 5)

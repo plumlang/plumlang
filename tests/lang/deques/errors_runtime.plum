@@ -1,0 +1,36 @@
+# What deques, heaps and counters throw at run time (spec 3.4).
+plant d = deque[int]()
+try {
+    d.pop_front()
+} catch e {
+    drop(type_of(e), e.message)
+}
+try {
+    d.pop_back()
+} catch e {
+    drop(type_of(e), e.message)
+}
+plant h = heap[str]()
+try {
+    h.pop()
+} catch e {
+    drop(type_of(e), e.message)
+}
+plant c = counter(["a"])
+try {
+    drop(c.most_common(-1))
+} catch e {
+    drop(type_of(e), e.message)
+}
+c.add("big", 9223372036854775807)
+try {
+    c.add("big")
+} catch e {
+    drop(type_of(e), e.message)
+}
+try {
+    drop(c.total())
+} catch e {
+    drop(type_of(e), e.message)
+}
+drop(c["big"], c["a"])

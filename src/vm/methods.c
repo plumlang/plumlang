@@ -3,6 +3,7 @@
 
 #include "stdlib/native.h"
 #include "util/alloc.h"
+#include "vm/collections.h"
 #include "vm/table.h"
 #include "vm/vm.h"
 
@@ -121,12 +122,57 @@ static const PlumNativeFunction set_reference[] = {
     {"clear", "(self: set[T])", NULL, "remove every value (in place)"},
 };
 
+static const PlumNativeFunction deque_reference[] = {
+    {"push_back", "(self: deque[T], value: T)", NULL, "add value at the back (in place), in O(1)"},
+    {"push_front", "(self: deque[T], value: T)", NULL,
+     "add value at the front (in place), in O(1)"},
+    {"pop_back", "(self: deque[T]) -> T", NULL,
+     "remove the item at the back and give it, in O(1); an IndexError if the deque is empty"},
+    {"pop_front", "(self: deque[T]) -> T", NULL,
+     "remove the item at the front and give it, in O(1); an IndexError if the deque is empty"},
+    {"first", "(self: deque[T]) -> T?", NULL,
+     "the item at the front, or none if the deque is empty"},
+    {"last", "(self: deque[T]) -> T?", NULL, "the item at the back, or none if the deque is empty"},
+    {"clear", "(self: deque[T])", NULL, "remove every item (in place)"},
+    {"to_list", "(self: deque[T]) -> list[T]", NULL, "the items front to back, as a list"},
+};
+
+static const PlumNativeFunction heap_reference[] = {
+    {"push", "(self: heap[T], value: T)", NULL,
+     "add value (in place), in O(log n); a heap with a key calls it once, here"},
+    {"pop", "(self: heap[T]) -> T", NULL,
+     "remove the smallest item and give it, in O(log n); equal ones come out in the order they "
+     "went in; an IndexError if the heap is empty"},
+    {"peek", "(self: heap[T]) -> T?", NULL,
+     "the smallest item without removing it, in O(1); none if the heap is empty"},
+    {"clear", "(self: heap[T])", NULL, "remove every item (in place)"},
+    {"sorted", "(self: heap[T]) -> list[T]", NULL,
+     "the items in the order pop() would give them, as a list; the heap stays as it is"},
+};
+
+static const PlumNativeFunction counter_reference[] = {
+    {"add", "(self: counter[T], value: T, times: int = 1)", NULL,
+     "count value times more (in place); a count that falls to 0 or below removes the value"},
+    {"remove", "(self: counter[T], value: T) -> int", NULL,
+     "remove value and give the count it had, 0 if it wasn't there"},
+    {"most_common", "(self: counter[T], n: int? = none) -> list[(T, int)]", NULL,
+     "the n values counted most (all of them without n), with their counts, most first; equal "
+     "counts in the order they were first counted"},
+    {"total", "(self: counter[T]) -> int", NULL, "all the counts added up"},
+    {"to_map", "(self: counter[T]) -> map[T, int]", NULL, "the counts as a map"},
+    {"clear", "(self: counter[T])", NULL, "remove every value (in place)"},
+};
+
 #define REFERENCE(name, doc, table) {name, doc, table, sizeof table / sizeof table[0], NULL, 0}
 
 static const PlumNativeModule references[] = {
     REFERENCE("list", "the methods of list[T], always available on lists", list_reference),
     REFERENCE("map", "the methods of map[K, V], always available on maps", map_reference),
     REFERENCE("set", "the methods of set[T], always available on sets", set_reference),
+    REFERENCE("deque", "the methods of deque[T], always available on deques", deque_reference),
+    REFERENCE("heap", "the methods of heap[T], always available on heaps", heap_reference),
+    REFERENCE("counter", "the methods of counter[T], always available on counters",
+              counter_reference),
 };
 
 const PlumNativeModule *plum_method_reference(const char *name) {
@@ -236,11 +282,247 @@ static bool run_table_method(PlumMethod m, PlumValue *receiver, const PlumValue 
     }
 }
 
+/* Methods of deques. */
+static bool run_deque_method(PlumMethod m, PlumValue *receiver, const PlumValue *args,
+                             PlumValue *result, PlumErrorKind *kind, char *error,
+                             size_t error_size) {
+    PlumDeque *d = methods[m].mutates ? plum_deque_unique(receiver) : plum_as_deque(*receiver);
+    switch (m) {
+    case PLUM_METHOD_DEQUE_PUSH_BACK:
+    case PLUM_METHOD_DEQUE_PUSH_FRONT:
+        if (d->len >= PLUM_MAX_LIST) {
+            *kind = PLUM_ERROR_VALUE;
+            snprintf(error, error_size,
+                     "%s: the deque would have more than %zu items, the most a deque can hold",
+                     methods[m].name, PLUM_MAX_LIST);
+            return false;
+        }
+        if (m == PLUM_METHOD_DEQUE_PUSH_BACK) {
+            plum_deque_push_back(d, plum_retain(args[0]));
+        } else {
+            plum_deque_push_front(d, plum_retain(args[0]));
+        }
+        return true;
+    case PLUM_METHOD_DEQUE_POP_BACK:
+    case PLUM_METHOD_DEQUE_POP_FRONT:
+        if (d->len == 0) {
+            snprintf(error, error_size, "%s() on an empty deque", methods[m].name);
+            return false;
+        }
+        *result =
+            m == PLUM_METHOD_DEQUE_POP_BACK ? plum_deque_pop_back(d) : plum_deque_pop_front(d);
+        return true;
+    case PLUM_METHOD_DEQUE_FIRST:
+    case PLUM_METHOD_DEQUE_LAST:
+        if (d->len > 0) {
+            *result = plum_retain(plum_deque_at(d, m == PLUM_METHOD_DEQUE_FIRST ? 0 : d->len - 1));
+        }
+        return true;
+    case PLUM_METHOD_DEQUE_CLEAR:
+        plum_deque_clear(d);
+        return true;
+    case PLUM_METHOD_DEQUE_TO_LIST:
+        *result = plum_obj(&plum_deque_to_list(d)->obj);
+        return true;
+    default:
+        snprintf(error, error_size, "internal error: unknown method %d", (int)m);
+        return false;
+    }
+}
+
+/* Methods of heaps. */
+static bool run_heap_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, int argc,
+                            PlumValue *result, PlumErrorKind *kind, char *error,
+                            size_t error_size) {
+    PlumHeap *h = methods[m].mutates ? plum_heap_unique(receiver) : plum_as_heap(*receiver);
+    switch (m) {
+    case PLUM_METHOD_HEAP_PUSH: {
+        bool keyed = !plum_is_none(h->key_fn);
+        if (keyed != (argc > 1)) {
+            /* the VM gives the key exactly when the heap has a key function */
+            *kind = PLUM_ERROR_ERROR;
+            snprintf(error, error_size, "internal error: a heap's push without its key");
+            return false;
+        }
+        if (h->len >= PLUM_MAX_LIST) {
+            *kind = PLUM_ERROR_VALUE;
+            snprintf(error, error_size,
+                     "push: the heap would have more than %zu items, the most a heap can hold",
+                     PLUM_MAX_LIST);
+            return false;
+        }
+        plum_heap_push(h, plum_retain(args[0]), keyed ? plum_retain(args[1]) : plum_none());
+        return true;
+    }
+    case PLUM_METHOD_HEAP_POP:
+        if (h->len == 0) {
+            snprintf(error, error_size, "pop() on an empty heap");
+            return false;
+        }
+        *result = plum_heap_pop(h);
+        return true;
+    case PLUM_METHOD_HEAP_PEEK:
+        if (h->len > 0) {
+            *result = plum_retain(h->entries[0].item);
+        }
+        return true;
+    case PLUM_METHOD_HEAP_CLEAR:
+        plum_heap_clear(h);
+        return true;
+    case PLUM_METHOD_HEAP_SORTED:
+        *result = plum_obj(&plum_heap_sorted(h)->obj);
+        return true;
+    default:
+        snprintf(error, error_size, "internal error: unknown method %d", (int)m);
+        return false;
+    }
+}
+
+/* Methods of counters, whose values are the counts of their keys, each 1
+ * or more. */
+static bool run_counter_method(PlumMethod m, PlumValue *receiver, const PlumValue *args,
+                               PlumValue *result, PlumErrorKind *kind, char *error,
+                               size_t error_size) {
+    PlumTable *t = methods[m].mutates ? plum_table_unique(receiver) : plum_as_table(*receiver);
+    switch (m) {
+    case PLUM_METHOD_COUNTER_ADD: {
+        /* times defaults to 1 (passed as none) */
+        int64_t times = plum_is_none(args[1]) ? 1 : plum_as_int(args[1]);
+        PlumValue *at = plum_table_find(t, args[0]);
+        int64_t now = at != NULL ? plum_as_int(*at) : 0;
+        if ((times > 0 && now > INT64_MAX - times) || (times < 0 && now < INT64_MIN - times)) {
+            *kind = PLUM_ERROR_OVERFLOW;
+            snprintf(error, error_size,
+                     "integer overflow: a count of %lld + %lld doesn't fit in an int, in add()",
+                     (long long)now, (long long)times);
+            return false;
+        }
+        now += times;
+        if (now <= 0) {
+            PlumValue gone;
+            if (at != NULL && plum_table_remove(t, args[0], &gone)) {
+                plum_release_int(gone);
+            }
+        } else if (at != NULL) {
+            plum_release_int(*at);
+            *at = plum_int(now);
+        } else {
+            plum_table_put(t, plum_retain(args[0]), plum_int(now));
+        }
+        return true;
+    }
+    case PLUM_METHOD_COUNTER_REMOVE: {
+        PlumValue gone;
+        *result = plum_table_remove(t, args[0], &gone) ? gone : plum_int(0);
+        return true;
+    }
+    case PLUM_METHOD_COUNTER_TOTAL: {
+        int64_t total = 0;
+        int64_t pos = 0;
+        const PlumTableEntry *e;
+        while ((e = plum_table_next(t, &pos)) != NULL) {
+            int64_t x = plum_as_int(e->value);
+            if (total > INT64_MAX - x) {
+                *kind = PLUM_ERROR_OVERFLOW;
+                snprintf(error, error_size,
+                         "integer overflow: %lld + %lld doesn't fit in an int, in total()",
+                         (long long)total, (long long)x);
+                return false;
+            }
+            total += x;
+        }
+        *result = plum_int(total);
+        return true;
+    }
+    case PLUM_METHOD_COUNTER_MOST_COMMON: {
+        /* n defaults to all of them (passed as none) */
+        size_t want = t->count;
+        if (!plum_is_none(args[0])) {
+            int64_t n = plum_as_int(args[0]);
+            if (n < 0) {
+                *kind = PLUM_ERROR_VALUE;
+                snprintf(error, error_size, "most_common(%lld): the count must be 0 or more",
+                         (long long)n);
+                return false;
+            }
+            if ((uint64_t)n < want) {
+                want = (size_t)n;
+            }
+        }
+        /* a stable merge sort of the entries by count, largest first */
+        size_t n = t->count;
+        const PlumTableEntry **all = plum_alloc_zeroed(n > 0 ? n : 1, sizeof *all);
+        const PlumTableEntry **tmp = plum_alloc_zeroed(n > 0 ? n : 1, sizeof *tmp);
+        int64_t pos = 0;
+        size_t got = 0;
+        const PlumTableEntry *e;
+        while ((e = plum_table_next(t, &pos)) != NULL && got < n) {
+            all[got++] = e;
+        }
+        for (size_t width = 1; width < got; width *= 2) {
+            for (size_t lo = 0; lo < got; lo += 2 * width) {
+                size_t mid = lo + width < got ? lo + width : got;
+                size_t hi = lo + 2 * width < got ? lo + 2 * width : got;
+                size_t i = lo, j = mid, k = lo;
+                while (i < mid && j < hi) {
+                    /* >= keeps equal counts in the order they were first counted */
+                    tmp[k++] = plum_as_int(all[i]->value) >= plum_as_int(all[j]->value) ? all[i++]
+                                                                                        : all[j++];
+                }
+                while (i < mid) {
+                    tmp[k++] = all[i++];
+                }
+                while (j < hi) {
+                    tmp[k++] = all[j++];
+                }
+            }
+            memcpy(all, tmp, got * sizeof *all);
+        }
+        PlumList *out = plum_list_new(want);
+        for (size_t i = 0; i < want && i < got; i++) {
+            PlumTuple *pair = plum_tuple_new(2);
+            pair->items[0] = plum_retain(all[i]->key);
+            pair->items[1] = plum_retain(all[i]->value);
+            plum_list_push(out, plum_obj(&pair->obj));
+        }
+        plum_free(all);
+        plum_free(tmp);
+        *result = plum_obj(&out->obj);
+        return true;
+    }
+    case PLUM_METHOD_COUNTER_TO_MAP: {
+        PlumTable *map = plum_table_new(false, t->seed);
+        int64_t pos = 0;
+        const PlumTableEntry *e;
+        while ((e = plum_table_next(t, &pos)) != NULL) {
+            plum_table_put(map, plum_retain(e->key), plum_retain(e->value));
+        }
+        *result = plum_obj(&map->obj);
+        return true;
+    }
+    case PLUM_METHOD_COUNTER_CLEAR:
+        plum_table_clear(t);
+        return true;
+    default:
+        snprintf(error, error_size, "internal error: unknown method %d", (int)m);
+        return false;
+    }
+}
+
 bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, int argc,
                      PlumValue *result, PlumErrorKind *kind, char *error, size_t error_size) {
     *result = plum_none();
     *kind = PLUM_ERROR_INDEX;
-    if (methods[m].receiver != PLUM_RECEIVER_LIST) {
+    switch (methods[m].receiver) {
+    case PLUM_RECEIVER_LIST:
+        break;
+    case PLUM_RECEIVER_DEQUE:
+        return run_deque_method(m, receiver, args, result, kind, error, error_size);
+    case PLUM_RECEIVER_HEAP:
+        return run_heap_method(m, receiver, args, argc, result, kind, error, error_size);
+    case PLUM_RECEIVER_COUNTER:
+        return run_counter_method(m, receiver, args, result, kind, error, error_size);
+    default:
         if (run_table_method(m, receiver, args, result)) {
             return true;
         }

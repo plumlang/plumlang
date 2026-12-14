@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0 */
 #include "vm/text.h"
 
+#include "util/alloc.h"
 #include "util/array.h"
 #include "util/fmt.h"
+#include "vm/collections.h"
 #include "vm/table.h"
 
 #include <math.h>
@@ -351,11 +353,47 @@ static bool put_plain(Buf *b, PlumValue v, bool quote_strings, const PlumTextHoo
         put(b, ")", 1);
         return true;
     }
+    case PLUM_OBJ_DEQUE: {
+        /* deque([1, 2]), front to back */
+        const PlumDeque *d = plum_as_deque(v);
+        put(b, "deque([", 7);
+        for (size_t i = 0; i < d->len; i++) {
+            if (i > 0) {
+                put(b, ", ", 2);
+            }
+            if (!put_plain(b, plum_deque_at(d, i), true, hook, depth + 1)) {
+                return false;
+            }
+        }
+        put(b, "])", 2);
+        return true;
+    }
+    case PLUM_OBJ_HEAP: {
+        /* heap([1, 2]), in the order the items would pop */
+        const PlumHeap *h = plum_as_heap(v);
+        size_t *order = plum_alloc_zeroed(h->len > 0 ? h->len : 1, sizeof(size_t));
+        plum_heap_order(h, order);
+        bool ok = true;
+        put(b, "heap([", 6);
+        for (size_t i = 0; ok && i < h->len; i++) {
+            if (i > 0) {
+                put(b, ", ", 2);
+            }
+            ok = put_plain(b, h->entries[order[i]].item, true, hook, depth + 1);
+        }
+        plum_free(order);
+        put(b, "])", 2);
+        return ok;
+    }
     case PLUM_OBJ_MAP: {
-        /* {"a": 1} and {:} for maps, set([1, 2]) for sets, in insertion order */
+        /* {"a": 1} and {:} for maps, set([1, 2]) for sets, counter({"a": 2})
+         * for counters, in insertion order */
         PlumTable *t = plum_as_table(v);
+        if (t->is_counter) {
+            put(b, "counter(", 8);
+        }
         if (!t->is_set && t->count == 0) {
-            put(b, "{:}", 3);
+            put(b, t->is_counter ? "{:})" : "{:}", t->is_counter ? 4 : 3);
             return true;
         }
         put(b, t->is_set ? "set([" : "{", t->is_set ? 5 : 1);
@@ -377,7 +415,7 @@ static bool put_plain(Buf *b, PlumValue v, bool quote_strings, const PlumTextHoo
                 }
             }
         }
-        put(b, t->is_set ? "])" : "}", t->is_set ? 2 : 1);
+        put(b, t->is_set ? "])" : t->is_counter ? "})" : "}", t->is_set || t->is_counter ? 2 : 1);
         return true;
     }
     }

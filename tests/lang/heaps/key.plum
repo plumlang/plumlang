@@ -1,0 +1,83 @@
+# heap[T](key: f): ordered by f(item), worked out once per push (spec 3.4.2).
+tree Job {
+    name: str
+    due: int
+}
+
+plant jobs = heap[Job](key: (j) => j.due)
+jobs.push(Job("write", 2))
+jobs.push(Job("plan", 1))
+jobs.push(Job("review", 2))
+jobs.push(Job("ship", 3))
+drop(len(jobs), jobs.peek()?.name ?? "none")
+while len(jobs) > 0 {
+    plant j = jobs.pop()
+    drop(j.name, j.due)                  # equal keys: first in, first out
+}
+
+# the largest first, by turning the order round
+plant loud = heap[str](key: (s) => -len(s))
+for w in ["a", "abc", "ab"] {
+    loud.push(w)
+}
+drop(loud, loud.sorted())
+
+# a key of tuples, a named function, and the type from context
+branch by_name(j: Job) -> (str, int) => (j.name, j.due)
+plant named: heap[Job] = heap(key: by_name)
+named.push(Job("b", 1))
+named.push(Job("a", 2))
+named.push(Job("a", 1))
+for j in named {
+    drop(j.name, j.due)
+}
+
+# the key runs once per push
+plant calls = 0
+plant counted = heap[int](key: (x) => {
+    calls += 1
+    return x
+})
+for x in [3, 1, 2] {
+    counted.push(x)
+}
+drop(counted.pop(), counted.pop(), counted.pop(), calls)
+
+# copies keep the key; a field and a map entry run it too
+plant first = heap[str](key: (s) => len(s))
+first.push("ccc")
+plant second = first
+second.push("a")
+drop(first, second)
+tree Queue {
+    items: heap[Job]
+}
+plant q = Queue(heap[Job](key: (j) => j.due))
+q.items.push(Job("late", 9))
+q.items.push(Job("soon", 1))
+plant byday = {"mon": heap[Job](key: (j) => -j.due)}
+byday["mon"].push(Job("x", 1))
+byday["mon"].push(Job("y", 5))
+drop(q.items.pop().name, byday["mon"].pop().name)
+
+# a key that throws leaves the heap as it was
+plant risky = heap[int](key: (x) => 10 // x)
+risky.push(5)
+try {
+    risky.push(0)
+} catch e {
+    drop(type_of(e), len(risky))
+}
+
+# a key that replaces the heap it orders is an error, not a mixed heap
+plant other = heap[int]()
+branch swap(x: int) -> int {
+    other = heap[int]()
+    return x
+}
+other = heap[int](key: swap)
+try {
+    other.push(1)
+} catch e {
+    drop(e.message)
+}

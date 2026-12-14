@@ -679,8 +679,9 @@ is the same error: check it with `if plant g = f { g(1) }`.
 
 ### E0409
 
-A type the checker can't work out: `none`, `[]` or `{:}` with nothing to
-say what they hold. Write the type.
+A type the checker can't work out: `none`, `[]`, `{:}`, `set()`, `deque()`,
+`heap()` or `counter()` with nothing to say what they hold. Write the
+type.
 
 ```plum
 plant names = []                    # error
@@ -706,7 +707,16 @@ plant fact: (int) -> int = (n) => {
 ### E0410
 
 Indexing with the wrong type of index, or indexing something that can't be
-indexed.
+indexed. A deque and a heap have no index (read their ends with `first()`,
+`last()` and `peek()`, or make a list of them), and a counter's counts are
+read with `c[x]` but never assigned: they change through `add` and
+`remove`.
+
+```plum
+plant words = counter(["a"])
+words["a"] = 3                      # error
+words.add("a", 2)                   # fix
+```
 
 ### E0411
 
@@ -717,8 +727,9 @@ with a value.
 
 ### E0412
 
-A `for` loop over something that isn't a range, list, set, map, string or
-channel; or two loop names over something other than a map.
+A `for` loop over something that isn't a range, list, set, map, deque,
+heap, counter, string or channel; or two loop names over something other
+than a map or a counter.
 
 ```plum
 for i, x in items { }               # error
@@ -740,7 +751,15 @@ The same holds for `throw` used as a value: `x ?? throw 404` is an error.
 ### E0414
 
 A type with the wrong number of type arguments: `list` needs one
-(`list[int]`), `map` two (`map[str, int]`), `int` none.
+(`list[int]`), `map` two (`map[str, int]`), `int` none. Also a collection
+that can't hold its items: a set or a counter of values that can't be map
+keys, or a heap without a key of items it can't order (numbers, strings
+and tuples of them are ordered).
+
+```plum
+plant jobs = heap[Job]()                        # error: how are Jobs ordered?
+plant jobs = heap[Job](key: (j) => j.due)       # fix
+```
 
 ### E0418
 

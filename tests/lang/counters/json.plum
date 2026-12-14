@@ -1,0 +1,13 @@
+# JSON of a tree's deque, heap and counter fields (spec 3.4): arrays, a
+# deque front to back and a heap in the order it pops, and an object.
+seed json
+
+tree Report {
+    recent: deque[str]
+    urgent: heap[int]
+    hits: counter[str]
+}
+
+plant r = Report(deque(["b", "a"]), heap([3, 1, 2]), counter(["x", "y", "x"]))
+drop(json.stringify(r))
+drop(json.stringify(r.hits.to_map()), json.stringify(r.recent.to_list()))

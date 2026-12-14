@@ -103,6 +103,9 @@ static const PlumBranch *method_decl(const PlumSymbol *decl, const char *name, i
 static bool compile_native_value(Compiler *c, const PlumExpr *e);
 static const PlumTy *operator_param(const PlumTy *t, const char *name, const PlumTy *arg);
 static bool items_have_equals(const PlumTy *list);
+static bool read_as_list(const PlumTy *t);
+static void emit_as_list(Compiler *c, const PlumTy *t, uint32_t line);
+static bool elems_have_equals(const PlumTy *elem);
 static void compile_method_body(Compiler *c, PlumFunction *fn, const PlumBranch *m);
 static const PlumCase *named_case(const PlumExpr *callee, PlumSymbol **kind);
 static void compile_case_value(Compiler *c, const PlumExpr *e, const PlumExpr *callee,
@@ -1045,6 +1048,19 @@ static void compile_binary(Compiler *c, const PlumExpr *e) {
             }
             return;
         }
+        if (read_as_list(l->ty) && elems_have_equals(l->ty->as.elem)) {
+            /* deques and heaps of objects with equals: their items, in
+             * order, by it */
+            compile_expr(c, l);
+            emit_as_list(c, l->ty, line);
+            compile_expr(c, r);
+            emit_as_list(c, r->ty, line);
+            op2(c, PLUM_OP_METHOD, PLUM_METHOD_LIST_EQUAL_ITEMS, 1, line);
+            if (!eq) {
+                op(c, PLUM_OP_NOT, line);
+            }
+            return;
+        }
         if (ty_is(l->ty, PLUM_TY_LIST) && items_have_equals(l->ty)) {
             /* lists of objects with equals: item by item with it */
             compile_expr(c, l);
@@ -1142,6 +1158,28 @@ static void compile_binary(Compiler *c, const PlumExpr *e) {
             op1(c, PLUM_OP_GET_LOCAL, x, line);
             op2(c, PLUM_OP_METHOD, PLUM_METHOD_LIST_CONTAINS_EQUALS, 1, line);
             c->fs->next_slot = saved;
+            return;
+        }
+        if (read_as_list(r->ty) && elems_have_equals(r->ty->as.elem)) {
+            /* x in a deque or heap of objects with equals: in its items,
+             * as a list, by equals, x computed first */
+            int saved = c->fs->next_slot;
+            uint16_t x = new_local(c, NULL, e->span);
+            compile_as(c, l, r->ty->as.elem);
+            op1(c, PLUM_OP_SET_LOCAL, x, line);
+            compile_expr(c, r);
+            emit_as_list(c, r->ty, line);
+            op1(c, PLUM_OP_GET_LOCAL, x, line);
+            op2(c, PLUM_OP_METHOD, PLUM_METHOD_LIST_CONTAINS_EQUALS, 1, line);
+            c->fs->next_slot = saved;
+            return;
+        }
+        if (read_as_list(r->ty)) {
+            /* x in a deque or heap: in its items, as a list */
+            compile_as(c, l, r->ty->as.elem);
+            compile_expr(c, r);
+            emit_as_list(c, r->ty, line);
+            op(c, PLUM_OP_CONTAINS, line);
             return;
         }
         compile_as(c, l, ty_is(r->ty, PLUM_TY_MAP) ? r->ty->as.map.key : r->ty->as.elem);
@@ -1490,6 +1528,14 @@ static int builtin_id(const char *name) {
         }
     }
     return -1;
+}
+
+/* heap[T](key: f) or heap(key: f): an empty heap ordered by f, made by
+ * the built-in from (none, f). */
+static void compile_heap_key(Compiler *c, const PlumExpr *e, uint32_t line) {
+    op(c, PLUM_OP_NONE, line);
+    compile_expr(c, e->as.call.args[0].value);
+    op2(c, PLUM_OP_CALL_BUILTIN, (uint16_t)PLUM_BUILTIN_HEAP, 2, line);
 }
 
 /* ------------------------------------------------------------------ */
@@ -2057,6 +2103,27 @@ static bool items_have_equals(const PlumTy *list) {
     return t != list && operator_param(t, "equals", t) != NULL;
 }
 
+/* Is `t` a deque or a heap, which loops, `in` and `==` (on objects with
+ * equals) read as a list: front to back, or in the order it pops? */
+static bool read_as_list(const PlumTy *t) {
+    return ty_is(t, PLUM_TY_DEQUE) || ty_is(t, PLUM_TY_HEAP);
+}
+
+/* The deque or heap on the stack, as a list (read_as_list). */
+static void emit_as_list(Compiler *c, const PlumTy *t, uint32_t line) {
+    op2(c, PLUM_OP_METHOD,
+        ty_is(t, PLUM_TY_DEQUE) ? PLUM_METHOD_DEQUE_TO_LIST : PLUM_METHOD_HEAP_SORTED, 0, line);
+}
+
+/* Do a deque's or heap's items (or the items of lists in them) have equals? */
+static bool elems_have_equals(const PlumTy *elem) {
+    const PlumTy *t = elem;
+    while (ty_is(t, PLUM_TY_LIST)) {
+        t = t->as.elem;
+    }
+    return operator_param(t, "equals", t) != NULL;
+}
+
 /*
  * obj.method(args), obj?.method(args) and super.method(args). The
  * receiver goes first, as the method's self; INVOKE puts the method found
@@ -2544,9 +2611,10 @@ static void compile_unpack(Compiler *c, const PlumExpr *pattern, const PlumExpr 
 
 static void compile_index(Compiler *c, const PlumExpr *e) {
     const PlumExpr *obj = e->as.index.object, *idx = e->as.index.index;
-    if (ty_is(obj->ty, PLUM_TY_MAP)) {
+    if (ty_is(obj->ty, PLUM_TY_MAP) || ty_is(obj->ty, PLUM_TY_COUNTER)) {
+        /* a counter is a table too, and gives 0 for a value it hasn't counted */
         compile_expr(c, obj);
-        compile_as(c, idx, obj->ty->as.map.key);
+        compile_as(c, idx, ty_is(obj->ty, PLUM_TY_MAP) ? obj->ty->as.map.key : obj->ty->as.elem);
         op(c, PLUM_OP_INDEX_MAP, e->span.line);
         return;
     }
@@ -2685,9 +2753,8 @@ static void compile_method(Compiler *c, const PlumExpr *e) {
     bool optional = callee->as.field.optional; /* xs?.first(): none when xs is none */
     const PlumTy *fty = optional ? unwrap_optional(callee->ty) : callee->ty;
     const PlumTy *rty = optional ? unwrap_optional(obj->ty) : obj->ty;
-    PlumMethodReceiver receiver = ty_is(rty, PLUM_TY_MAP)   ? PLUM_RECEIVER_MAP
-                                  : ty_is(rty, PLUM_TY_SET) ? PLUM_RECEIVER_SET
-                                                            : PLUM_RECEIVER_LIST;
+    int r = plum_ty_receiver(rty);
+    PlumMethodReceiver receiver = r >= 0 ? (PlumMethodReceiver)r : PLUM_RECEIVER_LIST;
     int m = plum_method_find(receiver, callee->as.field.name);
     if (m < 0 || !ty_is(fty, PLUM_TY_FUNC) || (optional && plum_method_mutates((PlumMethod)m))) {
         unsupported(c, e->span, "this method", 36);
@@ -2982,9 +3049,18 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
     if (callee->kind == PLUM_EXPR_INDEX && callee->as.index.object->kind == PLUM_EXPR_NAME &&
         callee->as.index.object->symbol != NULL &&
         callee->as.index.object->symbol->kind == PLUM_SYM_BUILTIN_TYPE &&
-        strcmp(callee->as.index.object->symbol->name, "set") == 0) {
-        /* set[T](): an empty set */
-        op2(c, PLUM_OP_CALL_BUILTIN, (uint16_t)builtin_id("set"), 0, line);
+        (strcmp(callee->as.index.object->symbol->name, "set") == 0 ||
+         strcmp(callee->as.index.object->symbol->name, "deque") == 0 ||
+         strcmp(callee->as.index.object->symbol->name, "heap") == 0 ||
+         strcmp(callee->as.index.object->symbol->name, "counter") == 0)) {
+        /* set[T](), deque[T](), heap[T]() and counter[T](): empty;
+         * heap[T](key: f), empty and ordered by f */
+        int id = builtin_id(callee->as.index.object->symbol->name);
+        if (id == PLUM_BUILTIN_HEAP && e->as.call.arg_count == 1) {
+            compile_heap_key(c, e, line);
+            return;
+        }
+        op2(c, PLUM_OP_CALL_BUILTIN, (uint16_t)id, 0, line);
         return;
     }
 
@@ -2999,6 +3075,11 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
         int id = builtin_id(sym->name);
         if (id < 0) {
             unsupported(c, e->span, "this built-in", 36);
+            return;
+        }
+        if (id == PLUM_BUILTIN_HEAP && e->as.call.arg_count == 1 &&
+            e->as.call.args[0].name != NULL) {
+            compile_heap_key(c, e, line); /* heap(key: f), its type from context */
             return;
         }
         if (id == PLUM_BUILTIN_LIST) {
@@ -3057,7 +3138,7 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
         if (callee->as.field.optional) {
             rty = unwrap_optional((PlumTy *)rty); /* xs?.first() */
         }
-        if (ty_is(rty, PLUM_TY_LIST) || ty_is(rty, PLUM_TY_MAP) || ty_is(rty, PLUM_TY_SET)) {
+        if (plum_ty_receiver(rty) >= 0) {
             compile_method(c, e);
             return;
         }
@@ -3672,7 +3753,8 @@ static void compile_for_each(Compiler *c, const PlumStmt *s) {
                      strcmp(it->as.call.callee->as.field.name, "enumerate") == 0;
     const PlumExpr *source = enumerate ? it->as.call.callee->as.field.object : it;
     if (!ty_is(source->ty, PLUM_TY_LIST) && !ty_is(source->ty, PLUM_TY_MAP) &&
-        !ty_is(source->ty, PLUM_TY_SET) && !ty_is(source->ty, PLUM_TY_STR)) {
+        !ty_is(source->ty, PLUM_TY_SET) && !ty_is(source->ty, PLUM_TY_STR) &&
+        !ty_is(source->ty, PLUM_TY_COUNTER) && !read_as_list(source->ty)) {
         unsupported(c, it->span, "loops over this", 36);
         return;
     }
@@ -3687,6 +3769,9 @@ static void compile_for_each(Compiler *c, const PlumStmt *s) {
         new_local(c, s->symbol2, s->span); /* var + 1: the item, or the value */
     }
     compile_expr(c, source);
+    if (read_as_list(source->ty)) {
+        emit_as_list(c, source->ty, line); /* a deque front to back, a heap as it pops */
+    }
     op1(c, PLUM_OP_SET_LOCAL, list, line);
     emit_const(c, plum_int(0), s->span);
     op1(c, PLUM_OP_SET_LOCAL, (uint16_t)(list + 1), line);

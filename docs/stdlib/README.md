@@ -12,7 +12,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 |---|---|
 | [`math`](math.md) | constants and functions on numbers, and random numbers |
 | [`str`](str.md) | the methods of strings, always available without `seed` |
-| [`list`](list.md), [`map`](map.md), [`set`](set.md) | the methods of collections, always available without `seed` |
+| [`list`](list.md), [`map`](map.md), [`set`](set.md), [`deque`](deque.md), [`heap`](heap.md), [`counter`](counter.md) | the methods of collections, always available without `seed` |
 | [`io`](io.md) | standard input, output and error |
 | [`os`](os.md) | the program's arguments, the environment and running commands |
 | [`time`](time.md) | clocks, sleeping and dates |

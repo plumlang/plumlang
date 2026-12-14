@@ -1,0 +1,7 @@
+IndexError pop_front() on an empty deque
+IndexError pop_back() on an empty deque
+IndexError pop() on an empty heap
+ValueError most_common(-1): the count must be 0 or more
+OverflowError integer overflow: a count of 9223372036854775807 + 1 doesn't fit in an int, in add()
+OverflowError integer overflow: 1 + 9223372036854775807 doesn't fit in an int, in total()
+9223372036854775807 1

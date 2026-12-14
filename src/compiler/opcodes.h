@@ -295,7 +295,10 @@ typedef enum PlumOpcode {
     X(ASSERT, "assert")   \
     X(EXIT, "exit")       \
     X(ASK, "ask")         \
-    X(LIST, "list")
+    X(LIST, "list")       \
+    X(DEQUE, "deque")     \
+    X(HEAP, "heap")       \
+    X(COUNTER, "counter")
 
 typedef enum PlumBuiltin {
 #define PLUM_BUILTIN_ENUM(name, text) PLUM_BUILTIN_##name,
