@@ -1,8 +1,11 @@
 /* SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0 */
 /* The math module: numbers, and the program's random numbers. */
 #include "stdlib/native.h"
+#include "util/fmt.h"
 
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #define ARGS PlumNative *n, const PlumValue *args, int argc, PlumValue *result
 
@@ -165,7 +168,11 @@ static bool m_ceil(ARGS) {
     return to_int(n, "ceil", x, ceil(x), result);
 }
 
-/* round(x) halves away from zero; round(x, digits) keeps that many decimals. */
+/*
+ * round(x) halves away from zero; round(x, digits) keeps that many
+ * decimals. Both judge a half on x's exact value, as "{x:.2}" does
+ * (spec 4.10), so the two always show the same digits.
+ */
 static bool m_round(ARGS) {
     double x = plum_num(args[0]);
     if (argc < 2 || plum_is_none(args[1])) {
@@ -177,8 +184,20 @@ static bool m_round(ARGS) {
         return plum_native_throw(n, PLUM_ERROR_VALUE, "round: digits must be -15 to 15, not %lld",
                                  (long long)digits);
     }
-    double scale = pow(10.0, (double)digits);
-    *result = plum_float(round(x * scale) / scale);
+    if (!isfinite(x) || fabs(x) >= 4503599627370496.0) {
+        *result = plum_float(x); /* from 2^52 up, every float is whole */
+        return true;
+    }
+    double nudged = plum_float_tie_away(x, (int)digits);
+    if (digits >= 0) {
+        /* printf rounds the exact value correctly; read its digits back */
+        char text[64];
+        snprintf(text, sizeof text, "%.*f", (int)digits, nudged);
+        *result = plum_float(strtod(text, NULL));
+    } else {
+        double scale = pow(10.0, (double)-digits);
+        *result = plum_float(round(nudged / scale) * scale);
+    }
     return true;
 }
 

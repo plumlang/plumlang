@@ -1,0 +1,10 @@
+# A format the compiler can read is checked there: E0129 (spec 4.10, #276).
+plant n = 5
+plant w = 3
+drop("{n:q}")
+drop("{n:<05}")
+drop("{n:,x}")
+drop("{n:,e}")
+drop("{n:.}")
+drop("{n:<{w}q}")
+drop("{n:5000}")

@@ -5,8 +5,10 @@
 #include "util/fmt.h"
 #include "vm/table.h"
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef PLUM_ARRAY(char) Buf;
@@ -50,69 +52,14 @@ static size_t utf8_prefix(const char *s, size_t len, size_t chars) {
     return i;
 }
 
-typedef struct Spec {
-    char fill[5]; /* one UTF-8 character */
-    char align;   /* 0, '<', '>', '^' */
-    long width;
-    long precision; /* -1: none */
-    char type;      /* 0 or one of d f e x X o b */
-} Spec;
+typedef PlumFormat Spec;
 
 static bool parse_spec(const char *f, Spec *spec, char *error, size_t error_size) {
-    memset(spec, 0, sizeof *spec);
-    strcpy(spec->fill, " ");
-    spec->precision = -1;
-    if (f == NULL) {
-        return true;
-    }
-    size_t n = strlen(f), i = 0;
-    /* [fill] align: the fill is one character, possibly multi-byte. */
-    size_t first = n > 0 ? utf8_prefix(f, n, 1) : 0;
-    if (first < n && strchr("<>^", f[first]) != NULL && first <= 4) {
-        memcpy(spec->fill, f, first);
-        spec->fill[first] = '\0';
-        spec->align = f[first];
-        i = first + 1;
-    } else if (n > 0 && strchr("<>^", f[0]) != NULL) {
-        spec->align = f[0];
-        i = 1;
-    }
-    while (i < n && f[i] >= '0' && f[i] <= '9') {
-        spec->width = spec->width * 10 + (f[i++] - '0');
-        if (spec->width > 4096) {
-            snprintf(error, error_size, "the width in \"%s\" is too large (at most 4096)", f);
-            return false;
-        }
-    }
-    if (i < n && f[i] == '.') {
-        i++;
-        spec->precision = 0;
-        if (i >= n || f[i] < '0' || f[i] > '9') {
-            snprintf(error, error_size, "\"%s\" needs digits after '.'", f);
-            return false;
-        }
-        while (i < n && f[i] >= '0' && f[i] <= '9') {
-            spec->precision = spec->precision * 10 + (f[i++] - '0');
-            if (spec->precision > 100) {
-                snprintf(error, error_size, "the precision in \"%s\" is too large (at most 100)",
-                         f);
-                return false;
-            }
-        }
-    }
-    if (i < n && strchr("dfexXob", f[i]) != NULL) {
-        spec->type = f[i++];
-    }
-    if (i != n) {
-        snprintf(error, error_size, "\"%s\" is not a format; formats look like .2, >8, <10, x or b",
-                 f);
-        return false;
-    }
-    return true;
+    return plum_format_parse(f, spec, error, error_size);
 }
 
 /* Digits of |v| in `base`, with a '-' for negatives. */
-static void put_int_base(Buf *b, int64_t v, int base, bool upper) {
+static void int_base(char *out, int64_t v, int base, bool upper) {
     char digits[72];
     size_t n = 0;
     uint64_t u = v < 0 ? (uint64_t)0 - (uint64_t)v : (uint64_t)v;
@@ -122,11 +69,68 @@ static void put_int_base(Buf *b, int64_t v, int base, bool upper) {
         u /= (uint64_t)base;
     } while (u != 0);
     if (v < 0) {
-        put(b, "-", 1);
+        *out++ = '-';
     }
     while (n > 0) {
-        put(b, &digits[--n], 1);
+        *out++ = digits[--n];
     }
+    *out = '\0';
+}
+
+/* A float in printf's `conversion` ('f' or 'e') with `precision` digits,
+ * halves rounded away from zero (spec 4.10). */
+static void float_text(char *out, size_t size, double f, char conversion, int precision) {
+    int decimals = precision;
+    if (conversion == 'e' && f != 0.0 && isfinite(f)) {
+        /* the decimals of x.xxxe+E count from 10^E */
+        char probe[40];
+        snprintf(probe, sizeof probe, "%.17e", f);
+        const char *e = strchr(probe, 'e');
+        decimals = precision - (e != NULL ? atoi(e + 1) : 0);
+    }
+    f = plum_float_tie_away(f, decimals);
+    snprintf(out, size, conversion == 'e' ? "%.*e" : "%.*f", precision, f);
+}
+
+/*
+ * The number's text with its thousands separators and its zeros
+ * (spec 4.10): "-1234.5" under "010,.1" is "-01,234.5".
+ */
+static void put_digits(Buf *b, const char *text, const Spec *spec, bool decimal) {
+    size_t sign = text[0] == '-' ? 1 : 0;
+    const char *body = text + sign;
+    /* inf and nan have no digits to pad or group */
+    if (!(body[0] >= '0' && body[0] <= '9') && !(body[0] >= 'a' && body[0] <= 'f') &&
+        !(body[0] >= 'A' && body[0] <= 'F')) {
+        put(b, text, strlen(text));
+        return;
+    }
+    size_t whole = decimal ? strspn(body, "0123456789") : strlen(body);
+    size_t rest = strlen(body + whole);
+    size_t digits = whole;
+    if (spec->zero && spec->width > 0) {
+        size_t want = (size_t)spec->width;
+        for (;;) {
+            size_t len = sign + digits + rest + (spec->group ? (digits - 1) / 3 : 0);
+            if (len >= want) {
+                break;
+            }
+            digits++;
+        }
+    }
+    put(b, text, sign);
+    for (size_t i = 0; i < digits; i++) {
+        size_t left = digits - i; /* digits from here to the point */
+        if (spec->group && i > 0 && left % 3 == 0) {
+            put(b, ",", 1);
+        }
+        if (i < digits - whole) {
+            put(b, "0", 1);
+        } else {
+            put(b, &body[i - (digits - whole)], 1);
+        }
+    }
+    put(b, body + whole, rest);
 }
 
 static bool put_number(Buf *b, PlumValue v, const Spec *spec, char *error, size_t error_size) {
@@ -141,33 +145,35 @@ static bool put_number(Buf *b, PlumValue v, const Spec *spec, char *error, size_
             snprintf(error, error_size, "format '%c' needs an int", spec->type);
             return false;
         }
-        put_int_base(b, plum_as_int(v),
-                     spec->type == 'b'   ? 2
-                     : spec->type == 'o' ? 8
-                                         : 16,
-                     spec->type == 'X');
+        int_base(tmp, plum_as_int(v),
+                 spec->type == 'b'   ? 2
+                 : spec->type == 'o' ? 8
+                                     : 16,
+                 spec->type == 'X');
+        put_digits(b, tmp, spec, false);
         return true;
     case 'd':
         if (!is_int) {
             snprintf(error, error_size, "format 'd' needs an int; use .0 to round a float");
             return false;
         }
-        put_int_base(b, plum_as_int(v), 10, false);
+        int_base(tmp, plum_as_int(v), 10, false);
+        put_digits(b, tmp, spec, true);
         return true;
     default:
         break;
     }
     double f = is_int ? (double)plum_as_int(v) : plum_as_float(v);
     if (spec->type == 'e') {
-        snprintf(tmp, sizeof tmp, "%.*e", spec->precision >= 0 ? (int)spec->precision : 6, f);
+        float_text(tmp, sizeof tmp, f, 'e', spec->precision >= 0 ? (int)spec->precision : 6);
     } else if (spec->type == 'f' || spec->precision >= 0) {
-        snprintf(tmp, sizeof tmp, "%.*f", spec->precision >= 0 ? (int)spec->precision : 6, f);
+        float_text(tmp, sizeof tmp, f, 'f', spec->precision >= 0 ? (int)spec->precision : 6);
     } else if (is_int) {
-        snprintf(tmp, sizeof tmp, "%lld", (long long)plum_as_int(v));
+        int_base(tmp, plum_as_int(v), 10, false);
     } else {
         plum_format_float(f, tmp);
     }
-    put(b, tmp, strlen(tmp));
+    put_digits(b, tmp, spec, true);
     return true;
 }
 
@@ -386,8 +392,11 @@ PlumString *plum_value_text_with(PlumValue v, const char *format, const PlumText
             return NULL;
         }
     } else {
-        if (spec.type != 0) {
-            snprintf(error, error_size, "format '%c' needs a number", spec.type);
+        if (spec.type != 0 || spec.zero || spec.group) {
+            snprintf(error, error_size, "format '%c' needs a number",
+                     spec.type != 0 ? spec.type
+                     : spec.zero    ? '0'
+                                    : ',');
             return NULL;
         }
         if (plum_is_obj(v, PLUM_OBJ_STRING) && spec.precision >= 0) {

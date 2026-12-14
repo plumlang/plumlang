@@ -1,0 +1,2 @@
+tests/lang/strings/error_format_text.plum:3: ValueError: format '0' needs a number
+  in <main>, line 3

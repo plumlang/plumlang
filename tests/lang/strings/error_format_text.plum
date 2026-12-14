@@ -1,0 +1,3 @@
+# Zeros and thousands separators need a number: a ValueError on text.
+plant name = "plum"
+drop("{name:05}")
