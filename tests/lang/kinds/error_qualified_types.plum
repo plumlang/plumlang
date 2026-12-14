@@ -1,0 +1,7 @@
+# The kind's name in a case pattern is checked like the short form (#346).
+kind Shape { Circle(r: float), Point }
+kind Color { Red, Green(level: int) }
+plant s = Shape.Circle(1.0)
+drop(match s { Color.Green(n) => 1.0, else => 0.0 })
+drop(match s { Shape.Circle(r, q) => r, else => 0.0 })
+drop(match s { Shape.Circle(r) => r.upper(), else => "" })

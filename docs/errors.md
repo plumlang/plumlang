@@ -534,7 +534,9 @@ to the importing file).
 
 Something in a `match` pattern that can't be one. A pattern is a literal, a
 range, a kind case (with names to bind its values), a `root` constant, or
-`_`. A bare name doesn't match anything: use `else`.
+`_`. A bare name doesn't match anything: use `else`. A case may be written
+with its kind, `Shape.Circle(r)`; the error names a kind that has no such
+case (`Shape has no case 'Square'`).
 
 ```plum
 match light {

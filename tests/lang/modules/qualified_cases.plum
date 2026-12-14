@@ -1,0 +1,9 @@
+# A case written with its module and kind names is a pattern, values and all (#346).
+seed ./lib/marks as marks
+
+branch show(m: marks.Mark) -> str => match m {
+    marks.Mark.Dot => "dot"
+    marks.Mark.Label(text, size) => "{text} at {size}"
+}
+
+drop(show(marks.Mark.Label("hi", 12)), show(marks.Mark.Dot))

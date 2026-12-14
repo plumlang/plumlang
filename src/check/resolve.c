@@ -428,6 +428,45 @@ static PlumSymbol *find_case(const Resolver *r, const char *name) {
     return NULL;
 }
 
+/* After a pattern error, `Nope(r) => r`: bind the names anyway, so the arm's
+ * body doesn't add an "unknown name" error for each. */
+static void bind_quietly(Resolver *r, PlumExpr *e) {
+    for (size_t i = 0; i < e->as.call.arg_count; i++) {
+        PlumExpr *arg = e->as.call.args[i].value;
+        if (arg->kind == PLUM_EXPR_NAME) {
+            bind_pattern_name(r, arg);
+        }
+    }
+}
+
+/*
+ * The case a pattern names with its kind, `Shape.Circle(r)` or
+ * `shapes.Shape.Circle(r)`; reports E0309 and gives NULL when that isn't one.
+ */
+static PlumSymbol *qualified_case(Resolver *r, PlumExpr *callee) {
+    resolve_expr(r, callee->as.field.object);
+    const PlumExpr *obj = callee->as.field.object;
+    const char *name = callee->as.field.name;
+    if (obj->kind == PLUM_EXPR_ERROR || (obj->kind == PLUM_EXPR_NAME && obj->symbol == NULL)) {
+        return NULL; /* already reported */
+    }
+    if (obj->kind != PLUM_EXPR_NAME || obj->symbol == NULL || obj->symbol->kind != PLUM_SYM_KIND) {
+        plum_diag_error(r->diags, callee->span, "E0309",
+                        "a case pattern names a kind case, like Circle(r) or Shape.Circle(r); "
+                        "'%s' isn't one",
+                        name);
+        return NULL;
+    }
+    const PlumSymbol *kind = obj->symbol;
+    PlumSymbol *c = find_case(r, name);
+    if (c == NULL || c->owner == NULL || (c->owner != kind && c->owner->decl != kind->decl)) {
+        plum_diag_error(r->diags, callee->span, "E0309", "%s has no case '%s'", kind->name, name);
+        return NULL;
+    }
+    callee->symbol = c;
+    return c;
+}
+
 static void resolve_pattern(Resolver *r, PlumExpr *e) {
     switch (e->kind) {
     case PLUM_EXPR_WILDCARD:
@@ -465,9 +504,19 @@ static void resolve_pattern(Resolver *r, PlumExpr *e) {
         return;
     case PLUM_EXPR_CALL: {
         PlumExpr *callee = e->as.call.callee;
-        PlumSymbol *c = callee->kind == PLUM_EXPR_NAME ? find_case(r, callee->as.name) : NULL;
+        PlumSymbol *c = NULL;
+        if (callee->kind == PLUM_EXPR_NAME) {
+            c = find_case(r, callee->as.name);
+        } else if (callee->kind == PLUM_EXPR_FIELD) {
+            c = qualified_case(r, callee); /* Shape.Circle(r), like Shape.Point */
+            if (c == NULL) {
+                bind_quietly(r, e); /* one error is enough: no "unknown name 'r'" after it */
+                return;
+            }
+        }
         if (c == NULL) {
             pattern_error(r, e);
+            bind_quietly(r, e);
             return;
         }
         callee->symbol = c;
