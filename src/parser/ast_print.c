@@ -205,7 +205,11 @@ static void print_expr(FILE *out, const PlumExpr *e, int indent) {
         fputs("(index ", out);
         print_expr(out, e->as.index.object, indent);
         fputc(' ', out);
-        print_expr(out, e->as.index.index, indent);
+        if (e->as.index.type != NULL) {
+            plum_print_type(out, e->as.index.type);
+        } else {
+            print_expr(out, e->as.index.index, indent);
+        }
         fputc(')', out);
         break;
     case PLUM_EXPR_FIELD:

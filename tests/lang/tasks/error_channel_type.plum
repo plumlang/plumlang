@@ -1,0 +1,2 @@
+plant pairs = Channel[(int, str)]()
+pairs.send((1, 2))

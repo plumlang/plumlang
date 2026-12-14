@@ -898,8 +898,10 @@ whether its context or its returns give that result (spec 6.4).
 ### E0503
 
 A `match` that doesn't cover every possible value (spec 5.3): a kind case
-left out, a bool match without both `good` and `bad`, or a match on a number
-or string without an `else` arm.
+left out, a bool match without both `good` and `bad`, a match on a tuple
+that leaves out a combination of its bools and kind cases (the message
+shows one, like `(good, bad)`), or a match on a number or string without
+an `else` arm.
 
 ```plum
 kind Light { Red, Yellow, Green }

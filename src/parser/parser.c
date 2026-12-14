@@ -991,6 +991,45 @@ static bool is_comparison(PlumTokenKind k) {
 
 static PlumExpr *parse_prec_in(PlumParser *p, int min_prec);
 
+/*
+ * Just after `Channel[`: is this `Channel[T](...)`, the brackets closed
+ * and a call following? Then T is read as a type, so it can be any type
+ * (`list[int]`, `(int, str)`, `int?`), not only what reads as a value.
+ */
+static bool channel_type_ahead(const PlumParser *p, const PlumExpr *left) {
+    if (left->kind != PLUM_EXPR_NAME || strcmp(left->as.name, "Channel") != 0) {
+        return false;
+    }
+    int depth = 0;
+    for (size_t i = p->pos; i < p->count; i++) {
+        switch (p->tokens[i].kind) {
+        case PLUM_TOK_LBRACKET:
+        case PLUM_TOK_LPAREN:
+            depth++;
+            break;
+        case PLUM_TOK_RPAREN:
+            depth--;
+            break;
+        case PLUM_TOK_RBRACKET:
+            if (depth-- == 0) {
+                return i + 1 < p->count && p->tokens[i + 1].kind == PLUM_TOK_LPAREN;
+            }
+            break;
+        case PLUM_TOK_EOF:
+        case PLUM_TOK_NEWLINE:
+        case PLUM_TOK_LBRACE:
+        case PLUM_TOK_RBRACE:
+            return false;
+        default:
+            break;
+        }
+        if (depth < 0) {
+            return false;
+        }
+    }
+    return false;
+}
+
 /* Each call nests one deeper, and so does each operator applied to the
  * left side (parse_prec_in), since that makes the tree one level taller. */
 static PlumExpr *parse_prec(PlumParser *p, int min_prec) {
@@ -1019,6 +1058,16 @@ static PlumExpr *parse_prec_in(PlumParser *p, int min_prec) {
             left = parse_call(p, left);
             continue;
         case PLUM_TOK_LBRACKET: {
+            if (channel_type_ahead(p, left)) {
+                /* Channel[T](...): T is any type, like list[int] or (int, str) */
+                PlumType *type = plum_parse_type(p);
+                expect(p, PLUM_TOK_RBRACKET, "']' after the channel's type");
+                PlumExpr *e = new_expr(p, PLUM_EXPR_INDEX, join(left->span, previous(p)->span));
+                e->as.index.object = left;
+                e->as.index.type = type;
+                left = e;
+                continue;
+            }
             PlumExpr *index = plum_parse_expr(p);
             expect(p, PLUM_TOK_RBRACKET, "']'");
             PlumExpr *e = new_expr(p, PLUM_EXPR_INDEX, join(left->span, previous(p)->span));
