@@ -524,7 +524,7 @@ static bool b_from_int(ARGS) {
 /* to_int(v: str) -> int */
 static bool b_to_int(ARGS) {
     (void)argc;
-    Big a;
+    Big a = {0};
     if (!decode(n, args[0], &a)) {
         return false;
     }
