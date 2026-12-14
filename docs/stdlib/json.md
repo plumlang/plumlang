@@ -73,8 +73,11 @@ if plant d = doc {
 The same holds for `[j].first()`, `m.get(k)` on a `map[str, Json]`, and a
 function that gives `Json?`.
 
-Before 2.5 a null was `none`, so `doc == none` was how to test for it.
-That is now always `bad` (warning W0404): write `doc.is_null()` instead.
+Before 2.5 a null was `none`, so `doc == none` (or a `none =>` arm of a
+`match` on it) was how to test for it. That is now always `bad`, and the
+arm never matches (warning W0404): write `doc.is_null()` instead. The
+same goes for comparing a `Json` with a `T?` variable that holds `none`,
+which no longer finds a null and isn't warned about.
 
 ## Errors
 

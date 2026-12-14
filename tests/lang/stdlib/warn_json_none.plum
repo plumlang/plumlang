@@ -5,3 +5,11 @@ drop(doc == none, none != doc)
 drop(doc.is_null())
 plant maybe = try json.parse("null")
 drop(maybe == none)
+match doc {
+    none => drop("never")
+    _ => drop("a value")
+}
+match maybe {
+    none => drop("absent")
+    _ => drop("present")
+}

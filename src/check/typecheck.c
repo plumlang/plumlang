@@ -2997,6 +2997,12 @@ static void check_pattern(Checker *c, PlumExpr *p, PlumTy *subject) {
         }
         return;
     }
+    if (subject->kind == PLUM_TY_JSON && t->kind == PLUM_TY_NONE) {
+        /* a JSON null is its own value, not none (#271) */
+        plum_diag_warning(c->diags, p->span, "W0404",
+                          "a Json is never none, so this pattern never matches; to test for "
+                          "JSON's null, call is_null()");
+    }
     if (!plum_ty_assignable(t, subject) && !plum_ty_assignable(subject, t)) {
         plum_diag_error(c->diags, p->span, "E0417", "this pattern is %s, but the match is on %s",
                         tx(t, b), tx(subject, a));

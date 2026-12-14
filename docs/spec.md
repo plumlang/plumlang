@@ -636,7 +636,9 @@ value is null. A JSON null:
 - is tested for with `j.is_null()`; `j.type_name()` is `"null"`;
 - prints as `null` (3.2.1), and `json.stringify` writes it as `null`;
 - equals every other JSON null, and nothing else: `j == none` is always
-  `bad`, which the checker warns about (W0404);
+  `bad`, and a `none =>` arm of a `match` on a `Json` never matches, which
+  the checker warns about (W0404); `j == o` with `o` a `T?` holding `none`
+  is `bad` too;
 - gives `none` for its typed answers, `j.str()`, `j.int()` and the rest,
   which is how a null becomes a `T?`.
 
