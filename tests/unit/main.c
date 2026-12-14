@@ -17,6 +17,7 @@ static const struct {
     {"random", plum_test_random}, {"orchard", plum_test_orchard},
     {"lsp", plum_test_lsp},       {"playground", plum_test_playground},
     {"doc", plum_test_doc},       {"methods", plum_test_methods},
+    {"embed", plum_test_embed},
 };
 
 int main(void) {
