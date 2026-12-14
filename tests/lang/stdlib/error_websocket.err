@@ -1,3 +1,3 @@
-<stdlib websocket>:273: ValueError: websocket: only ws:// and wss:// URLs, not 'http://example.com/chat'
-  in connect, line 273 of <stdlib websocket>
+<stdlib websocket>:286: ValueError: websocket: only ws:// and wss:// URLs, not 'http://example.com/chat'
+  in connect, line 286 of <stdlib websocket>
   in <main>, line 4

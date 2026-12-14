@@ -10,53 +10,77 @@ seed fs
 seed io
 seed json as jsonlib
 
+## The most header lines a request or response may have.
 root MAX_HEADERS = 100
-root MAX_BODY = 16777216  # 16 MB
-root IDLE_SECONDS = 30.0  # a kept-alive connection waits this long for its next request
+## The largest body read, in bytes: 16 MB.
+root MAX_BODY = 16777216
+## How long a kept-alive connection waits for its next request, in seconds.
+root IDLE_SECONDS = 30.0
 
 # ------------------------------------------------------------------
 # Requests and responses
 # ------------------------------------------------------------------
 
+## A request, as a handler gets it. Make one yourself to test a server with `Server.handle`.
 tree Request {
+    ## The method in capitals: GET, POST, ...
     method: str
+    ## The path, without its query: /users/7.
     path: str
-    query: map[str, str] = {:}    # a key given more than once: its last value
-    params: map[str, str] = {:}   # from the route: /users/:id gives params["id"]
-    headers: map[str, str] = {:}  # names in small letters; a repeated header: its last value
+    ## The query's keys and values, decoded; a key given more than once: its last value.
+    query: map[str, str] = {:}
+    ## The parts the route names: /users/:id gives params["id"].
+    params: map[str, str] = {:}
+    ## The headers, by name in small letters; a repeated header: its last value.
+    headers: map[str, str] = {:}
+    ## The body, as bytes; "" if there is none.
     body: str = ""
-    remote: str = ""                             # the client, as "host:port"
-    repeated_query: map[str, list[str]] = {:}    # the earlier values of repeated keys
-    repeated_headers: map[str, list[str]] = {:}  # the earlier values of repeated headers
+    ## The client, as "host:port".
+    remote: str = ""
+    ## The values before the last of each query key given more than once.
+    repeated_query: map[str, list[str]] = {:}
+    ## The values before the last of each header given more than once.
+    repeated_headers: map[str, list[str]] = {:}
 
+    ## A header's value (its last, if it was given more than once), or none. The name is in any case.
     branch header(name: str) -> str? => self.headers.get(name.lower())
-    # Every value of a header, in order; [] if there is none.
+    ## Every value of a header, in order; [] if there is none.
     branch headers_all(name: str) -> list[str] {
         return all_values(self.headers, self.repeated_headers, name.lower())
     }
-    # Every value of a query key (?tag=a&tag=b), in order; [] if there is none.
+    ## Every value of a query key (?tag=a&tag=b), in order; [] if there is none.
     branch query_all(key: str) -> list[str] => all_values(self.query, self.repeated_query, key)
+    ## The body parsed as JSON; a ParseError if it isn't.
     branch json() -> Json => jsonlib.parse(self.body)
+    ## The method and the path: GET /users/7.
     branch to_str() -> str => "{self.method} {self.path}"
 }
 
+## A response: what a handler returns, and what the client gets back.
 tree Response {
+    ## The status code: 200, 404, ...
     status: int = 200
+    ## The body, as bytes.
     body: str = ""
-    headers: map[str, str] = {:}                 # a repeated header: its last value
-    error: Error? = none                         # a 500's error that a handler didn't catch; never sent
-    repeated_headers: map[str, list[str]] = {:}  # the earlier values of repeated headers
-    # A 101 Switching Protocols response's new protocol: the server sends
-    # the response, then hands the connection to it (websocket.handler).
+    ## The headers, by name in small letters; a repeated header: its last value.
+    headers: map[str, str] = {:}
+    ## A 500's error that a handler didn't catch; never sent.
+    error: Error? = none
+    ## The values before the last of each header given more than once.
+    repeated_headers: map[str, list[str]] = {:}
+    ## A 101 Switching Protocols response's new protocol: the server sends
+    ## the response, then hands the connection to it (websocket.handler).
     upgrade: ((Connection) -> none)? = none
 
+    ## A header's value (its last, if it was given more than once), or none. The name is in any case.
     branch header(name: str) -> str? => self.headers.get(name.lower())
-    # Every value of a header, in order (several set-cookie lines); [] if there is none.
+    ## Every value of a header, in order (several set-cookie lines); [] if there is none.
     branch headers_all(name: str) -> list[str] {
         return all_values(self.headers, self.repeated_headers, name.lower())
     }
+    ## The body parsed as JSON; a ParseError if it isn't.
     branch json() -> Json => jsonlib.parse(self.body)
-    # Set a header, replacing every value it had.
+    ## Set a header, replacing every value it had.
     branch with_header(name: str, value: str) -> Response {
         check_header(name, value)
         plant key = name.lower()
@@ -64,8 +88,8 @@ tree Response {
         self.repeated_headers.remove(key)
         return self
     }
-    # Add a value to a header, keeping the ones it has: each is sent as a
-    # line of its own, as set-cookie needs.
+    ## Add a value to a header, keeping the ones it has: each is sent as a
+    ## line of its own, as set-cookie needs.
     branch add_header(name: str, value: str) -> Response {
         check_header(name, value)
         plant key = name.lower()
@@ -77,10 +101,13 @@ tree Response {
         self.headers[key] = value
         return self
     }
+    ## Is the status 200 to 299?
     branch ok() -> bool => self.status >= 200 and self.status < 300
+    ## The status and its reason: 404 Not Found.
     branch to_str() -> str => "{self.status} {reason(self.status)}"
 }
 
+## The reason phrase of a status code: "Not Found" for 404; "Status" for one it doesn't know.
 branch reason(status: int) -> str => match status {
     101 => "Switching Protocols"
     200 => "OK"
@@ -102,22 +129,27 @@ branch reason(status: int) -> str => match status {
     else => "Status"
 }
 
+## A plain text response (text/plain; charset=utf-8).
 branch text(body: str, status: int = 200) -> Response {
     return Response(status, body, {"content-type": "text/plain; charset=utf-8"})
 }
 
+## An HTML response (text/html; charset=utf-8).
 branch html(body: str, status: int = 200) -> Response {
     return Response(status, body, {"content-type": "text/html; charset=utf-8"})
 }
 
+## A JSON response: `value` as JSON text, with content-type application/json.
 branch json(value: Json, status: int = 200) -> Response {
     return Response(status, jsonlib.stringify(value), {"content-type": "application/json"})
 }
 
+## A redirect to `to`: 302 Found, unless `status` is another.
 branch redirect(to: str, status: int = 302) -> Response {
     return Response(status, "", {"location": to})
 }
 
+## A text response with the status `code` and `message`, or the status's reason when there is none: `status(404)`.
 branch status(code: int, message: str = "") -> Response {
     return text(if message == "" { reason(code) } else { message }, status: code)
 }
@@ -126,7 +158,7 @@ branch status(code: int, message: str = "") -> Response {
 # Names given more than once
 # ------------------------------------------------------------------
 
-# Every value of a name: the earlier ones, then the last.
+## Every value of a name: the earlier ones, then the last.
 branch all_values(last: map[str, str], earlier: map[str, list[str]], name: str) -> list[str] {
     if plant value = last.get(name) {
         plant out = earlier.get(name) ?? []
@@ -136,12 +168,15 @@ branch all_values(last: map[str, str], earlier: map[str, list[str]], name: str) 
     return []
 }
 
-# Names and their values as they arrive: the last value of each name, and
-# the earlier values of a name given more than once.
+## Names and their values as they arrive: the last value of each name, and
+## the earlier values of a name given more than once.
 tree Fields {
+    ## The last value of each name.
     last: map[str, str] = {:}
+    ## The values before the last of each name given more than once.
     earlier: map[str, list[str]] = {:}
 
+    ## Add a value of `name`, keeping the ones it had in `earlier`.
     branch add(name: str, value: str) {
         if plant old = self.last.get(name) {
             plant list = self.earlier.get(name) ?? []
@@ -156,9 +191,10 @@ tree Fields {
 # Checking what is sent
 # ------------------------------------------------------------------
 
+## The characters besides letters and digits that a token may hold.
 root TOKEN_EXTRA = "!#$%&'*+-.^_`|~"
 
-# Is `text` an HTTP token (RFC 9110 5.6.2), as header names and methods are?
+## Is `text` an HTTP token (RFC 9110 5.6.2), as header names and methods are?
 branch is_token(text: str) -> bool {
     if text == "" {
         return bad
@@ -171,14 +207,14 @@ branch is_token(text: str) -> bool {
     return good
 }
 
-# Is there a CR, LF or NUL in `text`? Any of them would end a line of the
-# message early, and let the text after it add headers or a body.
+## Is there a CR, LF or NUL in `text`? Any of them would end a line of the
+## message early, and let the text after it add headers or a body.
 branch breaks_line(text: str) -> bool {
     return text.contains("\r") or text.contains("\n") or text.contains("\0")
 }
 
-# A ValueError unless `name` is a token and `value` has no CR, LF or NUL.
-# Nothing is stripped: a header that would split the message isn't sent.
+## A ValueError unless `name` is a token and `value` has no CR, LF or NUL.
+## Nothing is stripped: a header that would split the message isn't sent.
 branch check_header(name: str, value: str) {
     if not is_token(name) {
         throw ValueError(
@@ -190,6 +226,7 @@ branch check_header(name: str, value: str) {
     }
 }
 
+## `check_header` on every header and every earlier value of a repeated one.
 branch check_headers(headers: map[str, str], repeated: map[str, list[str]]) {
     for name, value in headers {
         check_header(name, value)
@@ -203,8 +240,8 @@ branch check_headers(headers: map[str, str], repeated: map[str, list[str]]) {
 # Reading and writing the protocol
 # ------------------------------------------------------------------
 
-# "a=1&b=two&a=3" with %XX and + decoded: the last value of each key, and
-# the earlier ones of a key given more than once.
+## "a=1&b=two&a=3" with %XX and + decoded: the last value of each key, and
+## the earlier ones of a key given more than once.
 branch parse_query_fields(text: str) -> Fields {
     plant out = Fields()
     for pair in text.split("&") {
@@ -221,11 +258,11 @@ branch parse_query_fields(text: str) -> Fields {
     return out
 }
 
-# "a=1&b=two" as a map, with %XX and + decoded; a key given more than once
-# has its last value.
+## "a=1&b=two" as a map, with %XX and + decoded; a key given more than once
+## has its last value.
 branch parse_query(text: str) -> map[str, str] => parse_query_fields(text).last
 
-# Header lines up to the empty one; none if the connection ends first.
+## Header lines up to the empty one; none if the connection ends first.
 branch read_headers(conn: Connection, timeout: float) -> Fields? {
     plant headers = Fields()
     plant count = 0
@@ -248,7 +285,7 @@ branch read_headers(conn: Connection, timeout: float) -> Fields? {
     }
 }
 
-# Exactly `size` bytes of body.
+## Exactly `size` bytes of body.
 branch read_exactly(conn: Connection, size: int, timeout: float) -> str {
     if size > MAX_BODY {
         throw ValueError("a body of {size} bytes is over the limit")
@@ -267,7 +304,7 @@ branch read_exactly(conn: Connection, size: int, timeout: float) -> str {
     return parts.join()
 }
 
-# A body sent in chunks: each a hex size line, the bytes, and a line break.
+## A body sent in chunks: each a hex size line, the bytes, and a line break.
 branch read_chunked(conn: Connection, timeout: float) -> str {
     plant parts: list[str] = []
     plant total = 0
@@ -299,6 +336,7 @@ branch read_chunked(conn: Connection, timeout: float) -> str {
     }
 }
 
+## A message's body from `conn`: chunked, as long as its content-length says, or, with `to_end`, up to the end of the connection.
 branch read_body(conn: Connection, headers: map[str, str], timeout: float, to_end: bool) -> str {
     if (headers.get("transfer-encoding") ?? "").lower().contains("chunked") {
         return read_chunked(conn, timeout)
@@ -323,9 +361,9 @@ branch read_body(conn: Connection, headers: map[str, str], timeout: float, to_en
     return parts.join()
 }
 
-# Each header a line, a repeated one a line per value; a ValueError (and
-# nothing sent) if a name or value could split the message. A message
-# without a body (a 101) can leave out its content-length.
+## Each header a line, a repeated one a line per value; a ValueError (and
+## nothing sent) if a name or value could split the message. A message
+## without a body (a 101) can leave out its content-length.
 branch write_message(
     conn: Connection,
     first_line: str,
@@ -354,13 +392,17 @@ branch write_message(
 # The server
 # ------------------------------------------------------------------
 
+## A route of a server: the method, the pattern split at /, and its handler.
 tree Route {
+    ## The method in capitals.
     method: str
+    ## The pattern's parts: /users/:id is ["", "users", ":id"].
     parts: list[str]
+    ## What answers a request on this route.
     handler: (Request) -> Response
 }
 
-# The pattern /users/:id against /users/7: the params, or none.
+## The pattern /users/:id against /users/7: the params, or none.
 branch match_route(parts: list[str], path: str) -> map[str, str]? {
     plant given = path.split("/")
     if len(given) != len(parts) {
@@ -378,6 +420,7 @@ branch match_route(parts: list[str], path: str) -> map[str, str]? {
     return params
 }
 
+## The content type for a file name's extension (text/css for .css), or application/octet-stream.
 branch content_type(path: str) -> str {
     plant dot = path.split(".")
     plant ext = dot[len(dot) - 1].lower()
@@ -397,48 +440,61 @@ branch content_type(path: str) -> str {
     }
 }
 
+## An HTTP server: routes, middleware and static directories. Make one with `server()`.
 tree Server {
+    ## The routes, in the order they were added; the first that matches answers.
     routes: list[Route] = []
+    ## The middleware, in the order `use` added it; the first runs outermost.
     middleware: list[(Request, (Request) -> Response) -> Response] = []
+    ## The prefixes `static` serves, beside their directories in `static_dirs`.
     static_prefixes: list[str] = []
+    ## The directories `static` serves.
     static_dirs: list[str] = []
+    ## Print handlers' errors to standard error (the default).
     log_errors: bool = good
+    ## What the server listens on once started; none before.
     listener: Listener? = none
 
+    ## A route for any method: `pattern` like /users/:id, and the handler that answers it.
     branch route(method: str, pattern: str, handler: (Request) -> Response) {
         self.routes.push(Route(method.upper(), pattern.split("/"), handler))
     }
+    ## A GET route (it answers HEAD too, without the body).
     branch get(pattern: str, handler: (Request) -> Response) {
         self.route("GET", pattern, handler)
     }
+    ## A POST route.
     branch post(pattern: str, handler: (Request) -> Response) {
         self.route("POST", pattern, handler)
     }
+    ## A PUT route.
     branch put(pattern: str, handler: (Request) -> Response) {
         self.route("PUT", pattern, handler)
     }
+    ## A PATCH route.
     branch patch(pattern: str, handler: (Request) -> Response) {
         self.route("PATCH", pattern, handler)
     }
+    ## A DELETE route.
     branch delete(pattern: str, handler: (Request) -> Response) {
         self.route("DELETE", pattern, handler)
     }
 
-    # use(m): m(req, next) runs around every request; call next(req) to go on.
+    ## use(m): m(req, next) runs around every request; call next(req) to go on.
     branch use(m: (Request, (Request) -> Response) -> Response) {
         self.middleware.push(m)
     }
 
-    # static("/files", "public"): GET /files/a.css serves public/a.css.
+    ## static("/files", "public"): GET /files/a.css serves public/a.css.
     branch static(prefix: str, dir: str) {
         self.static_prefixes.push(prefix)
         self.static_dirs.push(dir)
     }
 
-    # The response to a request: middleware, then the routes. A path with
-    # "?a=1" has its query split off, as one from the network does.
-    # A response with a header that can't be sent (a CR, LF or NUL in a
-    # value, or a name that isn't a token) becomes a 500.
+    ## The response to a request: middleware, then the routes. A path with
+    ## "?a=1" has its query split off, as one from the network does.
+    ## A response with a header that can't be sent (a CR, LF or NUL in a
+    ## value, or a name that isn't a token) becomes a 500.
     branch handle(req: Request) -> Response {
         if plant q = req.path.find("?") {
             plant query = parse_query_fields(req.path[q + 1..len(req.path)])
@@ -474,8 +530,8 @@ tree Server {
         return res
     }
 
-    # The routes' response; a handler's error is a 500 that the middleware
-    # sees, with the error in its `error` field.
+    ## The routes' response; a handler's error is a 500 that the middleware
+    ## sees, with the error in its `error` field.
     branch dispatch_or_500(req: Request) -> Response {
         try {
             return self.dispatch(req)
@@ -484,6 +540,7 @@ tree Server {
         }
     }
 
+    ## The 500 for a handler's error `e`, which it logs when `log_errors` is on.
     branch failed(req: Request, e: Error) -> Response {
         if self.log_errors {
             io_log("http: {req}: {type_of(e)}: {e.message}")
@@ -493,6 +550,7 @@ tree Server {
         return res
     }
 
+    ## The routes' response, or a static file: 404 if no route matches the path, 405 if one does with another method.
     branch dispatch(req: Request) -> Response {
         plant allowed = bad
         for r in self.routes {
@@ -515,6 +573,7 @@ tree Server {
         return status(if allowed { 405 } else { 404 })
     }
 
+    ## The file `rest` under `dir` (index.html for a directory), or a 404; nothing outside `dir` is served.
     branch serve_file(dir: str, rest: str) -> Response {
         plant name = rest.url_decode()
         if name.contains("..") or name.contains("\\") {
@@ -530,7 +589,7 @@ tree Server {
         return Response(200, fs.read(path), {"content-type": content_type(path)})
     }
 
-    # Serve one connection: requests one after another while it's kept alive.
+    ## Serve one connection: requests one after another while it's kept alive.
     branch serve(conn: Connection) {
         try {
             while good {
@@ -594,8 +653,8 @@ tree Server {
         conn.close()
     }
 
-    # Send a 101 response, then give the connection to the new protocol,
-    # which has it until it returns; its error is logged like a handler's.
+    ## Send a 101 response, then give the connection to the new protocol,
+    ## which has it until it returns; its error is logged like a handler's.
     branch switch(conn: Connection, req: Request, res: Response, takeover: (Connection) -> none) {
         plant out = res.headers
         if not ("server" in out) {
@@ -611,8 +670,8 @@ tree Server {
         }
     }
 
-    # Take connections on l, each served by a task of its own. (Over TLS,
-    # the handshake is made in that task, so a slow client holds up nobody.)
+    ## Take connections on l, each served by a task of its own. (Over TLS,
+    ## the handshake is made in that task, so a slow client holds up nobody.)
     branch accept_all(l: Listener) {
         while good {
             plant conn = l.accept()
@@ -620,6 +679,7 @@ tree Server {
         }
     }
 
+    ## Serve on `l` in a task of its own; the port it listens on.
     branch run_in_background(l: Listener) -> int {
         self.listener = l
         spawn (() => {
@@ -632,17 +692,17 @@ tree Server {
         return l.port()
     }
 
-    # Start serving in the background; the port (0 picks a free one).
+    ## Start serving in the background; the port (0 picks a free one).
     branch start(port: int = 8080, host: str = "0.0.0.0") -> int {
         return self.run_in_background(net.listen(port, host: host))
     }
 
-    # start, over HTTPS: the certificate chain and private key are PEM files.
+    ## start, over HTTPS: the certificate chain and private key are PEM files.
     branch start_tls(port: int, cert_file: str, key_file: str, host: str = "0.0.0.0") -> int {
         return self.run_in_background(net.listen_tls(port, cert_file, key_file, host: host))
     }
 
-    # Serve until the program ends.
+    ## Serve until the program ends.
     branch listen(port: int = 8080, host: str = "0.0.0.0") {
         plant l = net.listen(port, host: host)
         self.listener = l
@@ -650,7 +710,7 @@ tree Server {
         self.accept_all(l)
     }
 
-    # listen, over HTTPS.
+    ## listen, over HTTPS.
     branch listen_tls(port: int, cert_file: str, key_file: str, host: str = "0.0.0.0") {
         plant l = net.listen_tls(port, cert_file, key_file, host: host)
         self.listener = l
@@ -658,6 +718,7 @@ tree Server {
         self.accept_all(l)
     }
 
+    ## Stop taking connections: close the listener.
     branch stop() {
         if plant l = self.listener {
             l.close()
@@ -665,8 +726,10 @@ tree Server {
     }
 }
 
+## A server with no routes yet.
 branch server() -> Server => Server()
 
+## Write a line to standard error.
 branch io_log(line: str) {
     io.write_err(line + "\n")
 }
@@ -675,13 +738,19 @@ branch io_log(line: str) {
 # The client
 # ------------------------------------------------------------------
 
+## An http:// or https:// URL, taken apart by `parse_url`.
 tree Url {
+    ## The host name or address.
     host: str
+    ## The port: the one given, else 80, or 443 for https://.
     port: int
+    ## The path and query, / when there is none.
     path: str
-    secure: bool = bad  # https://
+    ## Is it an https:// URL?
+    secure: bool = bad
 }
 
+## `http://host[:port]/path` or `https://...` taken apart; a ValueError for any other URL, a bad port, or a CR, LF or NUL in it.
 branch parse_url(url: str) -> Url {
     plant rest = url
     plant secure = bad
@@ -716,9 +785,9 @@ branch parse_url(url: str) -> Url {
     return Url(host, port, path, secure)
 }
 
-# A request to a server: its response (any status, 404 included). An
-# https:// server's certificate is checked against the system's trusted
-# CAs, or ca_file's, unless verify is bad.
+## A request to a server: its response (any status, 404 included). An
+## https:// server's certificate is checked against the system's trusted
+## CAs, or ca_file's, unless verify is bad.
 branch request(
     method: str,
     url: str,
@@ -773,6 +842,7 @@ branch request(
     return Response(code, text, got.last, none, got.earlier)
 }
 
+## A GET request: its response.
 branch get(
     url: str,
     headers: map[str, str] = {:},
@@ -783,6 +853,7 @@ branch get(
     return request("GET", url, "", headers, timeout, verify, ca_file)
 }
 
+## A POST request with `body`, sent as `content_type`: its response.
 branch post(
     url: str,
     body: str,
@@ -797,6 +868,7 @@ branch post(
     return request("POST", url, body, all, timeout, verify, ca_file)
 }
 
+## A POST request with `value` as its JSON body: its response.
 branch post_json(
     url: str,
     value: Json,

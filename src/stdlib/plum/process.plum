@@ -10,8 +10,11 @@ seed plum.process as sys
 
 ## What a program that ran to its end gave: its exit code and output.
 tree Result {
+    ## The exit code: 0 for success, 128 + the signal's number if a signal ended it.
     code: int
+    ## What it wrote to standard output.
     stdout: str
+    ## What it wrote to standard error.
     stderr: str
 
     ## Did it succeed (exit code 0)?
@@ -43,9 +46,13 @@ tree Input {
 
 ## A program that was started.
 tree Process {
+    ## Its process ID.
     pid: int
+    ## Its standard input, to write to.
     stdin: Input
+    ## Its standard output, to read.
     stdout: Output
+    ## Its standard error, to read.
     stderr: Output
     _id: int
 

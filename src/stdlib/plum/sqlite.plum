@@ -54,6 +54,7 @@ root CONSTRAINT_UNIQUE = 2067
 ## a database that is busy, read-only or can't be opened. `code` is
 ## SQLite's extended result code (CONSTRAINT_UNIQUE, say).
 tree SqlError : Error {
+    ## SQLite's extended result code, like CONSTRAINT_UNIQUE.
     code: int
 
     ## The primary result code, the low byte of `code` (CONSTRAINT for
@@ -117,6 +118,7 @@ branch _first_value(rows: list[map[str, Json]]) -> Json? {
 ## parameters (Database.prepare). Close it when done, or it stays until
 ## its database is closed.
 tree Statement {
+    ## The SQL it was prepared from.
     sql: str
     _db: int
     _id: int
@@ -146,6 +148,7 @@ tree Statement {
 
 ## An open database (sqlite.open).
 tree Database {
+    ## The path it was opened with; ":memory:" for a database in memory.
     path: str
     _id: int
 

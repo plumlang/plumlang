@@ -4,10 +4,10 @@
 # what assert can't say on its own. The source is src/stdlib/plum/test.plum;
 # `make stdlib-embed` builds it into the binary.
 
-# Run `f` and return the error it throws. If it throws nothing, the test
-# fails with an AssertError. Check which error with `is`:
-#
-#     assert(test.throws(() => { int("abc") }) is ParseError)
+## Run `f` and return the error it throws, to check with `is`:
+## `test.throws(() => { int("abc") }) is ParseError`. If it throws nothing,
+## the test fails with an AssertError ("expected an error, but none was
+## thrown").
 branch throws(f: () -> none) -> Error {
     try {
         f()

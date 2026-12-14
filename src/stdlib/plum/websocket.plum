@@ -17,30 +17,34 @@ seed hex
 seed utf8
 seed plum.websocket as frames
 
-# The largest message receive() takes, by default: 16 MB.
+## The largest message receive() takes, by default: 16 MB.
 root MAX_MESSAGE = 16777216
-# The largest frame receive() takes, by default: 16 MB.
+## The largest frame receive() takes, by default: 16 MB.
 root MAX_FRAME = 16777216
-# How long close() waits for the other side's Close, in seconds.
+## How long close() waits for the other side's Close, in seconds.
 root CLOSE_SECONDS = 5.0
 
 root _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 root _HANDSHAKE_HEADERS = ["upgrade", "connection", "sec-websocket-key", "sec-websocket-version", "sec-websocket-accept", "sec-websocket-extensions"]
 
-# The other side broke the protocol: the connection is closed, with `code`.
+## The other side broke the protocol: the connection is closed, with `code`.
 tree ProtocolError : NetError {
+    ## The close code the connection was closed with (1002 for a protocol error, 1009 for a message too big, ...).
     code: int
 }
 
-# The message receive() gives: text (UTF-8), or bytes when `binary`.
+## The message receive() gives: text (UTF-8), or bytes when `binary`.
 tree Message {
+    ## The message: text, or bytes when `binary`.
     data: str
+    ## Was it sent as a binary message?
     binary: bool = bad
 
+    ## The text, or `<N bytes>` for a binary message.
     branch to_str() -> str => if self.binary { "<{self.data.byte_len()} bytes>" } else { self.data }
 }
 
-# The Sec-WebSocket-Accept answer to a Sec-WebSocket-Key.
+## The Sec-WebSocket-Accept answer to a Sec-WebSocket-Key.
 branch accept_key(key: str) -> str => base64.encode(hex.decode(crypto.digest(key + _GUID, "sha1")))
 
 # Does a header's comma-separated list hold `token` (in any case)?
@@ -53,15 +57,23 @@ branch _has_token(value: str, token: str) -> bool {
     return bad
 }
 
-# One WebSocket connection, a client's or a server's.
+## One WebSocket connection, a client's or a server's.
 tree WebSocket {
+    ## The connection underneath.
     conn: Connection
-    server: bool                    # this end is the server
-    max_message: int = MAX_MESSAGE  # receive() refuses longer messages (1009)
-    max_frame: int = MAX_FRAME      # and longer frames
-    request: http.Request? = none   # on a server: the handshake request
-    protocol: str = ""              # the subprotocol agreed, if any
-    close_code: int? = none         # once closed: the code (1005: none given; 1006: the connection dropped)
+    ## This end is the server.
+    server: bool
+    ## The longest message receive() takes; a longer one closes the connection with 1009.
+    max_message: int = MAX_MESSAGE
+    ## The longest frame receive() takes; a longer one closes the connection with 1009.
+    max_frame: int = MAX_FRAME
+    ## On a server: the handshake request.
+    request: http.Request? = none
+    ## The subprotocol agreed, if any.
+    protocol: str = ""
+    ## Once closed: the code (1005: none given; 1006: the connection dropped).
+    close_code: int? = none
+    ## Once closed: the reason the other side gave, or "".
     close_reason: str = ""
     _closing: bool = bad                               # a Close was sent
     _closed: bool = bad                                # the closing handshake is over (or the connection dropped)
@@ -70,7 +82,7 @@ tree WebSocket {
     _parts: list[str] = []
     _size: int = 0
 
-    # Send a text message (UTF-8; a ValueError otherwise).
+    ## Send a text message (UTF-8; a ValueError otherwise).
     branch send(text: str) {
         if not utf8.is_valid(text) {
             throw ValueError("websocket: a text message must be UTF-8; send bytes with send_bytes")
@@ -78,13 +90,13 @@ tree WebSocket {
         self._send(1, text)
     }
 
-    # Send a binary message.
+    ## Send a binary message.
     branch send_bytes(data: str) {
         self._send(2, data)
     }
 
-    # Send a ping (at most 125 bytes); the other side answers with a pong,
-    # which receive() takes in passing.
+    ## Send a ping (at most 125 bytes); the other side answers with a pong,
+    ## which receive() takes in passing.
     branch ping(data: str = "") {
         if data.byte_len() > 125 {
             throw ValueError("websocket: a ping holds at most 125 bytes, not {data.byte_len()}")
@@ -92,10 +104,10 @@ tree WebSocket {
         self._send(9, data)
     }
 
-    # The next message, waiting for it (for at most `timeout` seconds, 0:
-    # no limit); none once the connection is closed. Pings are answered and
-    # pongs skipped on the way. A ProtocolError if the other side breaks
-    # the protocol (the connection is then closed with its code).
+    ## The next message, waiting for it (for at most `timeout` seconds, 0:
+    ## no limit); none once the connection is closed. Pings are answered and
+    ## pongs skipped on the way. A ProtocolError if the other side breaks
+    ## the protocol (the connection is then closed with its code).
     branch receive(timeout: float = 0) -> Message? {
         while not self._closed {
             plant got: str? = none
@@ -172,10 +184,10 @@ tree WebSocket {
         return none
     }
 
-    # Close the connection: send a Close with the code (1000 to 1003, 1007
-    # to 1014, or 3000 to 4999) and reason (at most 123 bytes), wait for
-    # the other side's Close (up to CLOSE_SECONDS), then close the socket.
-    # Messages that arrive meanwhile are dropped. Closing twice does nothing.
+    ## Close the connection: send a Close with the code (1000 to 1003, 1007
+    ## to 1014, or 3000 to 4999) and reason (at most 123 bytes), wait for
+    ## the other side's Close (up to CLOSE_SECONDS), then close the socket.
+    ## Messages that arrive meanwhile are dropped. Closing twice does nothing.
     branch close(code: int = 1000, reason: str = "") {
         plant body = frames.close_data(code, reason)
         if self._closing or self._closed {
@@ -197,12 +209,13 @@ tree WebSocket {
         }
     }
 
-    # Is the connection open: no Close sent or received, and not dropped?
+    ## Is the connection open: no Close sent or received, and not dropped?
     branch is_open() -> bool => not self._closing and not self._closed
 
-    # The other end, as "host:port".
+    ## The other end, as "host:port".
     branch remote() -> str => self.conn.remote()
 
+    ## `WebSocket(host:port)`, with the other end.
     branch to_str() -> str => "WebSocket({self.conn.remote()})"
 
     branch _mask() -> str => if self.server { "" } else { crypto.random_bytes(4) }
@@ -251,10 +264,10 @@ tree WebSocket {
 # The client
 # ------------------------------------------------------------------
 
-# Connect to a ws:// or wss:// URL and make the opening handshake. A
-# wss:// server's certificate is checked as http.get checks it. `headers`
-# go with the handshake request (origin, cookies, sec-websocket-protocol
-# to offer subprotocols); the handshake's own headers can't be set.
+## Connect to a ws:// or wss:// URL and make the opening handshake. A
+## wss:// server's certificate is checked as http.get checks it. `headers`
+## go with the handshake request (origin, cookies, sec-websocket-protocol
+## to offer subprotocols); the handshake's own headers can't be set.
 branch connect(
     url: str,
     headers: map[str, str] = {:},
@@ -351,11 +364,11 @@ branch connect(
 # The server
 # ------------------------------------------------------------------
 
-# The net.http handler for a WebSocket route: it makes the opening handshake and runs `on_open`
-# with the connection, in the server's task for it; when on_open returns,
-# the connection is closed (1000), and if it throws, closed with 1011.
-# `protocols`: the subprotocols this server speaks, the client's first
-# choice among them is agreed.
+## The net.http handler for a WebSocket route: it makes the opening handshake and runs `on_open`
+## with the connection, in the server's task for it; when on_open returns,
+## the connection is closed (1000), and if it throws, closed with 1011.
+## `protocols`: the subprotocols this server speaks, the client's first
+## choice among them is agreed.
 branch handler(
     on_open: (WebSocket) -> none,
     max_message: int = MAX_MESSAGE,
@@ -365,8 +378,8 @@ branch handler(
     return (req) => accept(req, on_open, max_message, max_frame, protocols)
 }
 
-# The response to a handshake request: a 101 that hands the connection to
-# on_open, or a 400 or 426 that says what is wrong.
+## The response to a handshake request: a 101 that hands the connection to
+## on_open, or a 400 or 426 that says what is wrong.
 branch accept(
     req: http.Request,
     on_open: (WebSocket) -> none,
