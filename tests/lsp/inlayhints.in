@@ -1,0 +1,16 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":"@ROOT@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+# types after names declared without one; parameter names before the
+# arguments of calls with two or more (not drop's, not a keyword argument,
+# not `value` passed for `value`); none for `typed`, nor for b = Box(...)
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/main.plum","languageId":"plum","version":1,"text":"tree Box {\n    width: int\n    height: int\n}\n\nbranch scale(value: float, factor: float, label: str) -> float => value * factor\n\nbranch main() {\n    plant n = 3\n    root NAMES = [\"a\", \"b\"]\n    plant typed: int = 4\n    plant (q, word) = (1, \"a\")\n    plant b = Box(2, 3)\n    plant value = 2.0\n    drop(scale(value, 2.5, \"x\"), scale(1.0, 2.0, label: \"y\"))\n    for i, name in NAMES.enumerate() {\n        drop(i, name)\n    }\n    plant doubled = [1, 2].map((x) => x * 2)\n    if plant first = doubled.first() {\n        drop(first)\n    }\n    drop(n, typed, q, word, b, doubled)\n}\n"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/inlayHint","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"range":{"start":{"line":0,"character":0},"end":{"line":23,"character":0}}}}
+# only the range asked about: lines 8 to 9
+{"jsonrpc":"2.0","id":3,"method":"textDocument/inlayHint","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"range":{"start":{"line":8,"character":0},"end":{"line":10,"character":0}}}}
+# names that don't resolve: no types to show, and nothing breaks
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/broken.plum","languageId":"plum","version":1,"text":"plant broken = undefined_name\nplant fine = 1\n"}}}
+{"jsonrpc":"2.0","id":4,"method":"textDocument/inlayHint","params":{"textDocument":{"uri":"@ROOT@/broken.plum"},"range":{"start":{"line":0,"character":0},"end":{"line":2,"character":0}}}}
+# a file that isn't open
+{"jsonrpc":"2.0","id":5,"method":"textDocument/inlayHint","params":{"textDocument":{"uri":"@ROOT@/nothere.plum"},"range":{"start":{"line":0,"character":0},"end":{"line":2,"character":0}}}}
+{"jsonrpc":"2.0","id":6,"method":"shutdown"}
+{"jsonrpc":"2.0","method":"exit"}

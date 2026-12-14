@@ -113,10 +113,22 @@ void plum_lsp_semantic_legend(PlumJsonWriter *w);
 void plum_lsp_semantic_tokens(PlumJsonWriter *w, const PlumLspAnalysis *a);
 
 /*
+ * Inlay hints (an InlayHint[]) for text[start, end]: the type of each
+ * name declared without one (`plant n = 3` shows `: int`; also `for`
+ * and `if plant` names, the names of a pattern and a lambda's
+ * parameters), and the parameter's name before each argument of a call
+ * with two or more arguments, unless the argument already says it.
+ */
+void plum_lsp_inlay_hints(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t start, size_t end);
+
+/*
  * Quick fixes for the file's diagnostics in text[start, end] (a
- * CodeAction[]): "Prefix 'x' with '_'" for W0502 (never used), and "Add
+ * CodeAction[]): "Prefix 'x' with '_'" for W0502 (never used); "Add
  * `seed math`" (or `seed ./name`, for a file beside it) for E0301, an
- * unknown name that is a module. Edits name the file `uri`.
+ * unknown name that is a module; "Change to 'x'" for the name an E0301 or
+ * E0305 suggests; the arms a match on a kind misses (E0503); and
+ * `.last()` or `[len(xs) - n]` for a negative index (E0430). Edits name
+ * the file `uri`.
  */
 void plum_lsp_code_actions(PlumJsonWriter *w, const PlumLspAnalysis *a, const char *uri,
                            size_t start, size_t end, PlumModuleReader read, void *read_ctx);
