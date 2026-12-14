@@ -1,0 +1,7 @@
+# exit: 0
+seed json
+plant doc = json.parse("null")
+drop(doc == none, none != doc)
+drop(doc.is_null())
+plant maybe = try json.parse("null")
+drop(maybe == none)

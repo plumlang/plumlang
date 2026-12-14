@@ -1046,6 +1046,20 @@ branch add_one(xs: list[int]) -> list[int] {
 }
 ```
 
+### W0404
+
+A `Json` compared with `none`. A JSON null is a value of its own, not
+`none` (since 2.5), and a `Json` is never `none`, so `j == none` is always
+`bad` and `j != none` always `good`. Test for JSON's `null` with
+`is_null()`. A `Json?` (from `try`, say) can still be `none`, and comparing
+it with `none` is fine.
+
+```plum
+plant doc = json.parse(text)
+if doc == none { }         # warning: always bad
+if doc.is_null() { }       # fix: the document is null
+```
+
 ### W0501
 
 Code after a `return`, `throw`, `break` or `continue` that can never run,
