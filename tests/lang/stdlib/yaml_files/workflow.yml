@@ -1,0 +1,43 @@
+# A GitHub Actions workflow, as projects write them.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CC: clang
+  FUZZ_TIME: 60
+
+jobs:
+  build:
+    name: build / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            sanitize: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build
+        run: make -j"$(nproc)"
+      - name: Test
+        if: ${{ matrix.sanitize }}
+        run: |
+          make sanitize test
+          echo "done" >> "$GITHUB_STEP_SUMMARY"
+      - name: Long command
+        run: >-
+          ./plum run examples/hello.plum
+          --verbose

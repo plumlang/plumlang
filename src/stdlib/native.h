@@ -216,5 +216,6 @@ extern const PlumNativeModule plum_module_process; /* plum.process, internal: un
 extern const PlumNativeModule plum_module_mime;
 extern const PlumNativeModule plum_module_terminal;
 extern const PlumNativeModule plum_module_text;
+extern const PlumNativeModule plum_module_yaml;
 
 #endif /* PLUM_STDLIB_NATIVE_H */

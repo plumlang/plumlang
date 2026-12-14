@@ -1,0 +1,17 @@
+# Anchors, aliases and merge keys, as CI configurations use them.
+defaults: &defaults
+  adapter: postgres
+  host: localhost
+  pool: 5
+
+development:
+  <<: *defaults
+  database: dev
+
+test:
+  <<: [*defaults, {pool: 1}]
+  database: test
+  pool: 2
+
+shared: &list [a, b]
+again: *list
