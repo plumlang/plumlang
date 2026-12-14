@@ -447,3 +447,26 @@ const char *plum_ty_text(const PlumTy *t, char *buf, size_t size) {
     text(t, buf, size, &len);
     return buf;
 }
+
+char plum_ty_ffi_code(const PlumTy *t) {
+    bool optional = t->kind == PLUM_TY_OPTIONAL;
+    const PlumTy *inner = optional ? t->as.elem : t;
+    bool pointer = inner->kind == PLUM_TY_HANDLE && strcmp(inner->as.handle, "Pointer") == 0;
+    if (optional) {
+        return inner->kind == PLUM_TY_STR ? 'S' : pointer ? 'P' : 0;
+    }
+    switch (t->kind) {
+    case PLUM_TY_INT:
+        return 'i';
+    case PLUM_TY_FLOAT:
+        return 'f';
+    case PLUM_TY_BOOL:
+        return 'b';
+    case PLUM_TY_STR:
+        return 's';
+    case PLUM_TY_NONE:
+        return 'n';
+    default:
+        return pointer ? 'p' : 0;
+    }
+}

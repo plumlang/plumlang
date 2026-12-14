@@ -260,6 +260,19 @@ typedef struct PlumCase {
     PlumSpan span;
 } PlumCase;
 
+/*
+ * A foreign block: `foreign "lib", "other-lib" { branch f(x: int) -> int }`
+ * (spec 15, docs/ffi.md). Its functions are top-level BRANCH statements
+ * of their own, each pointing at the block they came from; the block's
+ * consecutive functions share it.
+ */
+typedef struct PlumForeign {
+    const char **libraries; /* the library names, as the strings hold them */
+    PlumSpan *library_spans;
+    size_t library_count;
+    PlumSpan span; /* from `foreign` to the closing `}` */
+} PlumForeign;
+
 typedef struct PlumBranch {
     const char *name;
     PlumParam *params;
@@ -270,6 +283,8 @@ typedef struct PlumBranch {
     PlumSymbol *self;  /* a method's `self`, after resolution */
     struct PlumTy *ty; /* a method's type, after checking */
     PlumSpan span;     /* from `branch` to the end of the body */
+    /* A foreign function, in C: its block, and no body. NULL otherwise. */
+    const PlumForeign *foreign;
 } PlumBranch;
 
 struct PlumStmt {

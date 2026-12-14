@@ -4,6 +4,8 @@
 
 #include "util/fmt.h"
 
+#include <string.h>
+
 static void print_expr(FILE *out, const PlumExpr *e, int indent);
 static void print_stmt(FILE *out, const PlumStmt *s, int indent);
 
@@ -323,6 +325,14 @@ static void print_params(FILE *out, const PlumParam *params, size_t count, int i
 }
 
 static void print_branch(FILE *out, const PlumBranch *b, int indent) {
+    if (b->foreign != NULL) {
+        fputs("(foreign", out);
+        for (size_t i = 0; i < b->foreign->library_count; i++) {
+            fputc(' ', out);
+            plum_write_quoted(out, b->foreign->libraries[i], strlen(b->foreign->libraries[i]));
+        }
+        fputc(' ', out);
+    }
     fprintf(out, "(branch %s ", b->name);
     print_params(out, b->params, b->param_count, indent);
     if (b->result != NULL) {
@@ -337,6 +347,9 @@ static void print_branch(FILE *out, const PlumBranch *b, int indent) {
         print_stmt(out, b->body, indent + 2);
     }
     fputc(')', out);
+    if (b->foreign != NULL) {
+        fputc(')', out);
+    }
 }
 
 static void print_stmt(FILE *out, const PlumStmt *s, int indent) {

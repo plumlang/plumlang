@@ -34,6 +34,7 @@ For more about this error, run `plum explain E0402`.
 | W05xx | Control-flow warnings (the program still runs) |
 | E06xx | Compiling to bytecode |
 | E07xx | Workers and frozen values (planned for 3.0: spec 12.5 to 12.11) |
+| E08xx | Foreign functions: calling C (spec 15, [ffi.md](ffi.md)) |
 | E09xx | Packages: `plum.toml`, `plum.lock`, seeding packages and the `plum add` family ([orchard.md](orchard.md)) |
 
 Codes never change meaning. A retired code is marked retired, not reused.
@@ -1236,6 +1237,77 @@ drop(conn.remote())                  # error: conn has moved
 plant conn = server.accept()
 drop(conn.remote())                  # fix: use it first
 conns.send(conn)
+```
+
+## Foreign functions
+
+Foreign functions call C code in a shared library (spec 15,
+[ffi.md](ffi.md)). They are unsafe: Plumlang can't check what the C code
+does, so a program runs them only with `plum run --allow-ffi`. These are
+the mistakes in declaring them.
+
+### E0801
+
+A `foreign` block that isn't at the top level of a file. Foreign functions
+are module functions: declare them outside every function and block, and
+call them from anywhere.
+
+```plum
+branch setup() {
+    foreign "libm.so.6" {             # error
+        branch cos(x: float) -> float
+    }
+}
+
+foreign "libm.so.6" {                 # fix: at the top level
+    branch cos(x: float) -> float
+}
+```
+
+### E0802
+
+A `foreign` block written the wrong way. After `foreign` come the names of
+the libraries to try, as plain strings (not empty, without `{...}` in
+them), separated by commas; then, in `{ }`, one or more functions written
+like `branch name(x: int) -> int`, without a body: the body is the C
+function of the same name.
+
+```plum
+foreign "libm.so.6" {
+    branch cos(x: float) -> float { return x }   # error: a body
+}
+
+foreign "libm.so.6", "libm.dylib", "msvcrt" {
+    branch cos(x: float) -> float                # fix
+}
+```
+
+### E0803
+
+A type C can't take or give. A foreign function's parameters are `int` (a
+C `int64_t`), `float` (`double`), `bool`, `str` or `str?` (a
+`const char *`, with `none` for `NULL`), and `Pointer` or `Pointer?` (an
+address C gave, such as a handle on an object of the library's). Its
+result is one of those or nothing (`void`). Lists, maps, trees and
+functions don't cross into C: pass their parts.
+
+```plum
+foreign "./geometry" {
+    branch area(sides: list[float]) -> float           # error
+    branch area(width: float, height: float) -> float  # fix
+}
+```
+
+### E0804
+
+A foreign function's parameters break its rules: it has more than 4, or
+one has a default value. C gets every argument from the call, so write a
+Plumlang function around the foreign one to fill in defaults.
+
+```plum
+foreign "./draw" {
+    branch line(x1: int, y1: int, x2: int, y2: int, width: int) -> int  # error: 5
+}
 ```
 
 ## Packages

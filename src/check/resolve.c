@@ -1246,7 +1246,7 @@ static const struct {
     {"IndexError", PLUM_SYM_TREE},        {"KeyError", PLUM_SYM_TREE},
     {"OverflowError", PLUM_SYM_TREE},     {"ZeroDivisionError", PLUM_SYM_TREE},
     {"IOError", PLUM_SYM_TREE},           {"NetError", PLUM_SYM_TREE},
-    {"AssertError", PLUM_SYM_TREE},
+    {"AssertError", PLUM_SYM_TREE},       {"Pointer", PLUM_SYM_BUILTIN_TYPE},
 };
 
 const char *plum_builtin_at(size_t i, PlumSymbolKind *kind) {

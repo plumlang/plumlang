@@ -903,6 +903,58 @@ static const PlumExplanation explanations[] = {
      "    drop(conn.remote())                  # fix: use it first\n"
      "    conns.send(conn)\n"
     },
+    {"E0801", "", "Foreign functions",
+     "A `foreign` block that isn't at the top level of a file. Foreign functions\n"
+     "are module functions: declare them outside every function and block, and\n"
+     "call them from anywhere.\n"
+     "\n"
+     "    branch setup() {\n"
+     "        foreign \"libm.so.6\" {             # error\n"
+     "            branch cos(x: float) -> float\n"
+     "        }\n"
+     "    }\n"
+     "    \n"
+     "    foreign \"libm.so.6\" {                 # fix: at the top level\n"
+     "        branch cos(x: float) -> float\n"
+     "    }\n"
+    },
+    {"E0802", "", "Foreign functions",
+     "A `foreign` block written the wrong way. After `foreign` come the names of\n"
+     "the libraries to try, as plain strings (not empty, without `{...}` in\n"
+     "them), separated by commas; then, in `{ }`, one or more functions written\n"
+     "like `branch name(x: int) -> int`, without a body: the body is the C\n"
+     "function of the same name.\n"
+     "\n"
+     "    foreign \"libm.so.6\" {\n"
+     "        branch cos(x: float) -> float { return x }   # error: a body\n"
+     "    }\n"
+     "    \n"
+     "    foreign \"libm.so.6\", \"libm.dylib\", \"msvcrt\" {\n"
+     "        branch cos(x: float) -> float                # fix\n"
+     "    }\n"
+    },
+    {"E0803", "", "Foreign functions",
+     "A type C can't take or give. A foreign function's parameters are `int` (a\n"
+     "C `int64_t`), `float` (`double`), `bool`, `str` or `str\?` (a\n"
+     "`const char *`, with `none` for `NULL`), and `Pointer` or `Pointer\?` (an\n"
+     "address C gave, such as a handle on an object of the library's). Its\n"
+     "result is one of those or nothing (`void`). Lists, maps, trees and\n"
+     "functions don't cross into C: pass their parts.\n"
+     "\n"
+     "    foreign \"./geometry\" {\n"
+     "        branch area(sides: list[float]) -> float           # error\n"
+     "        branch area(width: float, height: float) -> float  # fix\n"
+     "    }\n"
+    },
+    {"E0804", "", "Foreign functions",
+     "A foreign function's parameters break its rules: it has more than 4, or\n"
+     "one has a default value. C gets every argument from the call, so write a\n"
+     "Plumlang function around the foreign one to fill in defaults.\n"
+     "\n"
+     "    foreign \"./draw\" {\n"
+     "        branch line(x1: int, y1: int, x2: int, y2: int, width: int) -> int  # error: 5\n"
+     "    }\n"
+    },
     {"E0901", "", "Packages",
      "`plum.toml` or `plum.lock` isn't in the TOML that Plumlang reads: a small,\n"
      "strict part of TOML with `[tables]`, `key = \"strings\"`, `'literal\n"

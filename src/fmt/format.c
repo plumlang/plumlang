@@ -1381,6 +1381,41 @@ static void stmt(Fmt *f, const PlumStmt *s) {
     reach(f, span_end(s->span));
 }
 
+/* The foreign block whose functions start at p->stmts[i] (they follow
+ * one another): `foreign "lib" {`, each function on a line, `}`. Returns
+ * the place of its last function. */
+static size_t foreign_block(Fmt *f, const PlumProgram *p, size_t i) {
+    const PlumForeign *fb = p->stmts[i]->as.branch.foreign;
+    put(f, "foreign ");
+    for (size_t k = 0; k < fb->library_count; k++) {
+        if (k > 0) {
+            put(f, ", ");
+        }
+        put_source(f, fb->library_spans[k]);
+    }
+    put(f, " {");
+    size_t open = token_at(f, span_end(fb->library_spans[fb->library_count - 1]));
+    reach(f, open < f->token_count ? token_end(f, open) : span_end(fb->span));
+    end_line(f);
+    f->indent++;
+    uint32_t prev = 0;
+    for (; i < p->count && p->stmts[i]->kind == PLUM_STMT_BRANCH &&
+           p->stmts[i]->as.branch.foreign == fb;
+         i++) {
+        const PlumStmt *s = p->stmts[i];
+        before_item(f, s->span.offset, &prev);
+        branch(f, &s->as.branch);
+        reach(f, span_end(s->span));
+        end_line(f);
+        prev = line_of(f, span_end(s->span) - 1);
+    }
+    leading_comments(f, span_end(fb->span) - 1, &prev);
+    f->indent--;
+    put(f, "}");
+    reach(f, span_end(fb->span));
+    return i - 1;
+}
+
 static bool is_declaration(const PlumStmt *s) {
     return s->kind == PLUM_STMT_BRANCH || s->kind == PLUM_STMT_TREE || s->kind == PLUM_STMT_TRAIT ||
            s->kind == PLUM_STMT_KIND;
@@ -1405,10 +1440,15 @@ static void program(Fmt *f, const PlumProgram *p) {
     bool prev_long = false;
     for (size_t i = 0; i < p->count; i++) {
         const PlumStmt *s = p->stmts[i];
+        const PlumForeign *fb = s->kind == PLUM_STMT_BRANCH ? s->as.branch.foreign : NULL;
         size_t group = f->lines.len; /* where its comments start */
-        before_item(f, stmt_offset(f, s), &prev);
+        before_item(f, fb != NULL ? fb->span.offset : stmt_offset(f, s), &prev);
         size_t first = f->lines.len;
-        stmt(f, s);
+        if (fb != NULL) {
+            i = foreign_block(f, p, i);
+        } else {
+            stmt(f, s);
+        }
         end_line(f);
         bool is_long = f->lines.len - first > 1;
         /* Functions, trees, traits and kinds that take more than a line
@@ -1417,7 +1457,7 @@ static void program(Fmt *f, const PlumProgram *p) {
             ((is_declaration(prev_stmt) && prev_long) || (is_declaration(s) && is_long))) {
             insert_blank(f, group);
         }
-        prev = line_of(f, span_end(s->span) - 1);
+        prev = line_of(f, span_end(fb != NULL ? fb->span : s->span) - 1);
         prev_stmt = s;
         prev_long = is_long;
     }
