@@ -1,0 +1,10 @@
+# The types of the websocket module: a handler takes a WebSocket, a
+# message is sent as a str.
+seed net.http
+seed websocket
+
+plant app = http.server()
+app.get("/ws", websocket.handler((req: http.Request) => {}))
+plant ws = websocket.connect("ws://127.0.0.1:1/")
+ws.send(42)
+ws.close("normal")

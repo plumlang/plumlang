@@ -1,0 +1,182 @@
+# A WebSocket server on net.http and clients in the same program, over
+# loopback: text and binary messages of every length form, pings, close
+# codes both ways, subprotocols, limits, a task per connection and
+# channels between them.
+seed net.http
+seed websocket
+seed hex
+seed time
+
+plant app = http.server()
+app.log_errors = bad
+plant events = Channel[str]()
+
+# Echo every message back, then report how the connection ended.
+app.get("/echo/:room", websocket.handler((ws) => {
+    plant room = "?"
+    if plant req = ws.request {
+        room = req.params.get("room") ?? "?"
+    }
+    while good {
+        plant got = ws.receive()
+        if plant m = got {
+            if m.binary {
+                ws.send_bytes(m.data)
+            } else if m.data == "bye" {
+                ws.close(4000, "see you")
+            } else {
+                ws.send("{room}: {m.data}")
+            }
+        } else {
+            break
+        }
+    }
+    events.send("server saw close {ws.close_code} '{ws.close_reason}'")
+}))
+
+# Speak first, then close from the server's side.
+app.get("/greet", websocket.handler((ws) => {
+    ws.send("welcome")
+    ws.ping("are you there")
+    ws.close(1001, "going away")
+}, protocols: ["chat.v2", "chat.v1"]))
+
+# A handler that fails: the client sees 1011.
+app.get("/broken", websocket.handler((ws) => {
+    throw ValueError("broken handler")
+}))
+
+# Small limits: messages of at most 10 bytes, frames of at most 8.
+app.get("/small", websocket.handler((ws) => {
+    try {
+        events.send("small got {ws.receive()}")
+        ws.receive()
+    } catch e: websocket.ProtocolError {
+        events.send("server: {e.message} [{e.code}]")
+    }
+}, max_message: 10, max_frame: 8))
+
+plant port = app.start(0, host: "127.0.0.1")
+plant base = "ws://127.0.0.1:{port}"
+drop(websocket.accept_key("dGhlIHNhbXBsZSBub25jZQ=="))  # RFC 6455 section 1.3
+
+# text, binary, empty, and lengths in each of the three forms (7, 16 and 64 bits)
+plant ws = websocket.connect(base + "/echo/lobby")
+drop(ws.is_open(), ws.server, ws.protocol == "", ws.remote() == "127.0.0.1:{port}")
+ws.send("hello")
+drop(ws.receive())
+ws.send("héllo, wörld 🌱")
+drop(ws.receive())
+ws.send("")
+drop(ws.receive())
+ws.send_bytes(hex.decode("00ff7f80"))
+plant b = ws.receive()
+drop(b, hex.encode(b?.data ?? ""), b?.binary)
+for size in [125, 126, 65535, 65536, 200000] {
+    ws.send_bytes("x".repeat(size))
+    plant back = ws.receive()
+    plant data = back?.data ?? ""
+    drop(size, data.byte_len(), data == "x".repeat(size))
+}
+ws.ping("ping data")  # the pong is skipped by receive()
+ws.send("after ping")
+drop(ws.receive())
+
+# the server closes on "bye": receive() gives none, with its code and reason
+ws.send("bye")
+drop(ws.receive(), ws.close_code, ws.close_reason, ws.is_open())
+drop(events.receive())
+drop(ws.receive())
+try {
+    ws.send("too late")
+} catch e: NetError {
+    drop("NetError:", e.message)
+}
+ws.close()  # closing twice does nothing
+
+# the client closes, with a code and a reason
+plant ws2 = websocket.connect(base + "/echo/two")
+ws2.send("one")
+drop(ws2.receive())
+ws2.close(3001, "done here")
+drop(ws2.close_code, ws2.close_reason, ws2.is_open())
+drop(events.receive())
+
+# many clients at once, each in a task of its own, results through a channel
+plant results = Channel[str]()
+for i in 0..5 {
+    spawn ((n: int) => {
+        plant c = websocket.connect(base + "/echo/r{n}")
+        for k in 0..3 {
+            c.send("{n}.{k}")
+            c.receive()
+        }
+        c.send("last {n}")
+        results.send(c.receive()?.data ?? "none")
+        c.close()
+    })(i)
+}
+plant all: list[str] = []
+for i in 0..5 {
+    all.push(results.receive() ?? "")
+    events.receive()
+}
+all.sort()
+drop(all)
+
+# the server speaks first, pings, and closes with 1001; a subprotocol is agreed
+plant g = websocket.connect(base + "/greet", headers: {"sec-websocket-protocol": "chat.v1, chat.v2"})
+drop(g.protocol, g.receive(), g.receive(), g.close_code, g.close_reason)
+
+# no subprotocol in common: none agreed
+plant g2 = websocket.connect(base + "/greet", headers: {"sec-websocket-protocol": "other"})
+drop(g2.protocol == "", g2.receive())
+g2.close()
+
+# a handler's error closes with 1011
+plant failing = websocket.connect(base + "/broken")
+drop(failing.receive(), failing.close_code)
+
+# limits: a frame over max_frame, then a message over max_message in two frames
+plant s = websocket.connect(base + "/small")
+s.send("123456789")
+drop(s.receive(), s.close_code, s.close_reason)
+drop(events.receive())
+plant s2 = websocket.connect(base + "/small")
+s2.send("short")
+drop(events.receive(), s2.is_open())
+s2.close()
+
+# the client's own limits
+plant big = websocket.connect(base + "/echo/big", max_message: 100)
+big.send("y".repeat(101))
+try {
+    big.receive()
+} catch e: websocket.ProtocolError {
+    drop("ProtocolError:", e.message, e.code, big.close_code)
+}
+plant big2 = websocket.connect(base + "/echo/big", max_frame: 50)
+big2.send("y".repeat(60))
+try {
+    big2.receive()
+} catch e: NetError {
+    drop("NetError:", e.message)
+}
+
+# a timeout on receive leaves the connection open
+plant quiet = websocket.connect(base + "/echo/quiet")
+try {
+    quiet.receive(timeout: 0.05)
+} catch e: NetError {
+    drop("NetError:", e.message, quiet.is_open())
+}
+quiet.send("still here")
+drop(quiet.receive())
+quiet.close()
+
+# a plain HTTP request to a WebSocket route is told to upgrade
+plant plain = http.get("http://127.0.0.1:{port}/echo/x")
+drop(plain.status, plain.header("upgrade"), plain.header("sec-websocket-version"))
+
+time.sleep(0.05)
+app.stop()

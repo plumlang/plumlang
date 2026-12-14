@@ -2414,6 +2414,7 @@ Modules are imported with `seed`. The 1.0 library is planned as:
 | `json` | parse and produce JSON, mapped to maps, lists and trees |
 | `net` | TCP and UDP sockets, TLS, DNS |
 | `net.http` | an HTTP and HTTPS server and client |
+| `websocket` | WebSocket clients and servers (`ws://`, `wss://`), on `net.http` |
 | `hash` | cryptographic digests |
 | `path` | file paths as text: join them, take them apart |
 | `base64`, `hex` | bytes as Base64 or hexadecimal text, and back |

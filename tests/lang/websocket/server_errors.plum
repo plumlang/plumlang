@@ -1,0 +1,147 @@
+# The server's side against a client written by hand: bad handshakes,
+# and frames a client must not send. Each broken frame is answered with a
+# Close frame carrying the right code (RFC 6455 section 7.4.1), and the
+# handler sees a ProtocolError.
+seed net
+seed net.http
+seed websocket
+seed hex
+
+plant app = http.server()
+app.log_errors = bad
+plant events = Channel[str]()
+app.get("/ws", websocket.handler((ws) => {
+    try {
+        plant got = ws.receive()
+        while got != none {
+            plant m = got ?? websocket.Message("")
+            events.send("message {if m.binary { "binary" } else { "text" }} '{m}'")
+            ws.send("ok")
+            got = ws.receive()
+        }
+        events.send("closed {ws.close_code} '{ws.close_reason}'")
+    } catch e: websocket.ProtocolError {
+        events.send("ProtocolError {e.code}: {e.message}")
+    } catch e: NetError {
+        events.send("NetError: {e.message}; close code {ws.close_code}")
+    }
+}, max_message: 300, max_frame: 200))
+plant port = app.start(0, host: "127.0.0.1")
+
+root HANDSHAKE = "GET /ws HTTP/1.1\r\nhost: x\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\nsec-websocket-version: 13\r\n"
+
+# Send a request; the status line and the headers that matter.
+branch handshake(request: str, show: bool = good) -> Connection {
+    plant c = net.connect("127.0.0.1", port)
+    c.write(request + "\r\n")
+    plant status = c.read_line(timeout: 5.0) ?? ""
+    plant shown: list[str] = []
+    plant line = c.read_line(timeout: 5.0) ?? ""
+    while line != "" {
+        plant name = line.split(":")[0]
+        if ["upgrade", "connection", "sec-websocket-accept", "sec-websocket-version", "content-length"].contains(name) {
+            shown.push(line)
+        }
+        line = c.read_line(timeout: 5.0) ?? ""
+    }
+    if show {
+        drop(status, shown)
+    }
+    return c
+}
+
+# A client frame: its first byte, masked with the key 00000000 (so the
+# payload goes as it is), and a payload under 126 bytes.
+branch frame(first: int, payload: str) -> str {
+    return hex.decode("{first:0>2x}{128 + payload.byte_len():0>2x}00000000") + payload
+}
+
+# Everything the server sends until it closes the connection, as hex.
+branch rest(c: Connection) -> str {
+    plant all = ""
+    plant piece = c.read(timeout: 5.0)
+    while piece != none {
+        all += piece ?? ""
+        piece = c.read(timeout: 5.0)
+    }
+    return hex.encode(all)
+}
+
+# Send these bytes after the handshake; what comes back, and what the handler saw.
+branch send_raw(what: str, data: str) {
+    plant c = handshake(HANDSHAKE, show: bad)
+    c.write(data)
+    drop(what, rest(c))
+    plant e = events.receive() ?? ""
+    while e.starts_with("message") {
+        drop("  " + e)
+        e = events.receive() ?? ""
+    }
+    drop("  " + e)
+}
+
+# the handshake (the accept key of RFC 6455 section 1.3), and the RFC's
+# masked "Hello" (section 5.7), then a Close 1000
+plant c = handshake(HANDSHAKE)
+c.write(hex.decode("818537fa213d7f9f4d5158"))
+c.write(frame(0x88, hex.decode("03e8")))
+drop("hello", rest(c))
+drop(events.receive(), events.receive())
+
+# fragments, with a ping between them, and a binary message
+send_raw("fragments", frame(0x01, "frag") + frame(0x89, "p") + frame(0x80, "mented") + frame(0x82, hex.decode("00ff")) + frame(0x88, ""))
+
+# frames a client must not send
+send_raw("unmasked", hex.decode("810548656c6c6f"))
+send_raw("bad utf-8", frame(0x81, hex.decode("c328")))
+send_raw("bad utf-8 across fragments", frame(0x01, hex.decode("e282")) + frame(0x80, hex.decode("28")))
+send_raw("unknown opcode 3", frame(0x83, "x"))
+send_raw("unknown opcode 11", frame(0x8b, "x"))
+send_raw("reserved bit", frame(0xc1, "x"))
+send_raw("fragmented ping", frame(0x09, "x"))
+send_raw("long ping", hex.decode("89fe007e00000000") + "p".repeat(126))
+send_raw("continuation first", frame(0x80, "x"))
+send_raw("text inside text", frame(0x01, "a") + frame(0x81, "b"))
+send_raw("frame over max_frame", hex.decode("81fe00c900000000") + "f".repeat(201))
+send_raw("message over max_message", frame(0x01, "m".repeat(100)) + frame(0x00, "m".repeat(100)) + frame(0x00, "m".repeat(100)) + frame(0x80, "m"))
+send_raw("length not shortest", hex.decode("81fe000500000000") + "short")
+
+# close codes: a one-byte body, codes that can't be sent, a reason that isn't UTF-8
+send_raw("close, one byte", frame(0x88, "x"))
+send_raw("close 1005", frame(0x88, hex.decode("03ed")))
+send_raw("close 999", frame(0x88, hex.decode("03e7")))
+send_raw("close 2000", frame(0x88, hex.decode("07d0")))
+send_raw("close 1004", frame(0x88, hex.decode("03ec")))
+send_raw("close, bad reason", frame(0x88, hex.decode("03e8ff")))
+send_raw("close 4999 with a reason", frame(0x88, hex.decode("1387") + "bye"))
+send_raw("close, no code", frame(0x88, ""))
+
+# the client goes away without a Close: the server sees 1006
+plant gone = handshake(HANDSHAKE, show: bad)
+gone.close()
+drop("gone", events.receive())
+
+# a frame cut off by the end of the connection
+plant cut = handshake(HANDSHAKE, show: bad)
+cut.write(hex.decode("81850000"))
+cut.close()
+drop("cut off", events.receive())
+
+# bad handshakes
+handshake("GET /ws HTTP/1.1\r\nhost: x\r\n").close()
+handshake(HANDSHAKE.replace("version: 13", "version: 8")).close()
+handshake(HANDSHAKE.replace("connection: Upgrade", "connection: keep-alive")).close()
+handshake(HANDSHAKE.replace("dGhlIHNhbXBsZSBub25jZQ==", "short")).close()
+handshake(HANDSHAKE.replace("sec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n", "")).close()
+handshake(HANDSHAKE + "sec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n").close()
+handshake(HANDSHAKE.replace("GET", "POST")).close()
+
+# the handshake through app.handle, without the network
+plant res = app.handle(http.Request("GET", "/ws", headers: {
+    "upgrade": "WebSocket",
+    "connection": "keep-alive, Upgrade",
+    "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+    "sec-websocket-version": "13",
+}))
+drop(res, res.header("sec-websocket-accept"), res.upgrade != none)
+app.stop()

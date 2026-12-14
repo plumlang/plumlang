@@ -1,0 +1,433 @@
+# module: websocket, WebSocket clients and servers (RFC 6455), built into plum.
+#
+# Written in Plumlang on net, net.http, crypto, base64 and utf8, with the
+# byte-level part (reading and writing frames, masking, Close bodies) in
+# plum.websocket (src/stdlib/websocket.c). A client connects with
+# websocket.connect; a server is a net.http route whose handler is
+# websocket.handler(...), run by the server's task for that connection,
+# so each connection has a task of its own. The source is
+# src/stdlib/plum/websocket.plum; `make stdlib-embed` builds it into the
+# binary.
+
+seed net
+seed net.http
+seed crypto
+seed base64
+seed hex
+seed utf8
+seed plum.websocket as frames
+
+# The largest message receive() takes, by default: 16 MB.
+root MAX_MESSAGE = 16777216
+# The largest frame receive() takes, by default: 16 MB.
+root MAX_FRAME = 16777216
+# How long close() waits for the other side's Close, in seconds.
+root CLOSE_SECONDS = 5.0
+
+root _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+root _HANDSHAKE_HEADERS = ["upgrade", "connection", "sec-websocket-key", "sec-websocket-version", "sec-websocket-accept", "sec-websocket-extensions"]
+
+# The other side broke the protocol: the connection is closed, with `code`.
+tree ProtocolError : NetError {
+    code: int
+}
+
+# The message receive() gives: text (UTF-8), or bytes when `binary`.
+tree Message {
+    data: str
+    binary: bool = bad
+
+    branch to_str() -> str => if self.binary { "<{self.data.byte_len()} bytes>" } else { self.data }
+}
+
+# The Sec-WebSocket-Accept answer to a Sec-WebSocket-Key.
+branch accept_key(key: str) -> str => base64.encode(hex.decode(crypto.digest(key + _GUID, "sha1")))
+
+# Does a header's comma-separated list hold `token` (in any case)?
+branch _has_token(value: str, token: str) -> bool {
+    for part in value.split(",") {
+        if part.trim().lower() == token {
+            return good
+        }
+    }
+    return bad
+}
+
+# One WebSocket connection, a client's or a server's.
+tree WebSocket {
+    conn: Connection
+    server: bool                    # this end is the server
+    max_message: int = MAX_MESSAGE  # receive() refuses longer messages (1009)
+    max_frame: int = MAX_FRAME      # and longer frames
+    request: http.Request? = none   # on a server: the handshake request
+    protocol: str = ""              # the subprotocol agreed, if any
+    close_code: int? = none         # once closed: the code (1005: none given; 1006: the connection dropped)
+    close_reason: str = ""
+    _closing: bool = bad                               # a Close was sent
+    _closed: bool = bad                                # the closing handshake is over (or the connection dropped)
+    _lock: Channel[bool] = Channel[bool](capacity: 1)  # one frame written at a time
+    _kind: int = 0                                     # the message being put together: 0 none, 1 text, 2 binary
+    _parts: list[str] = []
+    _size: int = 0
+
+    # Send a text message (UTF-8; a ValueError otherwise).
+    branch send(text: str) {
+        if not utf8.is_valid(text) {
+            throw ValueError("websocket: a text message must be UTF-8; send bytes with send_bytes")
+        }
+        self._send(1, text)
+    }
+
+    # Send a binary message.
+    branch send_bytes(data: str) {
+        self._send(2, data)
+    }
+
+    # Send a ping (at most 125 bytes); the other side answers with a pong,
+    # which receive() takes in passing.
+    branch ping(data: str = "") {
+        if data.byte_len() > 125 {
+            throw ValueError("websocket: a ping holds at most 125 bytes, not {data.byte_len()}")
+        }
+        self._send(9, data)
+    }
+
+    # The next message, waiting for it (for at most `timeout` seconds, 0:
+    # no limit); none once the connection is closed. Pings are answered and
+    # pongs skipped on the way. A ProtocolError if the other side breaks
+    # the protocol (the connection is then closed with its code).
+    branch receive(timeout: float = 0) -> Message? {
+        while not self._closed {
+            plant got: str? = none
+            try {
+                got = frames.read_frame(self.conn, self.server, self.max_frame, timeout)
+            } catch e: NetError {
+                if not e.message.ends_with("timed out") {
+                    self._finish(1006, "")
+                }
+                throw e
+            }
+            plant frame = got ?? ""
+            if got == none {
+                self._finish(1006, "")
+                return none
+            }
+            plant op = frames.frame_op(frame)
+            plant data = frames.frame_data(frame)
+            if op == 255 {
+                throw self._fail(frames.close_code(data), frames.close_reason(data))
+            }
+            plant fin = op >= 128
+            plant opcode = op % 16
+            if opcode == 9 {
+                if not self._closing {
+                    try {
+                        self._write(frames.encode(10, data, good, self._mask()))
+                    } catch e: NetError {}
+                }
+                continue
+            }
+            if opcode == 10 {
+                continue
+            }
+            if opcode == 8 {
+                plant code = frames.close_code(data)
+                plant reason = frames.close_reason(data)
+                if not self._closing {
+                    self._closing = good
+                    plant answer = if code == 1005 { "" } else { frames.close_data(code, "") }
+                    try {
+                        self._write(frames.encode(8, answer, good, self._mask()))
+                    } catch e: NetError {}
+                }
+                self._finish(code, reason)
+                return none
+            }
+            if opcode == 0 and self._kind == 0 {
+                throw self._fail(1002, "a continuation frame with no message to continue")
+            }
+            if opcode != 0 {
+                if self._kind != 0 {
+                    throw self._fail(1002, "a new message before the last one ended")
+                }
+                self._kind = opcode
+            }
+            self._size += data.byte_len()
+            if self._size > self.max_message {
+                throw self._fail(1009, "a message over the limit of {self.max_message} bytes")
+            }
+            self._parts.push(data)
+            if fin {
+                plant text = self._parts.join()
+                plant binary = self._kind == 2
+                self._kind = 0
+                self._parts = []
+                self._size = 0
+                if not binary and not utf8.is_valid(text) {
+                    throw self._fail(1007, "a text message that isn't UTF-8")
+                }
+                return Message(text, binary)
+            }
+        }
+        return none
+    }
+
+    # Close the connection: send a Close with the code (1000 to 1003, 1007
+    # to 1014, or 3000 to 4999) and reason (at most 123 bytes), wait for
+    # the other side's Close (up to CLOSE_SECONDS), then close the socket.
+    # Messages that arrive meanwhile are dropped. Closing twice does nothing.
+    branch close(code: int = 1000, reason: str = "") {
+        plant body = frames.close_data(code, reason)
+        if self._closing or self._closed {
+            return
+        }
+        self._closing = good
+        try {
+            self._write(frames.encode(8, body, good, self._mask()))
+        } catch e: NetError {
+            self._finish(1006, "")
+            return
+        }
+        try {
+            while not self._closed {
+                self.receive(timeout: CLOSE_SECONDS)
+            }
+        } catch e {
+            self._finish(1006, "")
+        }
+    }
+
+    # Is the connection open: no Close sent or received, and not dropped?
+    branch is_open() -> bool => not self._closing and not self._closed
+
+    # The other end, as "host:port".
+    branch remote() -> str => self.conn.remote()
+
+    branch to_str() -> str => "WebSocket({self.conn.remote()})"
+
+    branch _mask() -> str => if self.server { "" } else { crypto.random_bytes(4) }
+
+    branch _send(opcode: int, data: str) {
+        if self._closing or self._closed {
+            throw NetError("websocket: the connection is closed")
+        }
+        self._write(frames.encode(opcode, data, good, self._mask()))
+    }
+
+    # One frame at a time, so a pong or a Close from receive() never lands
+    # in the middle of a message another task is sending.
+    branch _write(frame: str) {
+        self._lock.send(good)
+        try {
+            self.conn.write(frame)
+        } finally {
+            self._lock.receive()
+        }
+    }
+
+    # The other side broke the protocol: close with `code`, and the error to throw.
+    branch _fail(code: int, why: str) -> ProtocolError {
+        if not self._closing and not self._closed {
+            self._closing = good
+            try {
+                self._write(frames.encode(8, frames.close_data(code, why), good, self._mask()))
+            } catch e: NetError {}
+        }
+        self._finish(code, why)
+        return ProtocolError("websocket: {why} (closed with {code})", code)
+    }
+
+    branch _finish(code: int, reason: str) {
+        if not self._closed {
+            self._closed = good
+            self.close_code = code
+            self.close_reason = reason
+            self.conn.close()
+        }
+    }
+}
+
+# ------------------------------------------------------------------
+# The client
+# ------------------------------------------------------------------
+
+# Connect to a ws:// or wss:// URL and make the opening handshake. A
+# wss:// server's certificate is checked as http.get checks it. `headers`
+# go with the handshake request (origin, cookies, sec-websocket-protocol
+# to offer subprotocols); the handshake's own headers can't be set.
+branch connect(
+    url: str,
+    headers: map[str, str] = {:},
+    timeout: float = 30.0,
+    verify: bool = good,
+    ca_file: str = "",
+    max_message: int = MAX_MESSAGE,
+    max_frame: int = MAX_FRAME,
+) -> WebSocket {
+    plant as_http = ""
+    if url.starts_with("wss://") {
+        as_http = "https://" + url[6..len(url)]
+    } else if url.starts_with("ws://") {
+        as_http = "http://" + url[5..len(url)]
+    } else {
+        throw ValueError("websocket: only ws:// and wss:// URLs, not '{url}'")
+    }
+    if http.breaks_line(url) {
+        throw ValueError("websocket: a URL with a CR, LF or NUL character")
+    }
+    if url.contains("#") {
+        throw ValueError("websocket: a WebSocket URL can't have a #fragment: '{url}'")
+    }
+    plant u = http.Url("", 0, "")
+    try {
+        u = http.parse_url(as_http)
+    } catch e: ValueError {
+        throw ValueError("websocket: " + e.message.replace(as_http, url))
+    }
+    if u.path.contains(" ") or u.path.contains("\t") {
+        throw ValueError("websocket: a space in the path of '{url}': encode it as %20 (url.encode)")
+    }
+    plant key = base64.encode(crypto.random_bytes(16))
+    plant usual = if u.secure { 443 } else { 80 }
+    plant out: map[str, str] = {
+        "host": if u.port == usual { u.host } else { "{u.host}:{u.port}" },
+        "user-agent": "plum",
+    }
+    for name, value in headers {
+        plant lower = name.lower()
+        if _HANDSHAKE_HEADERS.contains(lower) {
+            throw ValueError("websocket: the header '{lower}' is part of the handshake; connect sets it")
+        }
+        out[lower] = value
+    }
+    out["upgrade"] = "websocket"
+    out["connection"] = "Upgrade"
+    out["sec-websocket-key"] = key
+    out["sec-websocket-version"] = "13"
+    http.check_headers(out, {:})  # before connecting: nothing is sent if a header is bad
+    plant conn = if u.secure {
+        net.tls_connect(u.host, u.port, timeout, verify, ca_file)
+    } else {
+        net.connect(u.host, u.port, timeout: timeout)
+    }
+    try {
+        http.write_message(conn, "GET {u.path} HTTP/1.1", out, "", {:}, bad)
+        plant status_line = conn.read_line(timeout: timeout) ?? ""
+        plant words = status_line.split(" ")
+        if len(words) < 2 or not words[0].starts_with("HTTP/") {
+            throw NetError("websocket: {url}: not an HTTP response")
+        }
+        plant got = http.read_headers(conn, timeout) ?? http.Fields()
+        if words[1] != "101" {
+            throw NetError("websocket: {url}: the server answered '{status_line.trim()}', not 101 Switching Protocols")
+        }
+        plant answer = got.last
+        if (answer.get("upgrade") ?? "").lower() != "websocket" {
+            throw NetError("websocket: {url}: a bad handshake: no 'upgrade: websocket' header")
+        }
+        if not _has_token(answer.get("connection") ?? "", "upgrade") {
+            throw NetError("websocket: {url}: a bad handshake: no 'connection: upgrade' header")
+        }
+        if (answer.get("sec-websocket-accept") ?? "") != accept_key(key) {
+            throw NetError("websocket: {url}: a bad handshake: the wrong sec-websocket-accept")
+        }
+        if answer.get("sec-websocket-extensions") != none {
+            throw NetError("websocket: {url}: a bad handshake: an extension that wasn't asked for")
+        }
+        plant protocol = answer.get("sec-websocket-protocol") ?? ""
+        if protocol != "" and not _has_token(out.get("sec-websocket-protocol") ?? "", protocol.lower()) {
+            throw NetError("websocket: {url}: a bad handshake: the subprotocol '{protocol}' wasn't offered")
+        }
+        plant ws = WebSocket(conn, bad, max_message, max_frame)
+        ws.protocol = protocol
+        return ws
+    } catch e {
+        conn.close()
+        throw e
+    }
+}
+
+# ------------------------------------------------------------------
+# The server
+# ------------------------------------------------------------------
+
+# The net.http handler for a WebSocket route: it makes the opening handshake and runs `on_open`
+# with the connection, in the server's task for it; when on_open returns,
+# the connection is closed (1000), and if it throws, closed with 1011.
+# `protocols`: the subprotocols this server speaks, the client's first
+# choice among them is agreed.
+branch handler(
+    on_open: (WebSocket) -> none,
+    max_message: int = MAX_MESSAGE,
+    max_frame: int = MAX_FRAME,
+    protocols: list[str] = [],
+) -> (http.Request) -> http.Response {
+    return (req) => accept(req, on_open, max_message, max_frame, protocols)
+}
+
+# The response to a handshake request: a 101 that hands the connection to
+# on_open, or a 400 or 426 that says what is wrong.
+branch accept(
+    req: http.Request,
+    on_open: (WebSocket) -> none,
+    max_message: int = MAX_MESSAGE,
+    max_frame: int = MAX_FRAME,
+    protocols: list[str] = [],
+) -> http.Response {
+    if not _has_token(req.header("upgrade") ?? "", "websocket") {
+        plant res = http.status(426, "this is a WebSocket endpoint: ask with 'upgrade: websocket'")
+        return res.with_header("upgrade", "websocket").with_header("sec-websocket-version", "13")
+    }
+    if req.method != "GET" {
+        return http.status(400, "a WebSocket handshake is a GET request")
+    }
+    if not _has_token(req.header("connection") ?? "", "upgrade") {
+        return http.status(400, "a WebSocket handshake needs 'connection: upgrade'")
+    }
+    if req.header("sec-websocket-version") != "13" {
+        return http.status(426, "only WebSocket version 13 is spoken").with_header("sec-websocket-version", "13")
+    }
+    plant keys = req.headers_all("sec-websocket-key")
+    plant nonce = try base64.decode(if len(keys) == 1 { keys[0] } else { "" }) ?? ""
+    if nonce.byte_len() != 16 {
+        return http.status(400, "a WebSocket handshake needs one sec-websocket-key of 16 bytes in Base64")
+    }
+    plant protocol = ""
+    for offered in req.headers_all("sec-websocket-protocol") {
+        for p in offered.split(",") {
+            if protocol == "" and protocols.contains(p.trim()) {
+                protocol = p.trim()
+            }
+        }
+    }
+    plant res = http.Response(101, "", {
+        "upgrade": "websocket",
+        "connection": "Upgrade",
+        "sec-websocket-accept": accept_key(keys[0]),
+    })
+    if protocol != "" {
+        res.headers["sec-websocket-protocol"] = protocol
+    }
+    res.upgrade = (conn) => _serve(conn, req, on_open, max_message, max_frame, protocol)
+    return res
+}
+
+branch _serve(
+    conn: Connection,
+    req: http.Request,
+    on_open: (WebSocket) -> none,
+    max_message: int,
+    max_frame: int,
+    protocol: str,
+) {
+    plant ws = WebSocket(conn, good, max_message, max_frame, req, protocol)
+    try {
+        on_open(ws)
+    } catch e {
+        try {
+            ws.close(1011)
+        } catch e2 {}
+        throw e
+    }
+    ws.close()
+}

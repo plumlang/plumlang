@@ -1,0 +1,42 @@
+# wss://: a WebSocket server on net.http's HTTPS, with the test-only
+# certificates in tests/tls, and a client that checks them.
+seed net.http
+seed websocket
+
+root CA = "tests/tls/ca.pem"
+
+plant app = http.server()
+app.log_errors = bad
+app.get("/echo", websocket.handler((ws) => {
+    plant got = ws.receive()
+    while got != none {
+        plant m = got ?? websocket.Message("")
+        if m.binary {
+            ws.send_bytes(m.data)
+        } else {
+            ws.send(m.data.upper())
+        }
+        got = ws.receive()
+    }
+}))
+plant port = app.start_tls(0, "tests/tls/server.pem", "tests/tls/server.key", host: "127.0.0.1")
+
+plant ws = websocket.connect("wss://127.0.0.1:{port}/echo", ca_file: CA)
+ws.send("over tls")
+drop(ws.receive())
+ws.send_bytes("z".repeat(100000))
+drop(ws.receive()?.data == "z".repeat(100000))
+ws.close(1000, "bye")
+drop(ws.close_code, ws.is_open())
+
+# the test CA isn't trusted by the system: without ca_file, the check fails
+try {
+    websocket.connect("wss://127.0.0.1:{port}/echo")
+} catch e: NetError {
+    drop("NetError:", e.message.contains("certificate"))
+}
+plant unchecked = websocket.connect("wss://127.0.0.1:{port}/echo", verify: bad)
+unchecked.send("unchecked")
+drop(unchecked.receive())
+unchecked.close()
+app.stop()

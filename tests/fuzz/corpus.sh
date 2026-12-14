@@ -11,7 +11,7 @@ here=$(dirname "$0")
 root="$here/../.."
 
 rm -rf "$dir"
-for t in lexer parser check run json format http inflate bigint regex decimal yaml xml markdown template; do
+for t in lexer parser check run json format http inflate bigint regex decimal yaml xml markdown template websocket; do
     mkdir -p "$dir/$t"
 done
 
@@ -158,4 +158,19 @@ for num in '0' '-0.00' '12.30' '+.5' '5.' '1_000.000_1' '1e3' '-1.5E-7' '0.1' '2
     '99999999999999999999.999999999' '1e10001' '1.2.3' '12,30' 'inf' ''; do
     i=$((i + 1))
     printf '%s' "$num" >"$dir/decimal/$i"
+# WebSocket: frames as a client sends them (masked) and as a server does.
+i=0
+for frames in '818537fa213d7f9f4d5158880203e8' '810548656c6c6f880203e8' \
+    '0183000000004142438980000000008083000000004344458800' \
+    '827e0100' '827f0000000000010000' '8a00' '890548656c6c6f' '8802000a' \
+    '88820000000003ed' '8102c328' '83817a7a7a7a00' 'c10161'; do
+    i=$((i + 1))
+    # each pair of hex digits as an octal escape, which every printf reads
+    printf '%b' "$(echo "$frames" | awk '{
+        for (k = 1; k < length($0); k += 2) {
+            hi = index("0123456789abcdef", substr($0, k, 1)) - 1
+            lo = index("0123456789abcdef", substr($0, k + 1, 1)) - 1
+            printf "\\0%o", hi * 16 + lo
+        }
+    }')" >"$dir/websocket/$i"
 done

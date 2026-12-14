@@ -35,7 +35,7 @@
 CC      ?= cc
 FUZZ_CC   ?= clang
 FUZZ_TIME ?= 60
-FUZZ_TARGETS := lexer parser check run json format http inflate bigint regex decimal yaml xml markdown template
+FUZZ_TARGETS := lexer parser check run json format http inflate bigint regex decimal yaml xml markdown template websocket
 STD     := -std=c11
 WARN    := -Wall -Wextra -Wpedantic -Werror -Wshadow -Wstrict-prototypes \
            -Wmissing-prototypes -Wvla -Wformat=2 -Wundef
