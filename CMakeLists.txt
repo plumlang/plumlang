@@ -7,6 +7,7 @@
 #   cmake -B build -DPLUM_SANITIZE=ON       (GCC/Clang: ASan + UBSan)
 #   cmake -B build -DPLUM_LTO=ON            link-time optimisation (MSVC: /GL and /LTCG)
 #   cmake -B build -DPLUM_NANBOX=1          a value layout other than the default (src/vm/value.h)
+#   cmake -B build -DPLUM_SQLITE=OFF        without SQLite: the sqlite module says it is unavailable
 #   ctest --test-dir build -C Release
 
 cmake_minimum_required(VERSION 3.16)
@@ -18,6 +19,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 option(PLUM_SANITIZE "Build with AddressSanitizer and UBSan (GCC/Clang)" OFF)
 option(PLUM_LTO "Link-time optimisation, for release builds (MSVC: /GL and /LTCG)" OFF)
+option(PLUM_SQLITE "Build SQLite (vendor/sqlite) in, for the sqlite module" ON)
 
 # Everything but the command-line front end is a static library, which the
 # plum binary and the unit tests both link (src/wasm/bindings.c is built
@@ -57,8 +59,34 @@ if(WIN32)
   target_link_libraries(plum_mbedtls PUBLIC bcrypt) # random numbers
 endif()
 
+# SQLite, vendored under vendor/sqlite (see its README.md), with the same
+# options as the Makefile's SQLITE_DEFS; third-party code, with its own
+# warnings. PLUM_SQLITE=OFF leaves it out.
+if(PLUM_SQLITE)
+  add_library(plum_sqlite STATIC ${CMAKE_SOURCE_DIR}/vendor/sqlite/sqlite3.c)
+  target_include_directories(plum_sqlite SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/vendor/sqlite)
+  target_compile_definitions(plum_sqlite PRIVATE
+    SQLITE_THREADSAFE=2 SQLITE_OMIT_LOAD_EXTENSION SQLITE_DQS=0 SQLITE_DEFAULT_MEMSTATUS=0
+    SQLITE_OMIT_DEPRECATED SQLITE_OMIT_SHARED_CACHE SQLITE_LIKE_DOESNT_MATCH_BLOBS
+    SQLITE_TRUSTED_SCHEMA=0 SQLITE_DEFAULT_FOREIGN_KEYS=1 SQLITE_ENABLE_MATH_FUNCTIONS)
+  if(MSVC)
+    target_compile_options(plum_sqlite PRIVATE /W1 /utf-8)
+    target_compile_definitions(plum_sqlite PRIVATE _CRT_SECURE_NO_WARNINGS)
+  elseif(PLUM_SANITIZE)
+    target_compile_options(plum_sqlite PRIVATE
+      -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+  endif()
+  find_package(Threads REQUIRED)
+  target_link_libraries(plum_sqlite PUBLIC Threads::Threads)
+endif()
+
 add_library(plumcore STATIC ${PLUM_LIB_SOURCES})
 target_link_libraries(plumcore PUBLIC plum_mbedtls)
+if(PLUM_SQLITE)
+  target_link_libraries(plumcore PUBLIC plum_sqlite)
+else()
+  target_compile_definitions(plumcore PUBLIC PLUM_NO_SQLITE)
+endif()
 set(PLUM_NANBOX "" CACHE STRING "1: NaN-boxed 8-byte values; 0: 16-byte tagged values; empty: the default (src/vm/value.h)")
 if(NOT PLUM_NANBOX STREQUAL "")
   target_compile_definitions(plumcore PUBLIC PLUM_NANBOX=${PLUM_NANBOX})
@@ -126,6 +154,9 @@ if(PLUM_LTO)
   if(PLUM_IPO_OK)
     set_property(TARGET plum_mbedtls plumcore plum plum_unit_tests
                  PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+    if(PLUM_SQLITE)
+      set_property(TARGET plum_sqlite PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+    endif()
   else()
     message(WARNING "PLUM_LTO: link-time optimisation is not supported here: ${PLUM_IPO_ERROR}")
   endif()

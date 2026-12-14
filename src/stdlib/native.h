@@ -221,5 +221,6 @@ extern const PlumNativeModule plum_module_xml;
 extern const PlumNativeModule plum_module_markdown;
 extern const PlumNativeModule plum_module_template;
 extern const PlumNativeModule plum_module_websocket_core; /* plum.websocket, internal */
+extern const PlumNativeModule plum_module_sqlite_core;    /* plum.sqlite, internal */
 
 #endif /* PLUM_STDLIB_NATIVE_H */
