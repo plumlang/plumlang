@@ -33,6 +33,7 @@ seed math { sqrt, PI }     # sqrt(PI)
 | [`toml`](toml.md) | read and write TOML 1.0 configuration files |
 | [`random`](random.md) | random numbers, choices and shuffles, and secure random numbers |
 | [`regex`](regex.md) | regular expressions, matched in linear time: search, replace, split |
+| [`datetime`](datetime.md) | dates, times, time zones and durations; ISO 8601, written in Plumlang |
 | [`test`](test.md) | helpers for the tests `plum test` runs, written in Plumlang |
 | [`crypto`](crypto.md) | hashes (SHA-2, SHA-3), HMAC, PBKDF2 and HKDF, secure random bytes, authenticated encryption |
 | [`diff`](diff.md) | line diffs (Myers), unified diffs and a similarity ratio |

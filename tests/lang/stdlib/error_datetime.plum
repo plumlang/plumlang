@@ -1,0 +1,8 @@
+seed datetime
+plant d = datetime.Date(2024, 2, 29)
+plant x = d + d
+plant y: datetime.Date = datetime.Time(1)
+drop(datetime.Date("2024", 1, 1))
+drop(d.year())
+drop(datetime.now().add(5))
+plant z = datetime.zone.offset_at(0.0)

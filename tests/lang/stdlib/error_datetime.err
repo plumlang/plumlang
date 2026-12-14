@@ -1,0 +1,19 @@
+tests/lang/stdlib/error_datetime.plum:3:11: error[E0403]: '+' can't be used on Date; give Date a method plus(other: Date) -> Date
+3 | plant x = d + d
+  |           ^~~~~
+tests/lang/stdlib/error_datetime.plum:4:26: error[E0402]: expected Date, found Time
+4 | plant y: datetime.Date = datetime.Time(1)
+  |                          ^~~~~~~~~~~~~~~~
+tests/lang/stdlib/error_datetime.plum:5:20: error[E0402]: 'year' expects int, found str
+5 | drop(datetime.Date("2024", 1, 1))
+  |                    ^~~~~~
+tests/lang/stdlib/error_datetime.plum:6:6: error[E0405]: this is int, not a function
+6 | drop(d.year())
+  |      ^~~~~~
+tests/lang/stdlib/error_datetime.plum:7:25: error[E0402]: 'd' expects Duration, found int
+7 | drop(datetime.now().add(5))
+  |                         ^
+tests/lang/stdlib/error_datetime.plum:8:11: error[E0415]: (str) -> Zone has no field or method 'offset_at'
+8 | plant z = datetime.zone.offset_at(0.0)
+  |           ^~~~~~~~~~~~~~~~~~~~~~~
+6 errors
