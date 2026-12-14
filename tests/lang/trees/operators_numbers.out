@@ -1,0 +1,29 @@
+Whole(18) Whole(18)
+Whole(15) Whole(-15)
+Whole(51) Whole(51)
+Whole(3) Whole(5) Whole(3)
+Whole(2) Whole(2)
+Whole(289)
+good good bad good
+good bad good good
+Whole(8)
+Whole(10)
+[Whole(1), Whole(-3)]
+number 1
+loud 2
+from_int(1) on Loud(2)
+Loud(3)
+loud 2
+number 1
+from_int(1) on Loud(2)
+Loud(3)
+from_int(2) on Loud(3)
+from_int(1) on Loud(5)
+from_int(4) on Loud(5)
+Loud(15)
+4.0 m 1.5 m 6.0 m
+Whole(1) Whole(1)
+Whole(6)
+Whole(6)
+bad
+good good good

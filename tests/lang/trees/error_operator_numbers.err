@@ -1,0 +1,40 @@
+tests/lang/trees/error_operator_numbers.plum:15:6: error[E0403]: '+' on Plain calls plus(other: Plain), which can't take int; convert it, or give Plain a method from_int(n: int) -> Plain
+15 | drop(Plain(1) + 1)
+   |      ^~~~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:16:6: error[E0403]: '+' can't be used on int and Plain; give Plain a method from_int(n: int) -> Plain
+16 | drop(1 + Plain(1))
+   |      ^~~~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:17:6: error[E0403]: '*' can't be used on int and Plain; the object goes on the left, as in 'v * n'
+17 | drop(2 * Plain(1))
+   |      ^~~~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:18:6: error[E0403]: can't compare Plain and int with '=='; to compare Plain with a number, give it a method from_int(n: int) -> Plain
+18 | drop(Plain(1) == 1)
+   |      ^~~~~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:19:6: error[E0403]: '*' can't be used on int and Big; the object goes on the left, as in 'v * n'
+19 | drop(2 * Big(1))
+   |      ^~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:20:6: error[E0403]: '+' on Big calls plus(other: Big), which can't take float; convert it, or give Big a method from_float(x: float) -> Big
+20 | drop(Big(1) + 1.5)
+   |      ^~~~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:21:6: error[E0403]: can't compare Big and int with '=='; give Big a method equals(other: Big) -> bool
+21 | drop(Big(1) == 1)
+   |      ^~~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:22:6: error[E0403]: '-' can't be used on Big; give Big a method minus(other: Big) -> Big
+22 | drop(Big(1) - 1)
+   |      ^~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:23:6: error[E0403]: '-' can't be used on int and Big; give Big a method minus(other: Big) -> Big
+23 | drop(1 - Big(1))
+   |      ^~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:24:6: error[E0403]: '//' can't be used on Big; give Big a method floor_divided_by(other: Big) -> Big
+24 | drop(Big(1) // Big(2))
+   |      ^~~~~~~~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:25:6: error[E0403]: '%' can't be used on Big; give Big a method remainder(other: Big) -> Big
+25 | drop(Big(1) % 2)
+   |      ^~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:26:6: error[E0403]: '**' can't be used on Big; give Big a method raised_to(other: Big) -> Big
+26 | drop(Big(1) ** 2)
+   |      ^~~~~~~~~~~
+tests/lang/trees/error_operator_numbers.plum:28:6: error[E0403]: '+' on Big calls plus(other: Big), which can't take byte
+28 | drop(Big(1) + b)
+   |      ^~~~~~~~~~
+13 errors

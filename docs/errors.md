@@ -610,11 +610,25 @@ n /= 2                      # error: '/=' makes a float; use '//='
 An operator used on values it doesn't work on: adding text and a number,
 comparing values that are never equal, bitwise operators on floats. On
 objects, an operator needs its method in the object's tree (`plus` for
-`+`, `compare` for `<`, ... spec 8.5), taking the value on the right.
+`+`, `compare` for `<`, `raised_to` for `**`, ... spec 8.5), taking the
+value on the right. A number beside an object needs the tree's
+`from_int` (or `from_float`) unless the method takes the number itself;
+a number on the left always does, since `2 * v` isn't turned into
+`v * 2`.
 
 ```plum
 drop("total: " + 5)         # error
 drop("total: {5}")          # fix: interpolation
+```
+
+```plum
+tree Cents {
+    n: int
+    branch plus(other: Cents) -> Cents => Cents(self.n + other.n)
+}
+drop(Cents(5) + 1)          # error: plus takes a Cents
+drop(Cents(5) + Cents(1))   # fix: make the Cents yourself,
+                            # or give Cents from_int(n: int) -> Cents
 ```
 
 ### E0404
@@ -818,11 +832,14 @@ A method the language calls itself, written with the wrong shape:
 str` (for `"{x:.2}"`), `equals(other: <this tree>) -> bool`
 (for `==`), `compare(other: <this tree>) -> int` (for `<`, `<=`, `>`,
 `>=` and sorting), the operator methods `plus`, `minus` (`+`, `-`),
-`times`, `divided_by` (`*`, `/`) taking `<this tree>` (`times` and
-`divided_by` may take an `int` or `float` instead) and returning
-`<this tree>`, `negate() -> <this tree>` (unary `-`), and `init(...)`
-with no result. `<this tree>` means the tree, a tree it extends or a
-trait it has.
+`times`, `divided_by`, `floor_divided_by`, `remainder`, `raised_to`
+(`*`, `/`, `//`, `%`, `**`) taking `<this tree>` (all but `plus` and
+`minus` may take an `int` or `float` instead) and returning
+`<this tree>`, `negate() -> <this tree>` (unary `-`),
+`from_int(n: int) -> <this tree>` and `from_float(x: float) -> <this tree>`
+(a number beside an object in an operator), and `init(...)` with no
+result. `<this tree>` means the tree, a tree it extends or a trait it
+has.
 
 ```plum
 tree Money {
@@ -831,8 +848,9 @@ tree Money {
 }
 ```
 
-Write `plus(other: Money) -> Money`; to add a number, give the tree
-another method (`add_cents(n: int)`) and call it by name.
+Write `plus(other: Money) -> Money`; to add a number with `+`, also
+give the tree `from_int(n: int) -> Money`, and `money + 5` is
+`money.plus(money.from_int(5))`.
 
 ### E0425
 

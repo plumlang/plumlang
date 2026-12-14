@@ -1,0 +1,122 @@
+# A tree with from_int (or from_float) mixes with numbers in operators:
+# big + 1 is big.plus(big.from_int(1)), 1 + big is big.from_int(1).plus(big).
+tree Whole {
+    v: int
+    branch plus(other: Whole) -> Whole => Whole(self.v + other.v)
+    branch minus(other: Whole) -> Whole => Whole(self.v - other.v)
+    branch times(other: Whole) -> Whole => Whole(self.v * other.v)
+    branch floor_divided_by(other: Whole) -> Whole => Whole(self.v // other.v)
+    branch remainder(other: Whole) -> Whole => Whole(self.v % other.v)
+    branch raised_to(exponent: int) -> Whole => Whole(self.v ** exponent)
+    branch equals(other: Whole) -> bool => self.v == other.v
+    branch compare(other: Whole) -> int => self.v - other.v
+    branch from_int(n: int) -> Whole => Whole(n)
+    branch to_str() -> str => "Whole({self.v})"
+}
+
+plant a = Whole(17)
+drop(a + 1, 1 + a)
+drop(a - 2, 2 - a)  # not swapped: 2 - a is Whole(2) - a
+drop(a * 3, 3 * a)
+drop(a // 5, 100 // a, a // Whole(5))
+drop(a % 5, -3 % Whole(5))
+drop(a ** 2)  # raised_to takes the int itself
+drop(a == 17, 17 == a, a != 17, 18 != a)
+drop(a < 20, 20 < a, a >= 17, 17 <= a)
+
+# compound assignment, on variables, fields and list items
+plant c = Whole(1)
+c += 1
+c *= 10
+c //= 3
+c %= 4
+c **= 3
+drop(c)
+
+tree Counter {
+    total: Whole
+}
+
+plant counter = Counter(Whole(0))
+for i in 1..=4 {
+    counter.total += i
+}
+drop(counter.total)
+plant ws = [Whole(1), Whole(2)]
+ws[1] -= 5
+drop(ws)
+
+# the number is computed first, then the object, then from_int runs
+tree Loud {
+    v: int
+    branch plus(other: Loud) -> Loud => Loud(self.v + other.v)
+    branch from_int(n: int) -> Loud {
+        drop("from_int({n}) on Loud({self.v})")
+        return Loud(n)
+    }
+    branch to_str() -> str => "Loud({self.v})"
+}
+
+branch number(n: int) -> int {
+    drop("number {n}")
+    return n
+}
+
+branch loud(n: int) -> Loud {
+    drop("loud {n}")
+    return Loud(n)
+}
+
+drop(number(1) + loud(2))
+drop(loud(2) + number(1))
+
+# inside functions and lambdas, nested
+branch nested(k: int) -> Loud {
+    plant f = (x: int) => x + Loud(k)
+    return 1 + (2 + Loud(3)) + f(4)
+}
+
+drop(nested(5))
+
+# from_float for floats; a method that takes the number itself is used first
+tree Meters {
+    m: float
+    branch plus(other: Meters) -> Meters => Meters(self.m + other.m)
+    branch times(k: float) -> Meters => Meters(self.m * k)
+    branch from_float(x: float) -> Meters => Meters(x)
+    branch to_str() -> str => "{self.m} m"
+}
+
+drop(Meters(1.5) + 2.5, 0.5 + Meters(1.0), Meters(2.0) * 3)
+
+# a subclass's from_int and operator methods are the ones called
+tree Mod7 : Whole {
+    branch from_int(n: int) -> Whole => Mod7(n % 7)
+    branch plus(other: Whole) -> Whole => Mod7((self.v + other.v) % 7)
+}
+
+plant m: Whole = Mod7(5)
+drop(m + 10, 10 + m)
+
+# the object beside a number is freed once nothing refers to it, with the
+# number on either side: the operator keeps no hidden reference (spec 11.2)
+tree Watch {
+    target: weak Whole? = none
+}
+
+branch freed_after(way: int) -> bool {
+    plant w = Watch()
+    plant n = Whole(5)
+    w.target = n
+    if way == 0 {
+        drop(1 + n)
+    } else if way == 1 {
+        drop(n + 1)
+    } else {
+        drop(1 == n)
+    }
+    n = Whole(9)
+    return w.target == none
+}
+
+drop(freed_after(0), freed_after(1), freed_after(2))

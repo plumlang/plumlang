@@ -1,0 +1,8 @@
+tree T {
+    x: int
+    branch floor_divided_by() -> T => self
+    branch remainder(other: T) -> int => 1
+    branch raised_to(exponent: str) -> T => self
+    branch from_int(n: float) -> T => self
+    branch from_float(x: float) -> int => 1
+}

@@ -7,7 +7,7 @@ tests/lang/trees/error_operator_use.plum:11:6: error[E0403]: can't order Box wit
 tests/lang/trees/error_operator_use.plum:12:6: error[E0403]: '-' can't be used on Box; give Box a method negate() -> Box
 12 | drop(-a)
    |      ^~
-tests/lang/trees/error_operator_use.plum:13:6: error[E0403]: '+' on V calls plus(other: V), which can't take int
+tests/lang/trees/error_operator_use.plum:13:6: error[E0403]: '+' on V calls plus(other: V), which can't take int; convert it, or give V a method from_int(n: int) -> V
 13 | drop(v + 1)
    |      ^~~~~
 tests/lang/trees/error_operator_use.plum:14:6: error[E0403]: '*' can't be used on V; give V a method times(other: V) -> V

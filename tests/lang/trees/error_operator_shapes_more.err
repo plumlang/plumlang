@@ -1,0 +1,16 @@
+tests/lang/trees/error_operator_shapes_more.plum:3:39: error[E0424]: the method floor_divided_by must be written floor_divided_by(other: <this tree, int or float>) -> <this tree>
+3 |     branch floor_divided_by() -> T => self
+  |                                       ^~~~
+tests/lang/trees/error_operator_shapes_more.plum:4:42: error[E0424]: the method remainder must be written remainder(other: <this tree, int or float>) -> <this tree>
+4 |     branch remainder(other: T) -> int => 1
+  |                                          ^
+tests/lang/trees/error_operator_shapes_more.plum:5:45: error[E0424]: the method raised_to must be written raised_to(other: <this tree, int or float>) -> <this tree>
+5 |     branch raised_to(exponent: str) -> T => self
+  |                                             ^~~~
+tests/lang/trees/error_operator_shapes_more.plum:6:39: error[E0424]: the method from_int must be written from_int(n: int) -> <this tree>
+6 |     branch from_int(n: float) -> T => self
+  |                                       ^~~~
+tests/lang/trees/error_operator_shapes_more.plum:7:43: error[E0424]: the method from_float must be written from_float(x: float) -> <this tree>
+7 |     branch from_float(x: float) -> int => 1
+  |                                           ^
+5 errors
