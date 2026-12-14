@@ -145,15 +145,17 @@ requests a second on one thread, and 10,000 idle connections open in 0.16 s.
 
 ## Releases
 
-The current release, **2.4.0**, is on [Releases](https://github.com/plumlang/plumlang/releases):
-eight builds for Linux, macOS and Windows, with `SHA256SUMS` and build
+The current release, **2.5.0**, is on [Releases](https://github.com/plumlang/plumlang/releases):
+eight builds for Linux, macOS and Windows, `.deb` and `.rpm` packages, with
+`SHA256SUMS`, its Sigstore signature, an SPDX bill of materials and build
 attestations, plus the WebAssembly build on npm and a container image on
-[Docker Hub](https://hub.docker.com/r/elixpo/plumlang). It is the
-language-polish release: tuples, `throw` as an expression, ranges that count
-down or step, raw strings, one-line `match`, the list helpers people reach for
-first, clearer errors, and a fix for header injection in `net.http`. The next
-milestone is [2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9). Changes are
-recorded in [CHANGELOG.md](CHANGELOG.md).
+[Docker Hub](https://hub.docker.com/r/elixpo/plumlang). It is the batteries
+release: 24 new standard modules (`regex`, `datetime`, `decimal`, `sqlite`,
+`websocket`, `yaml`, `template`, `process`, `cli` and more), `deque`, `heap`
+and `counter`, foreign functions, Orchard 1.0, `plum explain`, `plum doc`,
+`plum test --coverage`, `plum upgrade` and `plum doctor`. JSON's `null` is now
+a value of its own; [CHANGELOG.md](CHANGELOG.md) lists that and the other
+deliberate behaviour changes.
 
 ## Roadmap
 

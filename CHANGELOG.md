@@ -14,7 +14,44 @@ Format for a new entry:
 
 ---
 
-## Unreleased
+## v2.5.0 — 2026-12-14
+
+Plumlang 2.5.0 is the batteries release. It adds 24 standard modules, so
+everyday programs need no packages: `regex`, `datetime`, `decimal`,
+`bigint`, `crypto`, `random`, `process`, `sqlite`, `websocket`, `yaml`,
+`xml`, `markdown`, `template`, `html`, `mime`, `compress`, `archive`,
+`diff`, `stats`, `dotenv`, `text`, `terminal`, `log` and `cli`, plus
+`fs.glob` and `fs.walk`. The language gains `deque`, `heap` and `counter`
+beside `list`, `map` and `set`, operators and number mixing on your own
+trees, `is` and narrowing on optionals, and foreign functions to call C.
+The tools gain `plum explain`, `plum doc`, `plum test --coverage`,
+`plum upgrade` and `plum doctor`, and the language server gains call
+hierarchy, go to type definition, inlay hints and more quick fixes.
+Orchard reaches 1.0, with reproducible installs, a resolver that explains
+its choices, and private registries. Releases now come with `.deb` and
+`.rpm` packages, an SPDX bill of materials and a Sigstore signature.
+
+Some behaviour changes on purpose, each described in its entry below:
+
+- JSON's `null` is a value of its own, not `none`. `j == none` on a
+  `Json` is now always `bad` (warning W0404): write `j.is_null()`.
+- `{7:03}` pads with zeros, halves round away from zero on every system,
+  and a bad format is a compile error (E0129) instead of a `ValueError`.
+- `floor_divided_by`, `remainder`, `raised_to`, `from_int` and
+  `from_float` are operator methods with fixed shapes (E0424); a tree
+  with a method of one of these names and another shape must rename it.
+- A tree's private fields can't be filled from another module through
+  its constructor (E0423).
+- Some mistakes that `plum check` let through and `plum run` refused are
+  now caught by `plum check`: calling a function that may be none (E0408),
+  a type or built-in function used as a value (E0433), and an `is` test
+  that always gives the same answer (E0434).
+- A failed `assert(c, "message")` says just `AssertError: message`.
+- A version with a `.` after its last number (`1.2.3.`) is refused.
+- `deque`, `heap` and `counter` are built-in type names; a program's own
+  names still shadow them.
+
+It also carries the fix from 2.4.1 (#326).
 
 - **Language**: `//`, `%` and `**` work on objects whose tree has `floor_divided_by`, `remainder` or `raised_to` (spec 8.5), with the fixed shapes of `times` and `divided_by`: the tree's own type, or an `int` or `float` instead (`raised_to(exponent: int)` for `big ** 3`). A tree with `from_int(n: int) -> T` (or `from_float(x: float) -> T`) mixes with numbers on either side of `+ - * / // % **`, `== !=` and `< <= > >=`: `big + 1` is `big.plus(big.from_int(1))`, `1 + big` is `big.from_int(1).plus(big)`, with nothing reordered or converted beyond that (#317). These five method names now have fixed shapes (E0424): a tree that had a method of one of these names with another shape must rename it. Operators on `int` and `float` compile to the same typed instructions as before.
 - **Language**: three built-in generic collections beside `list`, `map` and `set` (spec 3.4.1 to 3.4.3, #323, #158). `deque[T]` adds and removes at either end in O(1) (`push_back`, `push_front`, `pop_back`, `pop_front`, `first`, `last`). `heap[T]` gives its smallest item first (`push` and `pop` in O(log n), `peek`), equal ones first in, first out; it orders numbers, strings and tuples of them by themselves, and anything else by a key, `heap[Job](key: (j) => j.due)`, which runs once per push. `counter[T]` counts values (`counter(words)`, `add(x, n)`, `c[x]` is 0 for a value never counted, `most_common(n)`, `total()`, `to_map()`). They are made like sets, `deque(xs)`, `deque()` from context or `deque[int]()`, are values with copy-on-write, and work with `len`, `in`, `for`, `==`, printing and `json.stringify`. `plum stdlib deque` (`heap`, `counter`), docs/stdlib and the language server list their methods. `deque`, `heap` and `counter` are built-in type names, which a program's own names still shadow. `--mem-stats` counts them.
@@ -52,6 +89,8 @@ Format for a new entry:
 - **Stdlib**: a `compress` module (#152): `compress` and `decompress` for gzip, zlib and raw DEFLATE, `gzip` and `gunzip`, `compress_file` and `decompress_file` that stream a file of any size, and `crc32` and `adler32`. Plumlang's own DEFLATE (RFC 1950, 1951, 1952), no new dependency: levels 0 to 9 with lazy hash-chain matching and stored, fixed or dynamic Huffman blocks, output that is the same on every platform. Decompressing checks everything in the input and stops at a limit the caller can raise (64 MiB in memory, 1 GiB to a file) against decompression bombs. Works in the WebAssembly build (but for the file functions). `docs/stdlib/compress.md`; golden tests with data from zlib and gzip and every error; a new `inflate` fuzz target.
 - **Stdlib**: an `archive` module (#235): `tar`/`untar` and `zip`/`unzip` between archives and a map of names to contents, `entries` to list any tar, tar.gz or zip, and `create` and `extract` for files (`.tar`, `.tar.gz`/`.tgz`, `.zip`). Writes ustar (pax for long names) and zip (deflate or stored, Unix modes), reproducibly; reads ustar, pax, GNU long names, v7, gzip, and zip with zip64. Unpacking checks the whole archive first, as `plum install` does with Orchard bundles: no absolute paths, `..`, backslashes, drive letters or device names, no duplicate names even by case, no symbolic links pointing outside or through another link, hard links only to earlier files, no writing through links already on disk, every zip CRC checked; nothing is written if any check fails, and a limit caps the bytes unpacked. `docs/stdlib/archive.md`; golden tests with archives made by Python's tarfile and zipfile and attack archives for every refusal.
 - **Stdlib**: `random` module: `int`, `float`, `choice`, `shuffled` and `sample` on the program's generator (the one `math.random` uses; `random.set_seed` makes a run repeat), and `secure_int`, `secure_choice` and `secure_bytes` from the system's secure source. A native signature's `T` takes the item type of its `list[T]` argument, so `random.choice(names)` is a `str`. `log` module, in Plumlang: `debug`, `info`, `warn` and `error` on standard error with the time, the level and `key=value` fields, `set_level`, `show_time`, `format`. `cli` module, in Plumlang: `cli.App` declares flags, options (`many`, `required`, defaults), positionals, the rest and subcommands; `parse` prints a generated `--help`, `--version`, or a mistake with a hint ("did you mean '--name'?") and exits 2, and `try_parse` throws a `UsageError` (docs/stdlib/random.md, log.md, cli.md) (#127).
+- **Stdlib**: a `log` module: `debug`, `info`, `warn` and `error` write a line to standard error with the time, the level, the message and fields from a map (`key=value`, one line always); `set_level`, `level`, `enabled`, `show_time` (on or off, local or UTC) and `format`, which gives the line without writing it (docs/stdlib/log.md).
+- **Stdlib**: a `cli` module: `cli.App(name, about, version)` declares flags, options (with `short`, `default`, `required` and `many`), positionals, the rest and git-style subcommands; `parse(os.args())` gives the `Args` (`flag`, `get`, `str`, `int`, `float`, `list`, `command` and `sub`), or prints the generated `--help`, the version or the mistake and exits with 2; `try_parse` throws a `UsageError` instead (docs/stdlib/cli.md).
 - **Stdlib**: `regex`, regular expressions matched in linear time (a Pike VM, no backtracking): `full_match`, `search`, `contains`, `find_all`, `search_all`, `replace`, `split` and `escape`, with named groups, flags and Unicode-aware classes and case folding (#124).
 - **Stdlib**: `fs.glob(pattern)` finds files by pattern (`src/**/*.plum`, `*.{md,txt}`) and `fs.walk(path)` lists a directory tree as `(path, kind, size)` tuples; both sorted and stable, with ignore patterns, never following symbolic links into loops (#236). Native signatures can now return tuples.
 - **Stdlib**: an `html` module (#238): `escape` (`& < > " '`, the quotes optional) and `unescape`, which reads every named character reference of the WHATWG list (2231, the old ones without `;` too, longest match first) and decimal and hex ones by the HTML standard's rules (U+FFFD for 0, surrogates and numbers past U+10FFFF; Windows-1252 for 128 to 159). The table, `src/stdlib/html_entities.c`, is generated from https://html.spec.whatwg.org/entities.json by `tools/html-entities.sh`. `docs/stdlib/html.md`, golden tests.
