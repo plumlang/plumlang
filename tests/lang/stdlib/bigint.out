@@ -54,4 +54,3 @@ ValueError: BigInt.mod_pow: the modulus must be 1 or more
 ValueError: BigInt.mod_pow: the modulus must be 1 or more
 ValueError: BigInt.to_int: the number is outside the range of an int (-2^63 to 2^63 - 1)
 ValueError: BigInt.to_int: the number is outside the range of an int (-2^63 to 2^63 - 1)
-ValueError: not a BigInt: make one with bigint.of or bigint.parse
