@@ -74,3 +74,27 @@ branch null_by_default(x: Json = none) -> bool => x.is_null() and x == json.pars
 drop(null_by_default())
 plant tuple_out: (Json, int) = (none, 1)
 drop(tuple_out)
+
+# a tuple written out where a Json is expected converts too, wherever it is given
+plant tj: Json = (none, 1)
+drop(tj, json.stringify(tj))
+branch take(x: Json) -> Json => x
+drop(take((none, 2)))
+branch give() -> Json => (none, 3)
+drop(give())
+branch tuple_default(x: Json = (none, 4)) -> Json => x
+drop(tuple_default())
+plant no_doc: Json? = none
+drop(no_doc ?? (none, 5))
+plant tuple_items: list[Json] = [(none, 6)]
+drop(tuple_items)
+plant tuple_values: Json = {"t": (none, 7)}
+drop(tuple_values)
+plant inner: (Json, int) = ((none, 8), 9)
+drop(inner)
+plant maybe_tuple: Json? = (none, 10)
+drop(maybe_tuple)
+match Slot.Full((none, 11)) {
+    Full(v) => drop(v)
+    Empty => drop("empty")
+}

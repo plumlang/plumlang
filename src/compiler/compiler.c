@@ -492,6 +492,7 @@ static void compile_tuple(Compiler *c, const PlumExpr *e, const PlumTy *to);
 static void compile_as(Compiler *c, const PlumExpr *e, const PlumTy *to) {
     if (e->kind == PLUM_EXPR_TUPLE) {
         compile_tuple(c, e, to); /* (1, 2) as a (float, int): item by item */
+        to_json(c, e->ty, to, e->span.line); /* (none, 1) as a Json: (null, 1) */
         return;
     }
     compile_expr(c, e);
