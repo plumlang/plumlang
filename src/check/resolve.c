@@ -2,6 +2,7 @@
 #include "check/resolve.h"
 
 #include "check/types.h"
+#include "stdlib/embedded.h"
 #include "stdlib/native.h"
 
 #include "util/alloc.h"
@@ -1057,6 +1058,18 @@ static void module_names(char *buf, size_t size) {
         }
         len += (size_t)k;
     }
+    /* and the ones written in Plumlang, but not plum's own tools (plum.*) */
+    for (size_t i = 0; plum_embedded_module_at(i) != NULL; i++) {
+        const char *name = plum_embedded_module_at(i)->name;
+        if (strncmp(name, "plum.", 5) == 0) {
+            continue;
+        }
+        int k = snprintf(buf + len, size - len, "%s%s", len > 0 ? ", " : "", name);
+        if (k < 0 || (size_t)k >= size - len) {
+            break;
+        }
+        len += (size_t)k;
+    }
 }
 
 /*
@@ -1168,7 +1181,7 @@ static void resolve_seed(Resolver *r, PlumStmt *s) {
         m = NULL; /* plum's own tools' helpers, for modules built into plum */
     }
     if (m == NULL) {
-        char known[256];
+        char known[512];
         module_names(known, sizeof known);
         if (path[0] == '.') {
             plum_diag_error(r->diags, s->span, "E0308",

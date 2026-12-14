@@ -1,0 +1,101 @@
+# bigint: the operators through plus, minus, times, negate, equals and
+# compare; division rounding down; Karatsuba-sized products; pow, mod_pow,
+# gcd; int and text in bases 2 to 36 both ways; and every error. The
+# expected numbers were checked against Python's int.
+seed bigint
+seed bigint { BigInt }
+
+branch big(text: str) -> BigInt => bigint.parse(text)
+
+# the operators
+plant a = big("123456789012345678901234567890")
+plant b = bigint.of(987654321)
+drop(a + b, a - b, b - a, a * b, -a, -(-a))
+drop(a == big("123456789012345678901234567890"), a != b, a > b, a <= b, b < a)
+plant total = bigint.of(0)
+for i in 1..=10 {
+    total += bigint.of(i).pow(20)
+}
+drop(total)
+plant sorted = [big("10"), big("-3"), big("99999999999999999999"), bigint.of(0)].sorted()
+drop(sorted, sorted.max(), sorted.min())
+
+# around 2^64 and 2^63: carries and borrows across limbs
+plant two64 = bigint.of(2).pow(64)
+drop(two64, two64 - bigint.of(1), (two64 - bigint.of(1)) * (two64 - bigint.of(1)))
+drop(two64.to_base(16), (two64 - bigint.of(1)).to_base(16), (-two64).to_base(2))
+drop(bigint.of(9223372036854775807) + bigint.of(1), bigint.of(-9223372036854775807 - 1) - bigint.of(1))
+
+# division rounds down, as // and % do for ints
+for (x, y) in [(7, 2), (-7, 2), (7, -2), (-7, -2), (6, 3), (-6, 3), (0, 5)] {
+    plant (q, r) = bigint.of(x).divmod(bigint.of(y))
+    drop("{x} {y}: {q} {r} ({x // y} {x % y})", bigint.of(x).div(bigint.of(y)), bigint.of(x).mod(bigint.of(y)))
+}
+plant (q, r) = big("100000000000000000000000000000000000000001").divmod(big("-12345678901234567890"))
+drop(q, r)
+
+# factorials, and products past the Karatsuba threshold (40 limbs)
+plant f = bigint.of(1)
+for i in 1..=100 {
+    f *= bigint.of(i)
+}
+drop(f)
+plant x = bigint.of(3).pow(2000)
+plant y = bigint.of(7).pow(1500) - bigint.of(1)
+plant p = x * y
+drop(x.bit_length(), y.bit_length(), p.bit_length())
+drop(p.mod(big("1000000007")), p.div(x) == y, p.mod(x), p.divmod(y).0 == x)
+drop(len(str(p)), str(p)[0..30])
+
+# pow, mod_pow, gcd, abs, sign
+drop(bigint.of(-2).pow(63), bigint.of(-2).pow(64), bigint.of(0).pow(0), bigint.of(5).pow(1))
+drop(bigint.of(4).mod_pow(bigint.of(13), bigint.of(497)), bigint.of(-4).mod_pow(bigint.of(13), bigint.of(497)))
+drop(bigint.of(10).mod_pow(bigint.of(0), bigint.of(1)), bigint.of(10).mod_pow(bigint.of(0), bigint.of(7)))
+plant m = bigint.of(2).pow(127) - bigint.of(1)
+drop(bigint.of(3).mod_pow(m - bigint.of(1), m))
+drop(big("1071").gcd(big("-462")), bigint.of(0).gcd(bigint.of(-5)), bigint.of(0).gcd(bigint.of(0)))
+drop(f.gcd(bigint.of(2).pow(200)))
+drop(bigint.of(-12).abs(), bigint.of(-12).sign(), bigint.of(0).sign(), bigint.of(12).sign())
+drop(bigint.of(0).bit_length(), bigint.of(255).bit_length(), bigint.of(-256).bit_length())
+
+# int, both ways
+drop(bigint.of(9223372036854775807).to_int(), bigint.of(-9223372036854775807 - 1).to_int())
+drop(big("-42").to_int() + 1)
+
+# text in bases 2 to 36
+drop(bigint.parse("ff", 16), bigint.parse("FF", 16), bigint.parse("-1010", 2), bigint.parse("zz", 36))
+drop(bigint.parse("+1_000_000"), bigint.parse("0"), bigint.parse("-0"), bigint.parse("000123"))
+drop(big("255").to_base(2), big("255").to_base(8), big("-255").to_base(16), big("1295").to_base(36))
+drop(big("123456789").to_base(7), bigint.parse("3026236221", 7), bigint.of(0).to_base(2))
+drop(bigint.parse("1" + "0".repeat(100)), bigint.parse("1" + "0".repeat(100), 2))
+drop("{a}|{a:>32}|{b:<12}|")
+
+# every error
+branch show(f: () -> none) {
+    try {
+        f()
+    } catch e {
+        drop("{type_of(e)}: {e.message}")
+    }
+}
+show(() => { bigint.parse("") })
+show(() => { bigint.parse("-") })
+show(() => { bigint.parse("12a") })
+show(() => { bigint.parse(" 12") })
+show(() => { bigint.parse("1__0") })
+show(() => { bigint.parse("_1") })
+show(() => { bigint.parse("1_") })
+show(() => { bigint.parse("2", 2) })
+show(() => { bigint.parse("1", 1) })
+show(() => { bigint.parse("1", 37) })
+show(() => { drop(bigint.of(1).to_base(0)) })
+show(() => { drop(bigint.of(1).div(bigint.of(0))) })
+show(() => { drop(bigint.of(1).mod(bigint.of(0))) })
+show(() => { drop(bigint.of(1).divmod(bigint.of(0))) })
+show(() => { drop(bigint.of(2).pow(-1)) })
+show(() => { drop(bigint.of(2).pow(100000000)) })
+show(() => { drop(bigint.of(2).mod_pow(bigint.of(-1), bigint.of(5))) })
+show(() => { drop(bigint.of(2).mod_pow(bigint.of(1), bigint.of(0))) })
+show(() => { drop(bigint.of(2).mod_pow(bigint.of(1), bigint.of(-5))) })
+show(() => { drop(two64.to_int()) })
+show(() => { drop((-two64).to_int()) })

@@ -1,0 +1,2 @@
+# plum.bigint, the C under bigint, is for modules built into plum only
+seed plum.bigint

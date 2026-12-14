@@ -11,7 +11,7 @@ here=$(dirname "$0")
 root="$here/../.."
 
 rm -rf "$dir"
-for t in lexer parser check run json format http inflate; do
+for t in lexer parser check run json format http inflate bigint; do
     mkdir -p "$dir/$t"
 done
 
@@ -87,3 +87,11 @@ if command -v gzip >/dev/null 2>&1; then
         done
     done
 fi
+
+# Integers, for bigint.parse in bases 2 to 36.
+i=0
+for num in '0' '-0' '+7' '1_000_000' '18446744073709551616' '-9223372036854775809' \
+    'ffffffffffffffffffffffffffffffff' 'zz_zz' '1010101' '12x' '_1' '1__2' '' '-'; do
+    i=$((i + 1))
+    printf '%s' "$num" >"$dir/bigint/$i"
+done

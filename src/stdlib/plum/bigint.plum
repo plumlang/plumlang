@@ -1,0 +1,72 @@
+# module: bigint, integers of any size, for exact maths past the 64 bits of int.
+#
+# A BigInt is an integer with as many digits as it needs: for
+# cryptography, combinatorics and exact maths. int stays 64 bits, with an
+# error on overflow; a BigInt and an int never mix by themselves, so
+# bigint.of(n) and b.to_int() convert, and to_int throws when the number
+# doesn't fit. The operators + - * and unary -, == and < (and the rest)
+# work through the tree's plus, minus, times, negate, equals and compare
+# (spec 8.5); division is div, mod and divmod, rounding down as // and %
+# do for ints.
+#
+# Written in Plumlang on plum.bigint (src/stdlib/bigint.c), which does the
+# arithmetic: schoolbook multiplication, Karatsuba above 40 limbs of 32
+# bits, and Knuth's long division. The source is
+# src/stdlib/plum/bigint.plum; `make stdlib-embed` builds it into the
+# binary.
+
+seed plum.bigint as core
+
+## An integer of any size. Make one with `bigint.of` or `bigint.parse`.
+tree BigInt {
+    _v: str  # the number as plum.bigint keeps it: a sign byte, then 32-bit limbs
+
+    ## a + b
+    branch plus(other: BigInt) -> BigInt => BigInt(core.add(self._v, other._v))
+    ## a - b
+    branch minus(other: BigInt) -> BigInt => BigInt(core.sub(self._v, other._v))
+    ## a * b
+    branch times(other: BigInt) -> BigInt => BigInt(core.mul(self._v, other._v))
+    ## -a
+    branch negate() -> BigInt => BigInt(core.negate(self._v))
+    ## a == b: the same number
+    branch equals(other: BigInt) -> bool => self._v == other._v
+    ## a < b, a <= b, a > b, a >= b: -1, 0 or 1
+    branch compare(other: BigInt) -> int => core.compare(self._v, other._v)
+    ## the number in decimal, as drop and "{n}" print it
+    branch to_str() -> str => core.text(self._v, 10)
+
+    ## the quotient, rounded down as // rounds ints; a ZeroDivisionError for 0
+    branch div(other: BigInt) -> BigInt => BigInt(core.divmod(self._v, other._v)[0])
+    ## the remainder, with the sign of other as % gives it for ints
+    branch mod(other: BigInt) -> BigInt => BigInt(core.divmod(self._v, other._v)[1])
+    ## the quotient and the remainder at once: (a.div(b), a.mod(b))
+    branch divmod(other: BigInt) -> (BigInt, BigInt) {
+        plant qr = core.divmod(self._v, other._v)
+        return (BigInt(qr[0]), BigInt(qr[1]))
+    }
+    ## the number to the power exponent, 0 or more
+    branch pow(exponent: int) -> BigInt => BigInt(core.pow(self._v, exponent))
+    ## self.pow(exponent).mod(modulus) without the power in between; modulus 1 or more
+    branch mod_pow(exponent: BigInt, modulus: BigInt) -> BigInt {
+        return BigInt(core.mod_pow(self._v, exponent._v, modulus._v))
+    }
+    ## the greatest common divisor, never negative; gcd of 0 and 0 is 0
+    branch gcd(other: BigInt) -> BigInt => BigInt(core.gcd(self._v, other._v))
+    ## the number without its sign
+    branch abs() -> BigInt => BigInt(core.abs(self._v))
+    ## -1, 0 or 1
+    branch sign() -> int => core.sign(self._v)
+    ## how many bits the number takes without its sign: 0 for 0, 8 for 255
+    branch bit_length() -> int => core.bit_length(self._v)
+    ## the number as an int; a ValueError if it is outside -2^63 to 2^63 - 1
+    branch to_int() -> int => core.to_int(self._v)
+    ## the number as text in a base from 2 to 36, with small letters past 9
+    branch to_base(base: int) -> str => core.text(self._v, base)
+}
+
+## an int as a BigInt
+branch of(value: int) -> BigInt => BigInt(core.from_int(value))
+
+## text in a base from 2 to 36 as a BigInt: a sign, then digits, `_` between them
+branch parse(text: str, base: int = 10) -> BigInt => BigInt(core.parse(text, base))
