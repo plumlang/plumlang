@@ -1,0 +1,21 @@
+bad good null
+good
+parsed: null
+null
+{"a": null, "b": [null, 1]} null null
+good bad
+good good bad
+none none 0 []
+{"a":null,"b":[null,1]}
+bad good
+bad good
+null good Json
+[1, null] good [1, none]
+{"x": [null, 2], "y": []} {"x":[null,2],"y":[]}
+(null, 1)
+good null
+[null] good
+good
+good
+good
+[1, null]

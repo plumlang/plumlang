@@ -1,0 +1,55 @@
+# A JSON null is a value of its own, not none (#271).
+seed json
+
+# try tells a document that is null from text that isn't JSON
+plant doc = try json.parse("null")
+drop(doc == none, doc?.is_null(), doc?.type_name())
+plant broken = try json.parse("nul")
+drop(broken == none)
+if plant d = try json.parse("null") {
+    drop("parsed: {d}")
+}
+drop(try json.parse("null") ?? json.parse("1"))
+
+# a null prints as null, and equals every other null
+plant data = json.parse("\{\"a\": null, \"b\": [null, 1]\}")
+drop(data, data.get("a"), data.get("b").at(0))
+drop(data.get("a") == data.get("b").at(0), data.get("a") == json.parse("0"))
+drop(data.get("a").is_null(), data.get("missing").is_null(), data.get("b").is_null())
+drop(data.get("a").str(), data.get("a").int(), data.get("a").len(), data.get("a").keys())
+drop(json.stringify(data))
+
+# a Json? keeps absent and null apart
+plant items: list[Json] = [json.parse("null")]
+drop(items.first() == none, items.first()?.is_null())
+plant looked: map[str, Json] = {"k": json.parse("null")}
+drop(looked.get("k") == none, looked.get("x") == none)
+
+# none given as a Json becomes a null, however deep in lists, maps and tuples
+plant j: Json = none
+drop(j, j.is_null(), type_of(j))
+plant maybe: list[int?] = [1, none]
+plant from_list: Json = maybe
+drop(from_list, from_list.at(1).is_null(), maybe)
+plant deep: map[str, list[int?]] = {"x": [none, 2], "y": []}
+plant from_map: Json = deep
+drop(from_map, json.stringify(from_map))
+plant pair: (str?, int) = (none, 1)
+plant from_pair: Json = pair
+drop(from_pair)
+plant built: Json = {"n": none, "list": [none, good]}
+drop(built.get("n").is_null(), built.get("list").at(0).type_name())
+plant out: list[Json] = []
+out.push(none)
+drop(out, out[0].is_null())
+branch nothing() -> Json => none
+drop(nothing().is_null())
+
+# a none that is a whole Json? stays none: absent, not null
+plant absent: Json? = none
+drop(absent == none)
+plant opt: int? = none
+plant still: Json? = opt
+drop(still == none)
+plant some: Json? = maybe
+drop(some)
