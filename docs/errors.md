@@ -607,6 +607,9 @@ if plant n = nickname { drop(n) }   # fix
 A method that changes a list, map or set in place, called through `?.`,
 is this error too: `?.` would change a copy (spec 3.3).
 
+Calling a function that may be none, `f(1)` with `f: ((int) -> int)?`,
+is the same error: check it with `if plant g = f { g(1) }`.
+
 ### E0409
 
 A type the checker can't work out: `none`, `[]` or `{:}` with nothing to

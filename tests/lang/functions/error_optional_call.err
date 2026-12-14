@@ -1,0 +1,10 @@
+tests/lang/functions/error_optional_call.plum:4:6: error[E0408]: 'f' may be none, so it can't be called; check it first with 'if plant', like 'if plant g = f { g(...) }'
+ 4 | drop(f(1))
+   |      ^
+tests/lang/functions/error_optional_call.plum:6:6: error[E0408]: this function may be none, so it can't be called; check it first with 'if plant'
+ 6 | drop(pick()(1))
+   |      ^~~~~~
+tests/lang/functions/error_optional_call.plum:11:6: error[E0408]: this function may be none, so it can't be called; check it first with 'if plant'
+11 | drop(b?.g(1))
+   |      ^~~~
+3 errors

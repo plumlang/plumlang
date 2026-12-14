@@ -2881,6 +2881,18 @@ static void compile_call_as(Compiler *c, const PlumExpr *e, bool tail) {
         /* a field holding a function: called like any function value below */
     }
     const PlumTy *fty = callee->ty;
+    if (callee->kind == PLUM_EXPR_FIELD && callee->as.field.optional &&
+        ty_is(fty, PLUM_TY_OPTIONAL) && ty_is(fty->as.elem, PLUM_TY_FUNC)) {
+        /* box?.f(x), f a field holding a function: none when box is none,
+         * and the arguments aren't computed */
+        fty = fty->as.elem;
+        compile_expr(c, callee);
+        size_t skip = emit_jump(c, PLUM_OP_JUMP_IF_NONE_KEEP, line);
+        compile_args(c, e, fty, NULL);
+        op1(c, PLUM_OP_CALL, (uint16_t)fty->as.func.param_count, line);
+        patch_jump(c, skip, e->span);
+        return;
+    }
     if (!ty_is(fty, PLUM_TY_FUNC)) {
         unsupported(c, e->span, "this kind of call", 36);
         return;
