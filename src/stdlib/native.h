@@ -101,6 +101,14 @@ bool plum_native_takes_self(const PlumNativeFunction *fn);
 int plum_native_id(const PlumNativeFunction *fn);
 const PlumNativeFunction *plum_native_by_id(int id);
 
+/*
+ * The CALL_NATIVE numbers from here up are the host program's functions,
+ * when Plumlang is embedded (include/plum/embed.h): the module the
+ * embedding gives the VM (plum_vm_set_host), which programs seed as
+ * `seed host`. The standard library's numbers stay below it.
+ */
+#define PLUM_NATIVE_HOST_ID 0xF000
+
 /* Is parameter `i` of `fn`'s signature a `num`? Is its result? */
 bool plum_native_param_is_num(const PlumNativeFunction *fn, size_t i);
 bool plum_native_result_is_num(const PlumNativeFunction *fn);
@@ -167,6 +175,10 @@ void **plum_native_program_data(PlumNative *n, const void *key, void (*free_fn)(
  * run sandboxed (PlumRunOptions.sandbox), which refuses them anyway? */
 bool plum_native_ffi_allowed(PlumNative *n);
 bool plum_native_sandboxed(PlumNative *n);
+
+/* In a host function (PLUM_NATIVE_HOST_ID): the VM's host context, and
+ * in *index the number of the function called. */
+void *plum_native_host(PlumNative *n, size_t *index);
 
 int plum_native_argc(PlumNative *n);
 const char *plum_native_arg(PlumNative *n, int i);
