@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lexer, parser, check, run, json, format, http, inflate, bigint, regex, decimal, yaml, xml]
+        target: [lexer, parser, check, run, json, format, http, inflate, bigint, regex, decimal, yaml, xml, markdown]
     env:
       FUZZ_TIME: ${{ github.event_name == 'pull_request' && 60 || 3600 }}
     steps:

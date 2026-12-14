@@ -218,5 +218,6 @@ extern const PlumNativeModule plum_module_terminal;
 extern const PlumNativeModule plum_module_text;
 extern const PlumNativeModule plum_module_yaml;
 extern const PlumNativeModule plum_module_xml;
+extern const PlumNativeModule plum_module_markdown;
 
 #endif /* PLUM_STDLIB_NATIVE_H */

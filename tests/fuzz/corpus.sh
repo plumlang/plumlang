@@ -11,7 +11,7 @@ here=$(dirname "$0")
 root="$here/../.."
 
 rm -rf "$dir"
-for t in lexer parser check run json format http inflate bigint regex decimal yaml xml; do
+for t in lexer parser check run json format http inflate bigint regex decimal yaml xml markdown; do
     mkdir -p "$dir/$t"
 done
 
@@ -60,6 +60,18 @@ done
 for f in $(find "$root/tests" "$root/examples" -name '*.xml' -o -name '*.rss' -o -name '*.svg' | sort); do
     i=$((i + 1))
     cp "$f" "$dir/xml/$i.xml"
+# Markdown: the documents in the repository, and a few made here.
+i=0
+for doc in '' '# h\n\n*a* **b** `c`' '- a\n  - b\n\n1. c' '> q\n> > r' '```x\ncode\n```' \
+    '[a][b]\n\n[b]: /u "t"' '<div>\n*x*\n</div>' '<a href="javascript:x">y</a> [z](javascript:z)' \
+    '![i](data:image/svg+xml,x) &copy; &#x1F351;' '***a*b**c*' '[[[[a]]]]' '\tcode\n    more' \
+    'a  \nb\\\nc' 'H\n===\n\n---'; do
+    i=$((i + 1))
+    printf '%b' "$doc" >"$dir/markdown/$i.md"
+done
+for f in $(find "$root/docs" "$root/tests" "$root/examples" -name '*.md' | sort); do
+    i=$((i + 1))
+    cp "$f" "$dir/markdown/$i.md"
 done
 
 # Formats: a value kind byte, eight bytes of number, the format, a zero

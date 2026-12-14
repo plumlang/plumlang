@@ -1,0 +1,10 @@
+tests/lang/stdlib/error_markdown.plum:2:23: error[E0402]: 'text' expects str, found list[str]
+2 | drop(markdown.to_html(["# a list isn't text"]))
+  |                       ^~~~~~~~~~~~~~~~~~~~~~~
+tests/lang/stdlib/error_markdown.plum:3:30: error[E0407]: 'to_html' has no parameter named 'unsafe'
+3 | drop(markdown.to_html("*a*", unsafe: good))
+  |                              ^~~~~~~~~~~~
+tests/lang/stdlib/error_markdown.plum:4:6: error[E0415]: the module 'markdown' has no 'render'
+4 | drop(markdown.render("*a*"))
+  |      ^~~~~~~~~~~~~~~
+3 errors

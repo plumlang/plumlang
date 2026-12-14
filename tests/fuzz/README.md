@@ -20,6 +20,7 @@ or corrupt memory; every failure must be a clear error.
 | `decimal` | the text of a decimal number | `Decimal(text)`, printing and reading back, the arithmetic and every rounding mode on what parses |
 | `yaml` | YAML text | `yaml.parse_all`, `yaml.parse`, `yaml.stringify` (which must read back) |
 | `xml` | XML text | `xml.parse` (with and without `keep_space`), the tree helpers, `xml.stringify` (which must read back) |
+| `markdown` | Markdown text | `markdown.to_html`, safe (no raw tag or `javascript:` link may come out) and with `html: good` |
 
 Run them with clang (Linux or macOS):
 

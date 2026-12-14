@@ -1,0 +1,4 @@
+seed markdown
+drop(markdown.to_html(["# a list isn't text"]))
+drop(markdown.to_html("*a*", unsafe: good))
+drop(markdown.render("*a*"))
