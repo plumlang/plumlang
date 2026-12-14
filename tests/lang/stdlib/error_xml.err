@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_xml.plum:2: ParseError: xml.parse: line 3, column 1: </confg> doesn't close <config>
+  in <main>, line 2

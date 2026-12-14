@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An RSS 2.0 feed, with the Dublin Core and content namespaces. -->
+<rss version="2.0"
+     xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Plumlang &amp; friends</title>
+    <link>https://plumlang.org/blog</link>
+    <description>News from the garden</description>
+    <item>
+      <title>Plumlang 2.5: Batteries</title>
+      <link>https://plumlang.org/blog/2-5</link>
+      <dc:creator>Ada</dc:creator>
+      <pubDate>Fri, 15 Jan 2027 09:00:00 +0000</pubDate>
+      <content:encoded><![CDATA[<p>Four new modules & more.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Writing &lt;tags&gt; safely</title>
+      <link>https://plumlang.org/blog/xml</link>
+      <dc:creator>Grace</dc:creator>
+      <category domain="tags">xml</category>
+      <category domain="tags">security</category>
+    </item>
+  </channel>
+</rss>

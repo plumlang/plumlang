@@ -11,7 +11,7 @@ here=$(dirname "$0")
 root="$here/../.."
 
 rm -rf "$dir"
-for t in lexer parser check run json format http inflate bigint regex decimal yaml; do
+for t in lexer parser check run json format http inflate bigint regex decimal yaml xml; do
     mkdir -p "$dir/$t"
 done
 
@@ -49,6 +49,17 @@ done
 for f in $(find "$root/tests" "$root/examples" "$root/.github" -name '*.yml' -o -name '*.yaml' | sort); do
     i=$((i + 1))
     cp "$f" "$dir/yaml/$i.yaml"
+# XML: the documents the tests use, and a few made here.
+i=0
+for doc in '<a/>' '<?xml version="1.0" encoding="UTF-8"?>\n<a x="1">t<b/>&amp;&#233;</a>' \
+    '<x:a xmlns:x="urn:x" xmlns="urn:d"><b/><c xmlns=""/></x:a>' '<a><![CDATA[<raw>]]><!-- c --><?pi x?></a>' \
+    '<!DOCTYPE a SYSTEM "a.dtd"><a>  <b> x </b>  </a>' '<!DOCTYPE a [<!ENTITY e "x">]><a>&e;</a>'; do
+    i=$((i + 1))
+    printf '%b' "$doc" >"$dir/xml/$i.xml"
+done
+for f in $(find "$root/tests" "$root/examples" -name '*.xml' -o -name '*.rss' -o -name '*.svg' | sort); do
+    i=$((i + 1))
+    cp "$f" "$dir/xml/$i.xml"
 done
 
 # Formats: a value kind byte, eight bytes of number, the format, a zero
