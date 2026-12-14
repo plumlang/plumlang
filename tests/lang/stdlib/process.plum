@@ -1,0 +1,131 @@
+# process: running programs. The program run is plum itself (PLUM_EXE, from
+# tests/golden.sh) with process_child.plum, so the test is the same on
+# every system, and the arguments go through Windows' quoting too.
+seed process
+seed os
+seed path
+
+plant plum = os.env("PLUM_EXE") ?? "plum"
+if not path.is_absolute(plum) {
+    plum = path.join([os.cwd(), plum])
+}
+plant child = path.join([os.cwd(), "tests", "lang", "stdlib", "process_child.plum"])
+
+branch cmd(args: list[str]) -> list[str] => [plum, "run", child] + args
+
+# Arguments arrive as they were given: no shell, no splitting, no quoting.
+plant odd = ["plain", "two words", "", "a\"quote", "back\\slash\\", "\\\\\"", "tab\there", "$HOME", "*"]
+plant r = process.run(cmd(["args"] + odd))
+drop(r.code, r.ok(), r.stderr == "")
+drop(r.stdout)
+
+# Exit codes and standard error.
+plant both = process.run(cmd(["both", "3"]))
+drop(both.code, both.ok(), both.stdout.trim(), both.stderr.trim())
+drop(process.run(cmd(["both", "0"])).ok())
+
+# Standard input.
+drop(process.run(cmd(["upper"]), input: "plums\nand pears\n").stdout)
+drop(process.run(cmd(["upper"]), input: "").stdout == "")
+plant much = "abc".repeat(100000)
+drop(process.run(cmd(["upper"]), input: much).stdout == much.upper())
+
+# Lots of output on both pipes at once doesn't stall.
+plant big = process.run(cmd(["big"]))
+drop(len(big.stdout), len(big.stderr))
+
+# The environment: added to, or replaced.
+os.set_env("PLUM_PROCESS_TEST", "from the parent")
+drop(os.env("PLUM_PROCESS_TEST"), os.environment()["PLUM_PROCESS_TEST"], len(os.environment()) > 1)
+drop(process.run(cmd(["env", "PLUM_PROCESS_TEST", "PLUM_EXTRA"])).stdout)
+drop(process.run(cmd(["env", "PLUM_PROCESS_TEST", "PLUM_EXTRA"]), env: {"PLUM_EXTRA": "given"}).stdout)
+drop(process.run(cmd(["env", "PLUM_PROCESS_TEST"]), env: {"PLUM_PROCESS_TEST": "changed"}).stdout)
+drop(process.run(cmd(["env", "PLUM_PROCESS_TEST", "PLUM_EXTRA"]), env: {"PLUM_EXTRA": "only"},
+                 clear_env: good).stdout)
+os.unset_env("PLUM_PROCESS_TEST")
+os.unset_env("PLUM_PROCESS_TEST")
+drop(os.env("PLUM_PROCESS_TEST"), os.environment().get("PLUM_PROCESS_TEST"))
+drop(process.run(cmd(["env", "PLUM_PROCESS_TEST"])).stdout)
+
+# The working directory.
+drop(process.run(cmd(["cwd"]), cwd: path.join([os.cwd(), "tests", "lang", "stdlib"])).stdout)
+
+# Streaming: lines as they come, then the exit code.
+plant p = process.start(cmd(["lines"]))
+drop(p.pid > 0)
+while good {
+    plant line = p.stdout.read_line()
+    if line == none {
+        break
+    }
+    drop("got", line)
+}
+drop(p.wait())
+
+# Writing to a running program, and stderr into stdout.
+plant q = process.start(cmd(["upper"]), stdin: "pipe")
+q.stdin.write("first ")
+q.stdin.write("second")
+q.stdin.close()
+drop(q.stdout.read_all(), q.wait())
+plant m = process.start(cmd(["both", "0"]), stderr: "stdout")
+drop(m.stdout.read_all().replace("\r", ""), m.wait())
+plant n = process.start(cmd(["both", "5"]), stdout: "null", stderr: "pipe")
+drop(n.stderr.read_line(), n.stderr.read_line(), n.wait())
+
+# Timeouts: run stops the program; wait and read_line just give up.
+try {
+    process.run(cmd(["sleep", "10"]), timeout: 0.3)
+} catch e: IOError {
+    drop(e.message.replace(plum, "plum"))
+}
+plant slow = process.start(cmd(["sleep", "10"]))
+try {
+    slow.stdout.read_line(timeout: 0.1)
+} catch e: IOError {
+    drop(e.message)
+}
+try {
+    slow.wait(timeout: 0.1)
+} catch e: IOError {
+    drop(e.message.replace(plum, "plum"))
+}
+slow.kill()
+drop(slow.wait() != 0)
+
+# Other tasks run while a program does.
+plant job = spawn process.run(cmd(["both", "7"]))
+drop("meanwhile")
+drop(job.wait().code)
+
+# Mistakes.
+branch fails(f: () -> none) {
+    try {
+        f()
+        drop("no error")
+    } catch e: ValueError {
+        drop("ValueError:", e.message.replace(plum, "plum"))
+    }
+}
+fails(() => { process.run([]) })
+fails(() => { process.run([""]) })
+# What the system says differs, so only the kind of error shows here.
+for args in [["plum-there-is-no-such-program"], cmd(["cwd", "missing-directory"])] {
+    try {
+        process.run(args, cwd: if len(args) > 1 { "there-is-no-such-directory" } else { none })
+        drop("no error")
+    } catch e: IOError {
+        drop("IOError")
+    }
+}
+fails(() => { process.start(cmd(["cwd"]), stdout: "file") })
+fails(() => { process.start(cmd(["cwd"]), stdin: "stdout") })
+fails(() => { process.run(cmd(["cwd"]), env: {"A=B": "c"}) })
+fails(() => { process.run(cmd(["cwd"]), timeout: -1.0) })
+plant done = process.start(cmd(["cwd"]))
+done.wait()
+fails(() => { done.stdin.write("x") })
+fails(() => { drop(done.stderr.read_all()) })
+fails(() => { os.set_env("", "x") })
+fails(() => { os.set_env("A=B", "x") })
+fails(() => { os.unset_env("A=B") })

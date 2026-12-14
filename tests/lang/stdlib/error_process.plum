@@ -1,0 +1,5 @@
+seed process
+plant r = process.run("ls -l")
+plant code: str = process.run(["ls"]).code
+process.start(["ls"]).stdout.write("x")
+process.run(["ls"], env: {"A": 1})

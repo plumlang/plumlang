@@ -1,0 +1,36 @@
+# module: process_child, a program that tests/lang/stdlib/process.plum runs; not a test itself.
+seed io
+seed os
+seed time
+
+plant args = os.args()
+plant mode = args.first() ?? ""
+if mode == "args" {
+    for i in 1..len(args) {
+        drop("[{args[i]}]")
+    }
+} else if mode == "upper" {
+    io.write(io.read_all().upper())
+} else if mode == "both" {
+    drop("to stdout")
+    io.flush()
+    io.write_err("to stderr\n")
+    exit(int(args[1]))
+} else if mode == "env" {
+    for i in 1..len(args) {
+        drop("{args[i]}={os.env(args[i]) ?? "(unset)"}")
+    }
+} else if mode == "cwd" {
+    drop(os.cwd().ends_with("stdlib"))
+} else if mode == "lines" {
+    for i in 1..=3 {
+        drop("line {i}")
+        io.flush()
+        time.sleep(0.05)
+    }
+} else if mode == "sleep" {
+    time.sleep(float(args[1]))
+} else if mode == "big" {
+    io.write("x".repeat(300000))
+    io.write_err("y".repeat(300000))
+}

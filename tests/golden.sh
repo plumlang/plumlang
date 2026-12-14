@@ -30,10 +30,15 @@
 #                                         the actual output (not pending ones)
 #
 # Programs read an empty standard input, so ask() sees the end of input.
+# PLUM_EXE is the plum being tested, for tests that run it as a program.
 # Carriage returns are ignored when comparing, for Windows builds.
 
 PLUM=${1:-./plum}
 DIR=${2:-tests/lang}
+
+# The tests of the process module run plum itself as the program.
+PLUM_EXE=$PLUM
+export PLUM_EXE
 
 # Expected output is plain text, whatever the environment asks for.
 NO_COLOR=1

@@ -1,0 +1,13 @@
+tests/lang/stdlib/error_process.plum:2:23: error[E0402]: 'command' expects list[str], found str
+2 | plant r = process.run("ls -l")
+  |                       ^~~~~~~
+tests/lang/stdlib/error_process.plum:3:19: error[E0402]: expected str, found int
+3 | plant code: str = process.run(["ls"]).code
+  |                   ^~~~~~~~~~~~~~~~~~~~~~~~
+tests/lang/stdlib/error_process.plum:4:1: error[E0415]: 'Output' has no field or method 'write'
+4 | process.start(["ls"]).stdout.write("x")
+  | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+tests/lang/stdlib/error_process.plum:5:26: error[E0402]: 'env' expects map[str, str]?, found map[str, int]
+5 | process.run(["ls"], env: {"A": 1})
+  |                          ^~~~~~~~
+4 errors

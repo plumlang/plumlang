@@ -2410,7 +2410,7 @@ static bool list_has_room(VM *vm, PlumMethod m, PlumValue receiver) {
 static bool outside_world(const PlumNativeFunction *fn, const PlumRunOptions *options) {
     static const PlumNativeModule *const modules[] = {
         &plum_module_fs,         &plum_module_net, &plum_module_listener,
-        &plum_module_connection, &plum_module_udp,
+        &plum_module_connection, &plum_module_udp, &plum_module_process,
     };
     for (size_t i = 0; i < sizeof modules / sizeof modules[0]; i++) {
         if (fn >= modules[i]->functions &&
