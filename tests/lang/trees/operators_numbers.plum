@@ -97,3 +97,26 @@ tree Mod7 : Whole {
 
 plant m: Whole = Mod7(5)
 drop(m + 10, 10 + m)
+
+# the object beside a number is freed once nothing refers to it, with the
+# number on either side: the operator keeps no hidden reference (spec 11.2)
+tree Watch {
+    target: weak Whole? = none
+}
+
+branch freed_after(way: int) -> bool {
+    plant w = Watch()
+    plant n = Whole(5)
+    w.target = n
+    if way == 0 {
+        drop(1 + n)
+    } else if way == 1 {
+        drop(n + 1)
+    } else {
+        drop(1 == n)
+    }
+    n = Whole(9)
+    return w.target == none
+}
+
+drop(freed_after(0), freed_after(1), freed_after(2))

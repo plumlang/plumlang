@@ -718,9 +718,14 @@ static bool mixed_operator(Compiler *c, const char *name, const PlumExpr *left, 
     if (conv == NULL) {
         return false;
     }
+    /* Two hidden locals keep the order left to right: n, the number, and
+     * o, the object. o's last read moves the object out, so the hidden
+     * slot doesn't keep it alive after the operator, as with obj + n
+     * (spec 11.2). Neither slot is marked SLOT_OTHER, which would stop
+     * moves for a variable that reuses it later. */
     int saved = c->fs->next_slot;
-    uint16_t n = new_local(c, NULL, left != NULL ? left->span : right->span);
-    uint16_t o = new_local(c, NULL, right->span);
+    uint16_t n = new_slot(c, NULL, left != NULL ? left->span : right->span, SLOT_NUMBER);
+    uint16_t o = new_slot(c, NULL, right->span, SLOT_MOVABLE);
     if (left != NULL) {
         compile_expr(c, left);
     }
@@ -731,7 +736,7 @@ static bool mixed_operator(Compiler *c, const char *name, const PlumExpr *left, 
     op1(c, PLUM_OP_GET_LOCAL, n, line);
     widen(c, lty, conv->ty->as.func.params[0].ty, line);
     op2(c, PLUM_OP_INVOKE, method_id(c, conv->name), 1, line);
-    op1(c, PLUM_OP_GET_LOCAL, o, line);
+    op1(c, PLUM_OP_MOVE_LOCAL, o, line);
     op2(c, PLUM_OP_INVOKE, method_id(c, name), 1, line);
     c->fs->next_slot = saved;
     return true;
