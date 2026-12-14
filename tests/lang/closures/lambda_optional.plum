@@ -1,0 +1,15 @@
+# A lambda stored where an optional function goes takes its parameter
+# types from the function inside.
+tree Hook {
+    run: ((int) -> none)? = none
+}
+
+plant h = Hook()
+h.run = (n) => drop(n + 1)
+if plant f = h.run {
+    f(41)
+}
+plant g: ((str) -> str)? = (s) => s.upper()
+if plant f = g {
+    drop(f("plum"))
+}

@@ -26,3 +26,4 @@ tests/lang/types/error_not_a_value.plum:19:6: error[E0433]: 'str' is a type, not
 19 | drop(str)
    |      ^~~
 9 errors
+For more about this error, run `plum explain E0433`.

@@ -2,3 +2,4 @@ tests/lang/lists/error_slice_open.plum:3:7: error[E0418]: only a slice can leave
 3 | drop([1..])
   |       ^~~
 1 error
+For more about this error, run `plum explain E0418`.

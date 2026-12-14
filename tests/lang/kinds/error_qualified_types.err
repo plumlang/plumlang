@@ -8,3 +8,4 @@ tests/lang/kinds/error_qualified_types.plum:7:35: error[E0415]: float has no fie
 7 | drop(match s { Shape.Circle(r) => r.upper(), else => "" })
   |                                   ^~~~~~~
 3 errors
+For more about these errors, run `plum explain E0417` (also E0415).

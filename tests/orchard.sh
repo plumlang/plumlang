@@ -290,7 +290,7 @@ printf 'seed gauge\ndrop(gauge.which())\n' >main.plum
 pick() {
     printf '[package]\nname = "res"\nversion = "0.1.0"\nentry = "main.plum"\n\n[dependencies]\ngauge = "%s"\n' "$1" >plum.toml
     rm -f plum.lock
-    check "range $1"                    0 "1 packages installed; plum.lock written" out -- install
+    check "range $1"                    0 "1 package installed; plum.lock written" out -- install
     expect "range $1 picks $2"          grep -q "^version = \"$2\"$" plum.lock
 }
 pick "^1.2" 1.3.0
@@ -325,9 +325,9 @@ expect "the lock is exactly so"         same plum.lock "$tmp/want.lock"
 
 # The locked version stays while it fits; plum update moves it.
 sed 's/^gauge = .*/gauge = "^1.0"/' plum.toml >"$tmp/t" && mv "$tmp/t" plum.toml
-check "a lock that still fits"          0 "1 packages from plum.lock" out -- install
+check "a lock that still fits"          0 "1 package from plum.lock" out -- install
 expect "keeps its version"              grep -q '^version = "1.2.0"$' plum.lock
-check "install --locked"                0 "1 packages from plum.lock" out -- install --locked
+check "install --locked"                0 "1 package from plum.lock" out -- install --locked
 check "update one package"              0 "^  gauge 1.2.0 -> 1.3.0$" out -- update gauge
 expect "update reports the change"      grep -q "^1 changed; plum.lock written$" "$tmp/out.txt"
 check "update when up to date"          0 "everything is up to date" out -- update
@@ -662,7 +662,7 @@ EOF
             PLUM_REGISTRY_MOVED_TOKEN=s3cret
             export PLUM_REGISTRY_MOVED_TOKEN
             rm -rf "$tmp/home"
-            check "a registry that redirects" 0 "1 packages installed" out -- install
+            check "a registry that redirects" 0 "1 package installed" out -- install
             check "and its package runs"     0 "^gauge 1.2.0$" out -- run .
             expect "the token went to the registry" grep -q "^/moved/index/ga/gauge.json AUTH$" "$tmp/auth.log"
             expect "not where it redirected" grep -q "^/index/ga/gauge.json NOAUTH$" "$tmp/pub.log"

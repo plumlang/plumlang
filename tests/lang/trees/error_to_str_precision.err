@@ -5,3 +5,4 @@ tests/lang/trees/error_to_str_precision.plum:5:41: error[E0424]: the method to_s
 5 |     branch to_str_precision() -> str => ""
   |                                         ^~
 2 errors
+For more about this error, run `plum explain E0424`.

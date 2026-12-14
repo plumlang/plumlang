@@ -17,3 +17,4 @@ tests/lang/stdlib/error_datetime.plum:8:11: error[E0415]: (str) -> Zone has no f
 8 | plant z = datetime.zone.offset_at(0.0)
   |           ^~~~~~~~~~~~~~~~~~~~~~~
 6 errors
+For more about these errors, run `plum explain E0403` (also E0402, E0405, E0415).

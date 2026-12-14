@@ -1,4 +1,5 @@
-tests/lang/stdlib/error_bigint_seed.plum:2:1: error[E0308]: there is no standard module 'plum.bigint'; the modules are: math, io, os, time, fs, json, net, hash, path, base64, hex, utf8, csv, uuid, semver, url, toml, crypto, diff, stats, dotenv, ini, compress, archive, bigint, net.http, test
+tests/lang/stdlib/error_bigint_seed.plum:2:1: error[E0308]: there is no standard module 'plum.bigint'; the modules are: math, io, os, time, fs, json, net, hash, path, base64, hex, utf8, csv, uuid, semver, url, toml, crypto, diff, stats, dotenv, ini, compress, archive, random, regex, html, mime, terminal, text, yaml, xml, markdown, template, bigint, cli, datetime, decimal, log, net.http, process, sqlite, test, websocket
 2 | seed plum.bigint
   | ^~~~~~~~~~~~~~~~
 1 error
+For more about this error, run `plum explain E0308`.
