@@ -17,7 +17,7 @@ is the [roadmap](https://github.com/plumlang/plumlang/issues/36).
 
 | Repository | What | Published as |
 |---|---|---|
-| [plumlang](https://github.com/plumlang/plumlang) | Compiler, VM, standard library, `plum` CLI, LSP, spec, tests, benchmarks | GitHub releases, Homebrew, winget, npm (WebAssembly), Docker |
+| [plumlang](https://github.com/plumlang/plumlang) | Compiler, VM, standard library, `plum` CLI, LSP, spec, tests, benchmarks | GitHub releases (archives, .deb, .rpm), Homebrew, winget, npm (WebAssembly), Docker |
 | [plum.elixpo](https://github.com/plumlang/plum.elixpo) | The website: docs (a synced snapshot of this repo's `docs/`), tour, playground, Orchard browser, FAQ | plum.elixpo.com (Cloudflare Pages) |
 | [registry](https://github.com/plumlang/registry) | Orchard, the package index | read by `plum add` / `plum install` |
 | [branding](https://github.com/plumlang/branding) | Logos, colours, social cards, and the VS Code extension | VS Code Marketplace and Open VSX, publisher `plum-lang` |
@@ -82,7 +82,8 @@ easy to miss:
    `include/plum/version.h` and `CMakeLists.txt`, turn `## Unreleased` into
    `## vX.Y.Z — date` with a short introduction, merge, then
    `git tag -s vX.Y.Z && git push origin vX.Y.Z`. The Release workflow
-   builds eight archives, checks each on a clean runner, publishes the
+   builds eight archives and the .deb and .rpm packages, checks each on a
+   clean runner or container, publishes the
    release, updates Homebrew, opens the winget PR, publishes npm; the Docker
    workflow then pushes `elixpo/plumlang` and `ghcr.io/plumlang/plum`.
    Run a dry run first: Actions › Release › Run workflow on the release branch.

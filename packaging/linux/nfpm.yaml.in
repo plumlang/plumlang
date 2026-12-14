@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0
+#
+# The plum .deb and .rpm packages, built with nfpm (https://nfpm.goreleaser.com)
+# from a release's static Linux binary by tools/release/linux-packages.sh,
+# which fills in the @…@ values. Not run by hand.
+name: plum
+arch: @ARCH@
+platform: linux
+version: @VERSION@
+release: 1
+mtime: @MTIME@
+section: devel
+priority: optional
+maintainer: Elixpo <hello@elixpo.com>
+vendor: Elixpo
+homepage: https://plum.elixpo.com
+license: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0
+description: |-
+  Small, fast, memory-safe programming language
+  Plumlang is a statically typed language that compiles to bytecode and
+  runs on a virtual machine, with a standard library that includes JSON,
+  TOML, HTTP, TLS and more. This package installs the plum command: the
+  compiler and VM, the REPL, the formatter, the test runner, the package
+  manager and the language server. The binary is statically linked and
+  has no dependencies.
+
+contents:
+  - src: @SRC@/plum
+    dst: /usr/bin/plum
+    file_info:
+      mode: 0755
+
+  # Debian: the licence is /usr/share/doc/<package>/copyright.
+  - src: @SRC@/LICENSE
+    dst: /usr/share/doc/plum/copyright
+    file_info:
+      mode: 0644
+    packager: deb
+  - src: @SRC@/LICENSES
+    dst: /usr/share/doc/plum/LICENSES
+    file_info:
+      mode: 0644
+    packager: deb
+
+  # RPM: licences under /usr/share/licenses/<package>, marked %license.
+  - src: @SRC@/LICENSE
+    dst: /usr/share/licenses/plum/LICENSE
+    type: license
+    file_info:
+      mode: 0644
+    packager: rpm
+  - src: @SRC@/LICENSES
+    dst: /usr/share/licenses/plum/LICENSES
+    file_info:
+      mode: 0644
+    packager: rpm
+
+  - src: @SRC@/README.md
+    dst: /usr/share/doc/plum/README.md
+    file_info:
+      mode: 0644
+  - src: @SRC@/CHANGELOG.md
+    dst: /usr/share/doc/plum/CHANGELOG.md
+    file_info:
+      mode: 0644
+
+deb:
+  fields:
+    Bugs: https://github.com/plumlang/plumlang/issues
+rpm:
+  group: Development/Languages
+  summary: Small, fast, memory-safe programming language
+  packager: Elixpo <hello@elixpo.com>

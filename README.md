@@ -72,12 +72,17 @@ app.listen(8080)
 curl -fsSL https://plum.elixpo.com/install.sh | sh     # Linux and macOS
 irm https://plum.elixpo.com/install.ps1 | iex          # Windows (PowerShell)
 brew install plumlang/tap/plum                         # Homebrew
+sudo apt install ./plum_X.Y.Z-1_amd64.deb              # Debian, Ubuntu (.deb from the release)
+sudo dnf install ./plum-X.Y.Z-1.x86_64.rpm             # Fedora, RHEL (.rpm from the release)
 docker run --rm -v "$PWD":/src elixpo/plumlang run app.plum   # Docker
 ```
 
 The installers check every download against the release's `SHA256SUMS`; see
 [the install guide](https://plum.elixpo.com/docs/install/) for versions and
-install locations. To try Plumlang without installing anything, use the
+install locations. The `.deb` and `.rpm` packages for x86_64, arm64 and
+riscv64 are attached to every
+[release](https://github.com/plumlang/plumlang/releases/latest)
+([how to install them](docs/releasing.md#installing)). To try Plumlang without installing anything, use the
 [playground](https://plum.elixpo.com/playground/). To build from source you
 need a C11 compiler and `make`:
 
