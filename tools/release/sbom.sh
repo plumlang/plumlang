@@ -7,7 +7,8 @@
 #
 # It lists Plumlang itself and the third-party code built into plum: the
 # vendored Mbed TLS and TF-PSA-Crypto (versions and checksum read from
-# vendor/mbedtls/README.md) and, once the html module is in the tree, the
+# vendor/mbedtls/README.md), SQLite (version and checksums read from
+# vendor/sqlite/README.md) and, once the html module is in the tree, the
 # WHATWG's table of HTML character references (CC BY 4.0). The same
 # commit always gives the same file. A new vendored component needs an
 # entry here as well as in LICENSES/notices/notice-board.
@@ -26,6 +27,17 @@ tfpsa="$(sed -n 's/.*\*\*TF-PSA-Crypto \([0-9][0-9.]*\)\*\*.*/\1/p' "$readme")"
 mbedtls_sha="$(grep -o '[0-9a-f]\{64\}' "$readme" | head -n 1)"
 [ -n "$mbedtls" ] && [ -n "$tfpsa" ] && [ -n "$mbedtls_sha" ] ||
     fail "can't read the Mbed TLS version and checksum from $readme"
+
+sqlite_readme="$root/vendor/sqlite/README.md"
+sqlite="$(sed -n 's/.*\*\*SQLite \([0-9][0-9.]*\)\*\*.*/\1/p' "$sqlite_readme")"
+sqlite_sha3="$(sed -n 's/.*SHA3-256 `\([0-9a-f]\{64\}\)`.*/\1/p' "$sqlite_readme")"
+sqlite_sha256="$(grep -A 1 'SHA-256' "$sqlite_readme" | grep -o '[0-9a-f]\{64\}' | head -n 1)"
+[ -n "$sqlite" ] && [ -n "$sqlite_sha3" ] && [ -n "$sqlite_sha256" ] ||
+    fail "can't read the SQLite version and checksums from $sqlite_readme"
+# The amalgamation's name: 3.55.0 is 3550000, 3.45.10 is 3451000.
+sqlite_code="$(echo "$sqlite" | awk -F. '{ printf "%d%02d%02d00", $1, $2, $3 }')"
+sqlite_year="$(sed -n 's|.*sqlite.org/\([0-9]\{4\}\)/sqlite-amalgamation-.*|\1|p' "$sqlite_readme" | head -n 1)"
+[ -n "$sqlite_year" ] || fail "can't read the SQLite download's year from $sqlite_readme"
 
 # A JSON string from a file or from stdin.
 json() {
@@ -110,6 +122,29 @@ github=https://github.com/plumlang/plumlang
       "externalRefs": [
         {"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:github/Mbed-TLS/TF-PSA-Crypto@tf-psa-crypto-$tfpsa"}
       ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-sqlite",
+      "name": "SQLite",
+      "versionInfo": "$sqlite",
+      "supplier": "Organization: SQLite (https://sqlite.org)",
+      "downloadLocation": "https://sqlite.org/$sqlite_year/sqlite-amalgamation-$sqlite_code.zip",
+      "homepage": "https://sqlite.org",
+      "sourceInfo": "The amalgamation (sqlite3.c, sqlite3.h), unchanged, vendored in vendor/sqlite; built into plum (not into the WebAssembly build).",
+      "filesAnalyzed": false,
+      "primaryPackagePurpose": "LIBRARY",
+      "checksums": [
+        {"algorithm": "SHA3-256", "checksumValue": "$sqlite_sha3"},
+        {"algorithm": "SHA256", "checksumValue": "$sqlite_sha256"}
+      ],
+      "licenseConcluded": "blessing",
+      "licenseDeclared": "blessing",
+      "licenseComments": "Public domain: the authors disclaim copyright (https://sqlite.org/copyright.html).",
+      "copyrightText": "NONE",
+      "externalRefs": [
+        {"referenceCategory": "SECURITY", "referenceType": "cpe23Type", "referenceLocator": "cpe:2.3:a:sqlite:sqlite:$sqlite:*:*:*:*:*:*:*"},
+        {"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:generic/sqlite@$sqlite"}
+      ]
     }
 EOF
     if [ -f "$root/src/stdlib/html_entities.c" ]; then
@@ -135,7 +170,8 @@ EOF
   "relationships": [
     {"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-Package-plum"},
     {"spdxElementId": "SPDXRef-Package-plum", "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-mbedtls"},
-    {"spdxElementId": "SPDXRef-Package-plum", "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-tf-psa-crypto"}
+    {"spdxElementId": "SPDXRef-Package-plum", "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-tf-psa-crypto"},
+    {"spdxElementId": "SPDXRef-Package-plum", "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-sqlite"}
 EOF
     if [ -f "$root/src/stdlib/html_entities.c" ]; then
         echo '    ,{"spdxElementId": "SPDXRef-Package-plum", "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-whatwg-entities"}'

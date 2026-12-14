@@ -87,7 +87,8 @@ to check a download with `cosign` or `gh`.
 third-party code built into `plum`, with versions, licences, the upstream
 download and checksum, and CPE/purl identifiers for vulnerability
 scanners. `tools/release/sbom.sh` writes it from the source (the Mbed TLS
-and TF-PSA-Crypto versions come from `vendor/mbedtls/README.md`), and the
+and TF-PSA-Crypto versions come from `vendor/mbedtls/README.md`, SQLite's
+from `vendor/sqlite/README.md`), and the
 `sbom` job validates it with the SPDX project's `pyspdxtools`. When a
 vendored component is added or updated, update `sbom.sh` along with
 `LICENSES/notices/notice-board`.
