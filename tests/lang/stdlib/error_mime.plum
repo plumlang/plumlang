@@ -1,0 +1,6 @@
+# mime: a body cut off before its closing boundary is a ParseError the
+# program sees.
+seed mime
+
+plant body = "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nhalf a fi"
+drop(mime.parse_multipart(body, "multipart/form-data; boundary=b"))
