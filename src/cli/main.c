@@ -15,6 +15,7 @@
  *   plum explain <code>      the full explanation of an error code (src/cli/explain.c)
  *   plum fmt <paths>         format source files (src/fmt/command.c)
  *   plum test [paths]        run the tests (src/cli/test.c)
+ *   plum doc [path]          API documentation from doc comments (src/cli/doc.c)
  *   plum add, remove, install, update, package, publish, search
  *                            the package commands (src/cli/orchard.c)
  *   plum lsp                 the language server, for editors (src/lsp/)
@@ -25,6 +26,7 @@
  * 3 the source file could not be read.
  */
 #include "cli/explain.h"
+#include "cli/doc.h"
 #include "cli/orchard.h"
 #include "cli/pipeline.h"
 #include "cli/reference.h"
@@ -82,6 +84,11 @@ static void print_help(FILE *out) {
           "    --filter TEXT             ...only those whose name contains TEXT\n"
           "    --json                    ...and report as JSON\n"
           "    --coverage[=lcov FILE]    ...and show which lines of your code ran (LCOV to FILE)\n"
+          "  plum doc [package | file]   API docs from ## comments, as HTML in doc/ (docs/doc.md)\n"
+          "    --format md|json          ...as Markdown pages, or one JSON file\n"
+          "    --out DIR                 ...into DIR (json: - for standard output)\n"
+          "    --test                    ...or run the ```plum examples in them instead\n"
+          "  plum doc --stdlib           The standard library's docs, the same ways\n"
           "  plum repl                   Type and run code interactively (also plain `plum`)\n"
           "  plum explain <code>         Explain an error code in full, like E0402\n"
           "  plum lsp                    The language server, for editors (docs/lsp.md)\n"
@@ -431,6 +438,9 @@ int main(int argc, char **argv) {
     }
     if (strcmp(cmd, "explain") == 0) {
         return plum_explain_command(argc - 2, argv + 2);
+    }
+    if (strcmp(cmd, "doc") == 0) {
+        return plum_doc_command(argc - 2, argv + 2);
     }
     if (strcmp(cmd, "lsp") == 0) {
         return plum_lsp_command(argc - 2, argv + 2);

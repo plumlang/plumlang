@@ -1,0 +1,13 @@
+garden.plum
+  ok   line 6     garden_tools
+  ok   line 107   pots
+  ok   line 139   unclosed
+soil/ph.plum
+  ok   line 4     garden_tools.soil.ph
+  FAIL line 21    reading
+    expected:
+      neutral
+    printed:
+      alkaline
+
+4 passed, 1 failed

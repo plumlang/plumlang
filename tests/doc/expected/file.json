@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "package": {
+    "name": "ph",
+    "version": null,
+    "description": null,
+    "license": null,
+    "repository": null
+  },
+  "modules": [
+    {
+      "name": "ph",
+      "file": "ph.plum",
+      "summary": "Soil acidity, on the pH scale.",
+      "doc": "Soil acidity, on the pH scale.\n\n```plum\nseed garden_tools.soil.ph\ndrop(ph.reading(6.5))\n```\n\n```output\nslightly acidic\n```",
+      "items": [
+        {
+          "kind": "constant",
+          "name": "NEUTRAL",
+          "id": "NEUTRAL",
+          "signature": "NEUTRAL: float = 7.0",
+          "declaration": "root NEUTRAL: float = 7.0",
+          "line": 13,
+          "summary": "The pH of pure water.",
+          "doc": "The pH of pure water."
+        },
+        {
+          "kind": "function",
+          "name": "reading",
+          "id": "reading",
+          "signature": "reading(value: float) -> str",
+          "declaration": "branch reading(value: float) -> str",
+          "line": 27,
+          "summary": "How acid or alkaline soil with pH `value` is, in words: see `NEUTRAL`.",
+          "doc": "How acid or alkaline soil with pH `value` is, in words: see\n`NEUTRAL`.\n\nThis example prints something else than its output block says:\n\n```plum\nseed garden_tools.soil.ph { reading }\ndrop(reading(8.0))\n```\n```output\nneutral\n```"
+        }
+      ]
+    }
+  ]
+}

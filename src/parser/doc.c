@@ -47,9 +47,8 @@ static bool is_doc(const PlumComment *c) {
     return c->kind == PLUM_COMMENT_DOC && c->own_line;
 }
 
-/* The Markdown of comments[first..last], a run of `##` lines. */
-static char *doc_text(const PlumSource *source, const PlumCommentList *comments, size_t first,
-                      size_t last) {
+char *plum_doc_text(const PlumSource *source, const PlumCommentList *comments, size_t first,
+                    size_t last) {
     Text t = {0};
     for (size_t i = first; i <= last; i++) {
         const PlumComment *c = &comments->items[i];
@@ -82,37 +81,47 @@ static size_t run_start(const PlumComment *items, size_t last) {
     return first;
 }
 
-char *plum_doc_before(const PlumSource *source, const PlumCommentList *comments, PlumSpan at) {
+bool plum_doc_run_before(const PlumSource *source, const PlumCommentList *comments, PlumSpan at,
+                         size_t *first, size_t *last) {
     /* the last comment before `at` */
     size_t n = 0;
     while (n < comments->len && comments->items[n].span.offset < at.offset) {
         n++;
     }
     if (n == 0) {
-        return NULL;
+        return false;
     }
-    size_t last = n - 1;
-    const PlumComment *c = &comments->items[last];
+    const PlumComment *c = &comments->items[n - 1];
     if (!is_doc(c) || !next_line(source, span_end(c->span), at.offset)) {
-        return NULL;
+        return false;
     }
-    return doc_text(source, comments, run_start(comments->items, last), last);
+    *last = n - 1;
+    *first = run_start(comments->items, n - 1);
+    return true;
 }
 
-char *plum_doc_module(const PlumSource *source, const PlumCommentList *comments,
-                      const PlumProgram *program) {
+char *plum_doc_before(const PlumSource *source, const PlumCommentList *comments, PlumSpan at) {
+    size_t first = 0, last = 0;
+    if (!plum_doc_run_before(source, comments, at, &first, &last)) {
+        return NULL;
+    }
+    return plum_doc_text(source, comments, first, last);
+}
+
+bool plum_doc_module_run(const PlumSource *source, const PlumCommentList *comments,
+                         const PlumProgram *program, size_t *first_out, size_t *last_out) {
     const PlumStmt *first_stmt = program->count > 0 ? program->stmts[0] : NULL;
     uint32_t code = first_stmt != NULL ? first_stmt->span.offset : (uint32_t)source->length;
     size_t first = 0;
     while (first < comments->len && comments->items[first].span.offset < code &&
            !is_doc(&comments->items[first])) {
         if (!comments->items[first].own_line) {
-            return NULL;
+            return false;
         }
         first++;
     }
     if (first == comments->len || comments->items[first].span.offset >= code) {
-        return NULL;
+        return false;
     }
     size_t last = first;
     while (last + 1 < comments->len && is_doc(&comments->items[last + 1]) &&
@@ -121,7 +130,18 @@ char *plum_doc_module(const PlumSource *source, const PlumCommentList *comments,
     }
     if (first_stmt != NULL && plum_doc_documents(first_stmt) &&
         next_line(source, span_end(comments->items[last].span), code)) {
-        return NULL; /* it documents the declaration */
+        return false; /* it documents the declaration */
     }
-    return doc_text(source, comments, first, last);
+    *first_out = first;
+    *last_out = last;
+    return true;
+}
+
+char *plum_doc_module(const PlumSource *source, const PlumCommentList *comments,
+                      const PlumProgram *program) {
+    size_t first = 0, last = 0;
+    if (!plum_doc_module_run(source, comments, program, &first, &last)) {
+        return NULL;
+    }
+    return plum_doc_text(source, comments, first, last);
 }

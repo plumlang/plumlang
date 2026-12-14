@@ -1,0 +1,8 @@
+[package]
+name = "garden-tools"
+version = "1.2.0"
+entry = "main.plum"
+lib = "garden.plum"
+description = "Pots, plants and soil: the sample package of plum doc's tests"
+license = "Apache-2.0"
+repository = "https://github.com/plumlang/plumlang"

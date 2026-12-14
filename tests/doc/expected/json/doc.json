@@ -1,0 +1,286 @@
+{
+  "format": 1,
+  "package": {
+    "name": "garden-tools",
+    "version": "1.2.0",
+    "description": "Pots, plants and soil: the sample package of plum doc's tests",
+    "license": "Apache-2.0",
+    "repository": "https://github.com/plumlang/plumlang"
+  },
+  "modules": [
+    {
+      "name": "garden_tools",
+      "file": "garden.plum",
+      "summary": "Pots, plants and the soil they grow in.",
+      "doc": "Pots, plants and the soil they grow in.\n\nStart with a `Pot`, give it a `Plant`, and `Pot.water` it:\n\n```plum\nseed garden_tools\nplant pot = garden_tools.Pot(\"Basil\")\npot.water(0.5)\ndrop(pot.describe())\n```\n\n```output\nBasil: 2.0 l, watered 0.5 l\n```\n\n# Safety\n\nDoc comments are *Markdown*, kept **safe**: \u003cscript>alert(1)\u003c/script>\nstays text, a [javascript link](javascript:alert(1)) loses its address\nand a [good link](https://plum.elixpo.com/) keeps it. See\n\u003chttps://github.com/plumlang/plumlang> and `ph.reading` in `soil`.\n\n- one item\n- two items, with `code`\n\n1. first\n2. second\n\n> A quote.",
+      "items": [
+        {
+          "kind": "constant",
+          "name": "DEFAULT_LITRES",
+          "id": "DEFAULT_LITRES",
+          "signature": "DEFAULT_LITRES: float = 2.0",
+          "declaration": "root DEFAULT_LITRES: float = 2.0",
+          "line": 34,
+          "summary": "How many litres a pot holds when none is given.",
+          "doc": "How many litres a pot holds when none is given."
+        },
+        {
+          "kind": "constant",
+          "name": "LABEL",
+          "id": "LABEL",
+          "signature": "LABEL: str = \"Grown with Plumlang\"",
+          "declaration": "root LABEL: str = \"Grown with Plumlang\"",
+          "line": 37,
+          "summary": "The greeting on every label.",
+          "doc": "The greeting on every label."
+        },
+        {
+          "kind": "constant",
+          "name": "SEASONS",
+          "id": "SEASONS",
+          "signature": "SEASONS",
+          "declaration": "root SEASONS",
+          "line": 40,
+          "summary": "Computed, so its value isn't shown.",
+          "doc": "Computed, so its value isn't shown."
+        },
+        {
+          "kind": "kind",
+          "name": "Leaf",
+          "id": "Leaf",
+          "signature": "Leaf",
+          "declaration": "kind Leaf",
+          "line": 45,
+          "summary": "A plant, by its kind of leaf.",
+          "doc": "A plant, by its kind of leaf.",
+          "members": [
+            {
+              "kind": "case",
+              "name": "Needle",
+              "id": "Leaf.Needle",
+              "signature": "Needle",
+              "declaration": "Needle",
+              "line": 47,
+              "summary": "needles, like a pine",
+              "doc": "needles, like a pine"
+            },
+            {
+              "kind": "case",
+              "name": "Broad",
+              "id": "Leaf.Broad",
+              "signature": "Broad(width: float)",
+              "declaration": "Broad(width: float)",
+              "line": 49,
+              "summary": "broad, like basil",
+              "doc": "broad, like basil"
+            },
+            {
+              "kind": "case",
+              "name": "Compound",
+              "id": "Leaf.Compound",
+              "signature": "Compound(leaflets: int, width: float)",
+              "declaration": "Compound(leaflets: int, width: float)",
+              "line": 50,
+              "summary": null,
+              "doc": null
+            }
+          ]
+        },
+        {
+          "kind": "trait",
+          "name": "Waterable",
+          "id": "Waterable",
+          "signature": "Waterable",
+          "declaration": "trait Waterable",
+          "line": 54,
+          "summary": "Anything that can be watered.",
+          "doc": "Anything that can be watered.",
+          "members": [
+            {
+              "kind": "method",
+              "name": "water",
+              "id": "Waterable.water",
+              "signature": "water(litres: float)",
+              "declaration": "branch water(litres: float)",
+              "line": 56,
+              "summary": "Give it `litres` of water.",
+              "doc": "Give it `litres` of water."
+            },
+            {
+              "kind": "method",
+              "name": "thirst",
+              "id": "Waterable.thirst",
+              "signature": "thirst() -> float",
+              "declaration": "branch thirst() -> float",
+              "line": 59,
+              "summary": "How thirsty it is, from 0 to 1.",
+              "doc": "How thirsty it is, from 0 to 1."
+            }
+          ]
+        },
+        {
+          "kind": "tree",
+          "name": "Pot",
+          "id": "Pot",
+          "signature": "Pot : Waterable",
+          "declaration": "tree Pot : Waterable",
+          "line": 65,
+          "summary": "A pot with a plant in it.",
+          "doc": "A pot with a plant in it.\n\n`Pot(\"Basil\")` makes one with `DEFAULT_LITRES` of soil.",
+          "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "id": "Pot.name",
+              "signature": "name: str",
+              "declaration": "name: str",
+              "line": 67,
+              "summary": "What grows in it.",
+              "doc": "What grows in it."
+            },
+            {
+              "kind": "field",
+              "name": "litres",
+              "id": "Pot.litres",
+              "signature": "litres: float = DEFAULT_LITRES",
+              "declaration": "litres: float = DEFAULT_LITRES",
+              "line": 69,
+              "summary": "Litres of soil.",
+              "doc": "Litres of soil."
+            },
+            {
+              "kind": "field",
+              "name": "leaf",
+              "id": "Pot.leaf",
+              "signature": "leaf: Leaf = Leaf.Broad(2.5)",
+              "declaration": "leaf: Leaf = Leaf.Broad(2.5)",
+              "line": 71,
+              "summary": "The leaf of what grows in it.",
+              "doc": "The leaf of what grows in it."
+            },
+            {
+              "kind": "method",
+              "name": "water",
+              "id": "Pot.water",
+              "signature": "water(litres: float)",
+              "declaration": "branch water(litres: float)",
+              "line": 75,
+              "summary": "Water it: `litres` more, never negative.",
+              "doc": "Water it: `litres` more, never negative."
+            },
+            {
+              "kind": "method",
+              "name": "describe",
+              "id": "Pot.describe",
+              "signature": "describe() -> str",
+              "declaration": "branch describe() -> str",
+              "line": 81,
+              "summary": "A line for the label, like `Basil: 2.0 l, watered 0.5 l`.",
+              "doc": "A line for the label, like `Basil: 2.0 l, watered 0.5 l`."
+            }
+          ]
+        },
+        {
+          "kind": "tree",
+          "name": "TimedPot",
+          "id": "TimedPot",
+          "signature": "TimedPot : Pot",
+          "declaration": "tree TimedPot : Pot",
+          "line": 89,
+          "summary": "A pot that knows when it was last watered.",
+          "doc": "A pot that knows when it was last watered.",
+          "members": [
+            {
+              "kind": "field",
+              "name": "last",
+              "id": "TimedPot.last",
+              "signature": "last: float? = none",
+              "declaration": "last: float? = none",
+              "line": 91,
+              "summary": "Seconds since the epoch, or `none` before the first watering.",
+              "doc": "Seconds since the epoch, or `none` before the first watering."
+            },
+            {
+              "kind": "method",
+              "name": "init",
+              "id": "TimedPot.init",
+              "signature": "TimedPot(name: str, litres: float = DEFAULT_LITRES)",
+              "declaration": "TimedPot(name: str, litres: float = DEFAULT_LITRES)",
+              "line": 94,
+              "summary": "Make one for `name`, with `litres` of soil.",
+              "doc": "Make one for `name`, with `litres` of soil."
+            }
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "soil_of",
+          "id": "soil_of",
+          "signature": "soil_of(pot: Pot, value: float) -> str",
+          "declaration": "branch soil_of(pot: Pot, value: float) -> str",
+          "line": 102,
+          "summary": "The soil reading of a pot, through the `soil` module: see `ph.reading` and `garden_tools.soil.ph.NEUTRAL`.",
+          "doc": "The soil reading of a pot, through the `soil` module: see\n`ph.reading` and `garden_tools.soil.ph.NEUTRAL`."
+        },
+        {
+          "kind": "function",
+          "name": "pots",
+          "id": "pots",
+          "signature": "pots(names: list[str], litres: float = DEFAULT_LITRES) -> list[Pot]",
+          "declaration": "branch pots(names: list[str], litres: float = DEFAULT_LITRES) -> list[Pot]",
+          "line": 116,
+          "summary": "Pots for a list of names, each with `litres` of soil.",
+          "doc": "Pots for a list of names, each with `litres` of soil.\n\n```plum no_run\nseed garden_tools\nwhile good {\n    drop(garden_tools.pots([\"Mint\"], 1.0))\n}\n```\n\n```plum ignore\nthis is not Plumlang, so it is skipped\n```"
+        },
+        {
+          "kind": "function",
+          "name": "lonely",
+          "id": "lonely",
+          "signature": "lonely() -> int",
+          "declaration": "branch lonely() -> int",
+          "line": 131,
+          "summary": null,
+          "doc": null
+        },
+        {
+          "kind": "function",
+          "name": "unclosed",
+          "id": "unclosed",
+          "signature": "unclosed()",
+          "declaration": "branch unclosed()",
+          "line": 140,
+          "summary": "Broken: this code block is never closed.",
+          "doc": "Broken: this code block is never closed.\n\n```plum\ndrop(1)"
+        }
+      ]
+    },
+    {
+      "name": "garden_tools.soil.ph",
+      "file": "soil/ph.plum",
+      "summary": "Soil acidity, on the pH scale.",
+      "doc": "Soil acidity, on the pH scale.\n\n```plum\nseed garden_tools.soil.ph\ndrop(ph.reading(6.5))\n```\n\n```output\nslightly acidic\n```",
+      "items": [
+        {
+          "kind": "constant",
+          "name": "NEUTRAL",
+          "id": "NEUTRAL",
+          "signature": "NEUTRAL: float = 7.0",
+          "declaration": "root NEUTRAL: float = 7.0",
+          "line": 13,
+          "summary": "The pH of pure water.",
+          "doc": "The pH of pure water."
+        },
+        {
+          "kind": "function",
+          "name": "reading",
+          "id": "reading",
+          "signature": "reading(value: float) -> str",
+          "declaration": "branch reading(value: float) -> str",
+          "line": 27,
+          "summary": "How acid or alkaline soil with pH `value` is, in words: see `NEUTRAL`.",
+          "doc": "How acid or alkaline soil with pH `value` is, in words: see\n`NEUTRAL`.\n\nThis example prints something else than its output block says:\n\n```plum\nseed garden_tools.soil.ph { reading }\ndrop(reading(8.0))\n```\n```output\nneutral\n```"
+        }
+      ]
+    }
+  ]
+}

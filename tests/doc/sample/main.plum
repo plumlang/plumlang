@@ -1,0 +1,4 @@
+## The program, not part of the API: plum doc leaves the entry out.
+seed ./garden as garden_tools
+
+drop(garden_tools.Pot("Basil").describe())
