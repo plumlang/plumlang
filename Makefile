@@ -9,6 +9,9 @@
 #                         with the profile. For release binaries (bench/README.md)
 #   make debug            debug build (-O0 -g)
 #   make sanitize         debug build under AddressSanitizer + UBSan
+#   make lib              the embedding library, build/MODE/libplum.a, with the API of
+#                         include/plum/embed.h (docs/embedding.md)
+#   make embed-example    build examples/embed against it, run it, check its output
 #   make test             unit, smoke, harness, golden, formatter, REPL, package and language server
 #                         tests, and the WebAssembly build's if there is one (make wasm)
 #   make sanitize test    the tests, under the sanitizers
@@ -223,8 +226,11 @@ ifeq ($(MODE),release)
 endif
 $(BUILD)/vendor/sqlite/sqlite3.o: VENDOR_CFLAGS += $(SQLITE_DEFS) $(SQLITE_OPT)
 # Everything but the command-line front end is the library the unit tests
-# link against; src/wasm/bindings.c is for Emscripten only.
-LIB_SRCS  := $(shell find src -name '*.c' ! -path 'src/cli/*' ! -path 'src/wasm/bindings.c' | sort)
+# link against; src/wasm/bindings.c is for Emscripten only. The embedding
+# API (src/embed) is in libplum and the unit tests, not in plum itself.
+LIB_SRCS  := $(shell find src -name '*.c' ! -path 'src/cli/*' ! -path 'src/embed/*' \
+               ! -path 'src/wasm/bindings.c' | sort)
+EMBED_SRCS := $(shell find src/embed -name '*.c' | sort)
 CLI_SRCS  := $(shell find src/cli -name '*.c' | sort)
 UNIT_SRCS := $(shell find tests/unit -name '*.c' | sort)
 VENDOR_SRCS := $(sort $(wildcard $(MBEDTLS)/library/*.c $(TFPSA)/core/*.c \
@@ -240,14 +246,18 @@ endif
 LIB_OBJS  := $(LIB_SRCS:%.c=$(BUILD)/%.o) $(VENDOR_SRCS:%.c=$(BUILD)/%.o)
 CLI_OBJS  := $(CLI_SRCS:%.c=$(BUILD)/%.o)
 UNIT_OBJS := $(UNIT_SRCS:%.c=$(BUILD)/%.o)
-OBJS      := $(LIB_OBJS) $(CLI_OBJS) $(UNIT_OBJS) $(FUZZ_TARGETS:%=$(BUILD)/tests/fuzz/fuzz_%.o)
+EMBED_OBJS := $(EMBED_SRCS:%.c=$(BUILD)/%.o)
+OBJS      := $(LIB_OBJS) $(CLI_OBJS) $(UNIT_OBJS) $(EMBED_OBJS) \
+             $(FUZZ_TARGETS:%=$(BUILD)/tests/fuzz/fuzz_%.o)
 BIN       := $(BUILD)/plum
 UNIT_BIN  := $(BUILD)/unit-tests
+LIBPLUM   := $(BUILD)/libplum.a
+EMBED_EXAMPLE := $(BUILD)/embed-example
 PLUM      := ./plum
 
 FUZZ_BINS := $(FUZZ_TARGETS:%=$(BUILD)/fuzz-%)
 
-.PHONY: all release release-lto release-pgo debug sanitize fuzz fuzz-build wasm test golden-update bytecode-doc stdlib-doc stdlib-embed errors-embed ffi-shapes format format-check clean
+.PHONY: all release release-lto release-pgo debug sanitize fuzz fuzz-build wasm lib embed-example test golden-update bytecode-doc stdlib-doc stdlib-embed errors-embed ffi-shapes format format-check clean
 
 # Always refresh ./plum, so it is the binary of the mode asked for even when
 # another mode's copy is newer.
@@ -283,8 +293,34 @@ endif
 $(BIN): $(LIB_OBJS) $(CLI_OBJS)
 	$(CC) $^ $(LDFLAGS) $(LDLIBS) -o $@
 
-$(UNIT_BIN): $(LIB_OBJS) $(UNIT_OBJS)
+$(UNIT_BIN): $(LIB_OBJS) $(EMBED_OBJS) $(UNIT_OBJS)
 	$(CC) $^ $(LDFLAGS) $(LDLIBS) -o $@
+
+# libplum.a: the library and everything it needs (Mbed TLS, SQLite) in one
+# archive. Its objects are copied under names made from their paths first,
+# since an archive keeps only base names (src/stdlib/base64.o and Mbed
+# TLS's base64.o would be one). Programs link it with LDLIBS: -lm, and on
+# Linux -ldl and -lpthread, on Windows -lws2_32 -lbcrypt -lcrypt32.
+lib: $(LIBPLUM)
+	@echo "built $(LIBPLUM) ($(MODE))"
+
+$(LIBPLUM): $(LIB_OBJS) $(EMBED_OBJS)
+	@rm -rf $@ $(BUILD)/libplum-objs
+	@mkdir -p $(BUILD)/libplum-objs
+	@for o in $^; do cp "$$o" "$(BUILD)/libplum-objs/$$(echo "$${o#$(BUILD)/}" | tr / _)"; done
+	$(AR) rcs $@ $(BUILD)/libplum-objs/*.o
+	@rm -rf $(BUILD)/libplum-objs
+
+# The embedding example, built as any program using libplum would be: the
+# public header and the archive, nothing from src/.
+$(EMBED_EXAMPLE): examples/embed/main.c include/plum/embed.h $(LIBPLUM)
+	$(CC) $(STD) $(WARN) $(OPT) -Iinclude examples/embed/main.c $(LIBPLUM) $(LDFLAGS) \
+	    $(LDLIBS) -o $@
+
+embed-example: $(EMBED_EXAMPLE)
+	@$(EMBED_EXAMPLE) > $(BUILD)/embed-example.out
+	@tr -d '\r' < $(BUILD)/embed-example.out | diff examples/embed/expected.out -
+	@echo "embed-example: ok"
 
 $(BUILD)/fuzz-%: $(LIB_OBJS) $(BUILD)/tests/fuzz/fuzz_%.o
 	$(CC) $^ $(LDFLAGS) $(LDLIBS) -o $@
@@ -391,7 +427,7 @@ golden-update: all
 	@UPDATE=1 sh tests/lsp.sh $(PLUM)
 
 # Ours only: vendor/ keeps its upstream formatting.
-C_FILES := $(shell find src include tests/unit tests/fuzz -name '*.c' -o -name '*.h' | sort)
+C_FILES := $(shell find src include tests/unit tests/fuzz examples/embed -name '*.c' -o -name '*.h' | sort)
 C_FILES := $(filter-out src/stdlib/embedded.c src/cli/explain_text.c src/stdlib/ffi_shapes.c,$(C_FILES)) # generated, html_entities
 
 format:
