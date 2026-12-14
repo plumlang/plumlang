@@ -133,6 +133,7 @@ plum run --mem-stats program.plum   # report how much memory the program used
 | [Language server](docs/lsp.md) | `plum lsp`: what editors get, and how to set it up in each. |
 | [pre-commit](docs/pre-commit.md) | The `plum-fmt` and `plum-check` hooks, and a sample `.pre-commit-config.yaml`. |
 | [Playground](docs/playground.md) | Plumlang in the browser: `make wasm`, the npm package [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang), and the JavaScript API for embedding it. |
+| [Embedding](docs/embedding.md) | libplum: running Plumlang inside a C or C++ program, calling its functions and giving it C functions to call. |
 
 The same documentation, with a guided tour, is published at [plum.elixpo.com](https://plum.elixpo.com/docs/).
 
