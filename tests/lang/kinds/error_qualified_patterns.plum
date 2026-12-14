@@ -1,0 +1,7 @@
+# A kind case pattern whose kind has no such case is E0309, and the names it
+# binds aren't reported again as unknown (#346).
+kind Shape { Circle(r: float), Point }
+plant s = Shape.Circle(1.0)
+drop(match s { Shape.Square(r) => r, else => 0.0 })
+drop(match s { s.Circle(r) => r, else => 0.0 })
+drop(match s { Circle.Point(r) => r, else => 0.0 })

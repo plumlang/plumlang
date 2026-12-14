@@ -1,0 +1,6 @@
+seed ./lib/vault { Secret, Counter }
+plant s = Secret("set by the caller")
+plant t = Secret(_key: "named too")
+plant u = Secret()
+plant c = Counter("clicks", 5)
+plant d = Counter("clicks", _count: 5)

@@ -1,0 +1,50 @@
+# A match on tuples of bools and kind cases that names every combination needs
+# no else arm (spec 3.8, 5.3).
+kind Light { Red, Yellow, Green }
+kind Shape { Circle(r: float), Square(side: float) }
+
+branch both(a: bool, b: bool) -> str => match (a, b) {
+    (good, good) => "both"
+    (good, bad) => "first"
+    (bad, _) => "second or neither"
+}
+
+branch next(l: Light, go: bool) -> Light => match (l, go) {
+    (Red, good) => Light.Green
+    (Green, good) => Light.Yellow
+    (Yellow, good) => Light.Red
+    (x, bad) => x
+}
+
+branch nested(t: ((bool, bool), Shape)) -> int => match t {
+    ((good, _), Circle(r)) => 1
+    ((bad, good), _) => 2
+    ((bad, bad), Square(_)) => 3
+    ((_, _), Square(s)) => 4
+    ((bad, bad), Circle(_)) => 5
+}
+
+branch withint(t: (int, bool)) -> int => match t {
+    (0, _) => 0
+    (_, good) => 1
+    (_, bad) => 2
+}
+
+drop(both(good, bad), both(bad, bad), next(Light.Red, good), next(Light.Red, bad))
+drop(nested(((bad, bad), Shape.Circle(1.0))), withint((3, bad)))
+
+branch pick(a: bool, b: bool) -> int {
+    match (a, b) {
+        (good, _) => {
+            return 1
+        }
+        (bad, good) => {
+            return 2
+        }
+        (bad, bad) => {
+            return 3
+        }
+    }
+}
+
+drop(pick(bad, bad), pick(good, bad))

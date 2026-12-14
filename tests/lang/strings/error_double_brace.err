@@ -1,0 +1,10 @@
+tests/lang/strings/error_double_brace.plum:3:7: error[E0128]: '{{' doesn't write a brace in Plumlang; write '\{' for a literal '{' and '\}' for '}', as in "\{x\}"
+3 | drop("{{x}} and {{ x }}")
+  |       ^~
+tests/lang/strings/error_double_brace.plum:3:17: error[E0128]: '{{' doesn't write a brace in Plumlang; write '\{' for a literal '{' and '\}' for '}', as in "\{x\}"
+3 | drop("{{x}} and {{ x }}")
+  |                 ^~
+tests/lang/strings/error_double_brace.plum:4:9: error[E0128]: '{{' doesn't write a brace in Plumlang; write '\{' for a literal '{' and '\}' for '}', as in "\{x\}"
+4 | drop("a {{ b")
+  |         ^~
+3 errors

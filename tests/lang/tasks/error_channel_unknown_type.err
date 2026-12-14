@@ -1,0 +1,4 @@
+tests/lang/tasks/error_channel_unknown_type.plum:1:27: error[E0305]: unknown type 'Nope'; did you mean 'none'?
+1 | plant odd = Channel[(int, Nope)]()
+  |                           ^~~~
+1 error

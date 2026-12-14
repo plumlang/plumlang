@@ -1,0 +1,35 @@
+# command: check
+# exit: 0
+# W0403: changing a parameter in place, when the function never reads it
+# otherwise, changes only its own copy (spec 6.3, #276).
+branch add_one(xs: list[int]) {
+    xs.push(1)
+}
+branch set_key(m: map[str, int]) {
+    m["k"] = 1
+}
+branch add_inner(grid: list[list[int]]) {
+    grid[0].push(1)
+}
+branch sort_it(xs: list[int]) {
+    xs.sort()
+}
+# no warning: the changed copy is used
+branch pushed(xs: list[int], x: int) -> list[int] {
+    xs.push(x)
+    return xs
+}
+branch count(xs: list[int]) -> int {
+    xs.push(0)
+    return len(xs)
+}
+branch copy_first(xs: list[int]) -> list[int] {
+    plant out = xs
+    out.push(1)
+    return out
+}
+add_one([1])
+set_key({:})
+add_inner([[1]])
+sort_it([2, 1])
+drop(pushed([], 1), count([]), copy_first([]))

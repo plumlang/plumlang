@@ -1,0 +1,3 @@
+# A map literal right inside an interpolation is not Python's "{{" (#276).
+drop("first: {{"a": 1, "b": 2}["a"]}")
+drop("\{x\} { {"k": 2}["k"] }")

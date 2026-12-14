@@ -33,4 +33,28 @@ void plum_test_fmt(void) {
     CHECK_STR(plum_format_float(5e-324, buf), "5e-324");
     CHECK_STR(plum_format_float(1.7976931348623157e308, buf), "1.7976931348623157e+308");
     CHECK_STR(plum_format_float(1000.0005, buf), "1000.0005");
+
+    /* Halves away from zero, judged on the exact value (spec 4.10). */
+    CHECK(plum_float_tie_away(2.5, 0) > 2.5);
+    CHECK(plum_float_tie_away(-2.5, 0) < -2.5);
+    CHECK(plum_float_tie_away(0.125, 2) > 0.125);
+    CHECK(plum_float_tie_away(0.125, 3) == 0.125);
+    CHECK(plum_float_tie_away(2.675, 2) == 2.675); /* not exactly a half */
+    CHECK(plum_float_tie_away(3.0, 0) == 3.0);
+    CHECK(plum_float_tie_away(25.0, -1) > 25.0);
+    CHECK(plum_float_tie_away(35.0, -1) > 35.0);
+    CHECK(plum_float_tie_away(26.0, -1) == 26.0);
+    CHECK(plum_float_tie_away(250.0, -2) > 250.0);
+    CHECK(plum_float_tie_away(0.0, 0) == 0.0);
+    CHECK(isinf(plum_float_tie_away(INFINITY, 0)));
+
+    PlumFormat spec;
+    char error[200];
+    CHECK(plum_format_parse("08,.2f", &spec, error, sizeof error));
+    CHECK(spec.zero && spec.group && spec.width == 8 && spec.precision == 2 && spec.type == 'f');
+    CHECK(plum_format_parse("0>5", &spec, error, sizeof error));
+    CHECK(!spec.zero && spec.align == '>' && spec.fill[0] == '0' && spec.width == 5);
+    CHECK(!plum_format_parse("<05", &spec, error, sizeof error));
+    CHECK(!plum_format_parse(",x", &spec, error, sizeof error));
+    CHECK(!plum_format_parse("q", &spec, error, sizeof error));
 }

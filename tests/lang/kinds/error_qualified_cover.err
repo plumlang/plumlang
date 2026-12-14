@@ -1,0 +1,4 @@
+tests/lang/kinds/error_qualified_cover.plum:4:6: error[E0503]: this match doesn't cover the case 'Point' of Shape; add it or an 'else' arm
+4 | drop(match s { Shape.Circle(r) => r })
+  |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 error

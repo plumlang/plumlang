@@ -35,6 +35,7 @@ typedef struct Resolver {
     PlumSymbol *self;             /* the method's self (lambdas inside it capture it) */
     const PlumExpr *spawned;      /* the lambda of `spawn (() => ...)()` being resolved */
     int spawn_depth;              /* function depth inside the innermost such lambda; 0 outside */
+    const PlumProgram *home;      /* the module being resolved; NULL for a REPL entry */
 } Resolver;
 
 const char *plum_symbol_kind_text(PlumSymbolKind kind) {
@@ -98,6 +99,7 @@ static PlumSymbol *new_symbol(Resolver *r, PlumSymbolKind kind, const char *name
     sym->function_depth = r->function_depth;
     sym->global = r->scope != NULL && r->scope->kind == SCOPE_MODULE;
     sym->defined = true;
+    sym->home = r->home;
     return sym;
 }
 
@@ -426,6 +428,45 @@ static PlumSymbol *find_case(const Resolver *r, const char *name) {
     return NULL;
 }
 
+/* After a pattern error, `Nope(r) => r`: bind the names anyway, so the arm's
+ * body doesn't add an "unknown name" error for each. */
+static void bind_quietly(Resolver *r, PlumExpr *e) {
+    for (size_t i = 0; i < e->as.call.arg_count; i++) {
+        PlumExpr *arg = e->as.call.args[i].value;
+        if (arg->kind == PLUM_EXPR_NAME) {
+            bind_pattern_name(r, arg);
+        }
+    }
+}
+
+/*
+ * The case a pattern names with its kind, `Shape.Circle(r)` or
+ * `shapes.Shape.Circle(r)`; reports E0309 and gives NULL when that isn't one.
+ */
+static PlumSymbol *qualified_case(Resolver *r, PlumExpr *callee) {
+    resolve_expr(r, callee->as.field.object);
+    const PlumExpr *obj = callee->as.field.object;
+    const char *name = callee->as.field.name;
+    if (obj->kind == PLUM_EXPR_ERROR || (obj->kind == PLUM_EXPR_NAME && obj->symbol == NULL)) {
+        return NULL; /* already reported */
+    }
+    if (obj->kind != PLUM_EXPR_NAME || obj->symbol == NULL || obj->symbol->kind != PLUM_SYM_KIND) {
+        plum_diag_error(r->diags, callee->span, "E0309",
+                        "a case pattern names a kind case, like Circle(r) or Shape.Circle(r); "
+                        "'%s' isn't one",
+                        name);
+        return NULL;
+    }
+    const PlumSymbol *kind = obj->symbol;
+    PlumSymbol *c = find_case(r, name);
+    if (c == NULL || c->owner == NULL || (c->owner != kind && c->owner->decl != kind->decl)) {
+        plum_diag_error(r->diags, callee->span, "E0309", "%s has no case '%s'", kind->name, name);
+        return NULL;
+    }
+    callee->symbol = c;
+    return c;
+}
+
 static void resolve_pattern(Resolver *r, PlumExpr *e) {
     switch (e->kind) {
     case PLUM_EXPR_WILDCARD:
@@ -463,9 +504,19 @@ static void resolve_pattern(Resolver *r, PlumExpr *e) {
         return;
     case PLUM_EXPR_CALL: {
         PlumExpr *callee = e->as.call.callee;
-        PlumSymbol *c = callee->kind == PLUM_EXPR_NAME ? find_case(r, callee->as.name) : NULL;
+        PlumSymbol *c = NULL;
+        if (callee->kind == PLUM_EXPR_NAME) {
+            c = find_case(r, callee->as.name);
+        } else if (callee->kind == PLUM_EXPR_FIELD) {
+            c = qualified_case(r, callee); /* Shape.Circle(r), like Shape.Point */
+            if (c == NULL) {
+                bind_quietly(r, e); /* one error is enough: no "unknown name 'r'" after it */
+                return;
+            }
+        }
         if (c == NULL) {
             pattern_error(r, e);
+            bind_quietly(r, e);
             return;
         }
         callee->symbol = c;
@@ -632,7 +683,11 @@ static void resolve_expr(Resolver *r, PlumExpr *e) {
         break;
     case PLUM_EXPR_INDEX:
         resolve_expr(r, e->as.index.object);
-        resolve_expr(r, e->as.index.index);
+        if (e->as.index.type != NULL) {
+            resolve_type(r, e->as.index.type);
+        } else {
+            resolve_expr(r, e->as.index.index);
+        }
         break;
     case PLUM_EXPR_FIELD: {
         resolve_expr(r, e->as.field.object); /* the field itself is checked with types */
@@ -694,10 +749,13 @@ static void check_assignable(Resolver *r, const PlumExpr *target) {
     if (target->kind != PLUM_EXPR_NAME || target->symbol == NULL) {
         return;
     }
-    const PlumSymbol *sym = target->symbol;
+    PlumSymbol *sym = target->symbol;
     const char *name = sym->name;
     switch (sym->kind) {
     case PLUM_SYM_VAR:
+        if (sym->global ? r->function_depth > 0 : sym->function_depth < r->function_depth) {
+            sym->assigned_away = true;
+        }
         return;
     case PLUM_SYM_CONST:
         plum_diag_error(r->diags, target->span, "E0304",
@@ -1264,6 +1322,7 @@ void plum_resolve(const PlumProgram *program, PlumArena *arena, PlumInterner *na
     Scope builtins, module;
     push(&r, &builtins, SCOPE_BUILTIN);
     add_builtins(&r);
+    r.home = program;
     push(&r, &module, SCOPE_MODULE);
 
     declare_module(&r, program);

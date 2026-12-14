@@ -1,0 +1,37 @@
+# Where a name could still be none, it isn't narrowed (spec 3.3, #276).
+plant a: int? = 3
+if a != none {
+    a = none
+    drop(a + 1)
+}
+
+# a function assigns the module variable: a call could change it
+plant b: int? = 3
+branch clear() {
+    b = none
+}
+if b != none {
+    clear()
+    drop(b + 1)
+}
+
+# a lambda may run after the variable changes
+branch later() -> int {
+    plant c: int? = 3
+    plant f = () => 0
+    if c != none {
+        f = () => c + 1
+    }
+    c = none
+    return f()
+}
+
+# fields aren't narrowed
+tree Node {
+    next: Node? = none
+    value: int = 0
+}
+plant node = Node()
+if node.next != none {
+    drop(node.next.value)
+}

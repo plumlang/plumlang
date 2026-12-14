@@ -1,0 +1,70 @@
+# A lambda with a block body returns the type its returns agree on (spec 6.4).
+# Before #326 it had no result type: '+' compiled to ADD_INT on two strings.
+plant f = (n: int) => {
+    return "x".repeat(n)
+}
+drop(f(2) + "!")
+drop(f(3).byte_len())
+drop(type_of(f))
+
+# int and float agree on float; a value and none on an optional.
+plant half = (n: int) => {
+    if n % 2 == 0 {
+        return n // 2
+    }
+    return n / 2
+}
+drop(half(4) + 0.5)
+plant find = (xs: list[str], want: str) => {
+    for x in xs {
+        if x == want {
+            return x
+        }
+    }
+    return none
+}
+drop(find(["a", "b"], "b") ?? "missing")
+drop(type_of(find))
+
+# No return with a value: the result is none.
+plant log = (s: str) => {
+    drop("log: {s}")
+}
+log("hi")
+drop(type_of(log))
+
+# A nested lambda's returns are its own.
+plant outer = (n: int) => {
+    plant inner = (s: str) => {
+        return len(s)
+    }
+    return "{inner("abc") + n}"
+}
+drop(outer(1) + "!")
+
+# Through spawn and through map(), whose result the lambda gives.
+plant t = spawn ((n: int) => {
+    plant s = "y".repeat(n)
+    return s
+})(3)
+drop(t.wait().byte_len())
+drop(t.wait() + "!")
+plant labels = [1, 2].map((n) => {
+    return "#{n}"
+})
+drop(labels[0] + labels[1])
+
+# A lambda that calls its own variable needs the variable's type written.
+plant fact: (int) -> int = (n) => {
+    if n < 2 {
+        return 1
+    }
+    return n * fact(n - 1)
+}
+drop(fact(5))
+
+# A match whose value isn't used may have arms of different types.
+match fact(1) {
+    1 => drop("one")
+    else => [1].first()
+}

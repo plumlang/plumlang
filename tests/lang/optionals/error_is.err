@@ -1,0 +1,10 @@
+tests/lang/optionals/error_is.plum:4:6: error[E0434]: int? holds int or none, never str, so this is always bad; ask 'is none' or 'is int'
+4 | drop(n is str)
+  |      ^~~~~~~~
+tests/lang/optionals/error_is.plum:5:6: error[E0434]: this is int, which is never none, so 'is none' is always bad; only an optional type like int? can be none
+5 | drop(k is none)
+  |      ^~~~~~~~~
+tests/lang/optionals/error_is.plum:6:6: error[E0434]: this is always int, so 'is int' always gives the same answer; 'is' tests an optional, trait or tree value
+6 | drop(k is int)
+  |      ^~~~~~~~
+3 errors

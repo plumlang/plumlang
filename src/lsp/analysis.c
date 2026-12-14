@@ -611,6 +611,7 @@ static void walk_expr(Walk *w, const PlumExpr *e) {
     case PLUM_EXPR_INDEX:
         walk_expr(w, e->as.index.object);
         walk_expr(w, e->as.index.index);
+        walk_type(w, e->as.index.type);
         break;
     case PLUM_EXPR_FIELD: {
         walk_expr(w, e->as.field.object);

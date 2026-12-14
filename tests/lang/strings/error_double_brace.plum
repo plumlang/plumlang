@@ -1,0 +1,4 @@
+# Python's "{{" for a brace is E0128, with the fix (#276).
+plant x = 1
+drop("{{x}} and {{ x }}")
+drop("a {{ b")

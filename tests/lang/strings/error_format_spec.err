@@ -1,0 +1,22 @@
+tests/lang/strings/error_format_spec.plum:4:10: error[E0129]: "q" is not a format; formats look like .2, >8, <10, 05, ",", x or b
+ 4 | drop("{n:q}")
+   |          ^
+tests/lang/strings/error_format_spec.plum:5:10: error[E0129]: "<05": a '0' before the width pads a number with zeros and takes no alignment; write "05", or "0>5" for '0' as the fill
+ 5 | drop("{n:<05}")
+   |          ^~~
+tests/lang/strings/error_format_spec.plum:6:10: error[E0129]: ",x": ',' separates the thousands of a whole or decimal number, so it doesn't go with 'x'
+ 6 | drop("{n:,x}")
+   |          ^~
+tests/lang/strings/error_format_spec.plum:7:10: error[E0129]: ",e": ',' separates the thousands of a whole or decimal number, so it doesn't go with 'e'
+ 7 | drop("{n:,e}")
+   |          ^~
+tests/lang/strings/error_format_spec.plum:8:10: error[E0129]: "." needs digits after '.'
+ 8 | drop("{n:.}")
+   |          ^
+tests/lang/strings/error_format_spec.plum:9:10: error[E0129]: "<{}q" is not a format; formats look like .2, >8, <10, 05, ",", x or b
+ 9 | drop("{n:<{w}q}")
+   |          ^~~~~
+tests/lang/strings/error_format_spec.plum:10:10: error[E0129]: the width in "5000" is too large (at most 4096)
+10 | drop("{n:5000}")
+   |          ^~~~
+7 errors

@@ -2,7 +2,7 @@
 {"jsonrpc":"2.0","method":"initialized","params":{}}
 # other.plum is open in the editor only: imports read the editor's text.
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/other.plum","languageId":"plum","version":1,"text":"# only in the editor, not on disk\nbranch helper(n: int) -> int => n * 2\n\ntree Box {\n    item: int\n}\n"}}}
-{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/main.plum","languageId":"plum","version":1,"text":"seed ./lib/shapes { Shape, Form }\nseed ./other\nseed ./other as o\n\nkind Light {\n    Red\n    Green\n}\n\ntree Lamp {\n    on: bool = bad\n\n    branch toggle() {\n        self.on = not self.on\n    }\n}\n\nbranch go(l: Light) -> int {\n    plant count = 0\n    match l {\n        Red => count += 1\n        Green => count += 2\n    }\n    return count\n}\n\nplant lamp = Lamp()\nlamp.toggle()\ndrop(go(Light.Green), lamp.on)\ndrop(other.helper(2), o.Box(1).item, Form.Round)\nplant s: Shape = Shape(\"a\", Form.Square)\ndrop(s.area(), s.size)\ndrop(drop)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/main.plum","languageId":"plum","version":1,"text":"seed ./lib/shapes { Shape, Form }\nseed ./other\nseed ./other as o\n\nkind Light {\n    Red\n    Green\n}\n\ntree Lamp {\n    on: bool = bad\n\n    branch toggle() {\n        self.on = not self.on\n    }\n}\n\nbranch go(l: Light) -> int {\n    plant count = 0\n    match l {\n        Red => count += 1\n        Green => count += 2\n    }\n    return count\n}\n\nplant lamp = Lamp()\nlamp.toggle()\ndrop(go(Light.Green), lamp.on)\ndrop(other.helper(2), o.Box(1).item, Form.Round)\nplant s: Shape = Shape(\"a\", Form.Square)\ndrop(s.area(), s.size)\ndrop(len(\"x\"))\n"}}}
 # definition sh
 {"jsonrpc":"2.0","id":2,"method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":0,"character":20}}}
 # definition op
@@ -41,7 +41,7 @@
 {"jsonrpc":"2.0","id":19,"method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":31,"character":7}}}
 # definition size
 {"jsonrpc":"2.0","id":20,"method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":31,"character":17}}}
-# definition drop
+# definition of a built-in function (len)
 {"jsonrpc":"2.0","id":21,"method":"textDocument/definition","params":{"textDocument":{"uri":"@ROOT@/main.plum"},"position":{"line":32,"character":5}}}
 # Editing the open import checks the importer again.
 {"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT@/other.plum","version":2},"contentChanges":[{"text":"branch helper(n: str) -> int => 0\n"}]}}
