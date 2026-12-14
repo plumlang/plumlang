@@ -172,7 +172,7 @@ static inline void fuzz_driver(const char *driver, const uint8_t *data, size_t s
         plum_modules_print_diags(&modules, stderr, false);
         abort(); /* the driver itself is wrong */
     }
-    PlumCompileModule list[8];
+    PlumCompileModule list[8] = {0};
     if (modules.count > sizeof list / sizeof list[0]) {
         abort();
     }
