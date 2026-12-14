@@ -1,0 +1,4 @@
+seed text
+
+# An error that nothing catches stops the program.
+drop(text.wrap("a few words", 0))

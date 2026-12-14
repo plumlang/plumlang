@@ -1,0 +1,2 @@
+tests/lang/stdlib/error_text.plum:4: ValueError: text.wrap: the width is 0; it must be at least 1
+  in <main>, line 4

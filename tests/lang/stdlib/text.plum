@@ -1,0 +1,36 @@
+# text: wrapping, indenting, truncating, widths and case.
+seed text
+drop(text.wrap("The quick brown fox jumps over the lazy dog", 10))
+drop(text.wrap("a\n\nlong   words  here\n", 5), text.wrap("", 5), text.wrap("supercalifragilistic", 6))
+drop(text.wrap("你好世界你好世界 漢字", 6))
+drop(text.indent("a\n\n  b\n", "> "))
+drop(text.dedent("    def f():\n        return 1\n\n    x\n"))
+drop(text.dedent("\ta\n\t\tb"), text.dedent("  a\n b"), text.dedent(""))
+drop(text.truncate("Hello, world", 8), text.truncate("Hello", 8), text.truncate("Hello, world", 8, "..."))
+drop(text.truncate("你好世界", 5), text.truncate("e\u{301}e\u{301}e\u{301}", 2), text.truncate("abc", 0, ""))
+drop(text.width("abc"), text.width("你好"), text.width("e\u{301}"), text.width("😀"), text.width(""))
+for s in ["parseHTTPRequest", "parse_http_request", "Hello World", "  hello--world__x ", "version2Beta", "XMLHttpRequest2", "ÉcoleNormale", "привет_мир", "a", "", "__", "getID"] {
+    drop(text.snake_case(s), text.kebab_case(s), text.camel_case(s), text.pascal_case(s), text.title_case(s))
+}
+drop(text.wrap("one two", 1), text.wrap("   ", 3), text.wrap("a\r\nb", 3), text.wrap("x 😀😀😀", 4))
+drop(text.indent("", "> "), text.indent("a", ""), text.indent("a\r\nb", "- "))
+drop(text.truncate("", 0), text.truncate("abc", 3), text.truncate("abcd", 3), text.truncate("ab😀", 3))
+
+# errors
+for w in [0, -1] {
+    try {
+        drop(text.wrap("abc", w))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+try {
+    drop(text.truncate("abc", -1))
+} catch e: ValueError {
+    drop(e.message)
+}
+try {
+    drop(text.truncate("abcdef", 2, "..."))
+} catch e: ValueError {
+    drop(e.message)
+}
