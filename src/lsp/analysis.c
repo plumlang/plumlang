@@ -1695,6 +1695,489 @@ void plum_lsp_definition(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t off
 }
 
 /* ------------------------------------------------------------------ */
+/* Call hierarchy                                                      */
+/* ------------------------------------------------------------------ */
+
+static void branch_label(const PlumModule *m, const PlumBranch *b, const char *name, Buf *out);
+
+/* A function or method declared in a file: what a call hierarchy shows. */
+typedef struct Callable {
+    const PlumBranch *b;
+    const PlumStmt *owner; /* a method's tree or trait; NULL for a function */
+    size_t start, end;     /* its name */
+} Callable;
+
+/* A call, and the name it calls by: `f` in f(x), `m` in a.m(x). */
+typedef struct CallSite {
+    const PlumExpr *call;
+    size_t start, end;
+} CallSite;
+
+/* The functions and methods a file declares (nested ones too), and its
+ * calls, in the order they are written. */
+typedef struct Calls {
+    const PlumLspAnalysis *a;
+    PLUM_ARRAY(Callable) callables;
+    PLUM_ARRAY(CallSite) sites;
+} Calls;
+
+/* Where the name a call calls by is: false for a call of anything else,
+ * like f(x)(y). */
+static bool callee_name(const PlumModule *m, const PlumExpr *call, size_t *start, size_t *end) {
+    const PlumExpr *c = call->as.call.callee;
+    if (c != NULL && c->kind == PLUM_EXPR_NAME && c->as.name != NULL) {
+        /* `shapes.area` became a name: the name is at its end */
+        size_t e = span_end(c->span, m->len);
+        size_t n = strlen(c->as.name);
+        if (e < n || e - n < c->span.offset) {
+            return false;
+        }
+        *start = e - n;
+        *end = e;
+        return true;
+    }
+    if (c != NULL && c->kind == PLUM_EXPR_FIELD && c->as.field.name != NULL) {
+        const PlumExpr *obj = c->as.field.object;
+        size_t from = obj != NULL ? span_end(obj->span, m->len) : c->span.offset;
+        long at = find_word(m->text, m->len, from, span_end(c->span, m->len), c->as.field.name);
+        if (at < 0) {
+            return false;
+        }
+        *start = (size_t)at;
+        *end = (size_t)at + strlen(c->as.field.name);
+        return true;
+    }
+    return false;
+}
+
+/* The declaration a call calls, as references see it. */
+static PlaceKind callee_place(const PlumLspAnalysis *a, const PlumExpr *call, Place *out) {
+    const PlumExpr *c = call->as.call.callee;
+    if (c == NULL) {
+        return PLACE_NONE;
+    }
+    if (c->kind == PLUM_EXPR_NAME) {
+        return symbol_place(a, c->symbol, out);
+    }
+    if (c->kind == PLUM_EXPR_FIELD) {
+        return member_place(a, c, out);
+    }
+    return PLACE_NONE;
+}
+
+static void calls_visit(Walk *w, const Occ *o) {
+    Calls *c = w->ctx;
+    if (o->kind == OCC_METHOD_DECL) {
+        Callable k = {o->item, o->stmt, o->start, o->end};
+        plum_array_push(&c->callables, k);
+    } else if (o->kind == OCC_SYMBOL && o->symbol != NULL && o->symbol->kind == PLUM_SYM_FUNC &&
+               o->symbol->decl != NULL && o->symbol->decl->kind == PLUM_STMT_BRANCH &&
+               module_of(c->a, o->symbol->decl, w->m) == w->m) {
+        /* a function's own name, where it is declared, rather than a use */
+        const PlumStmt *d = o->symbol->decl;
+        long at = find_word(w->m->text, w->m->len, d->span.offset, span_end(d->span, w->m->len),
+                            o->symbol->name);
+        if (at == (long)o->start) {
+            Callable k = {&d->as.branch, NULL, o->start, o->end};
+            plum_array_push(&c->callables, k);
+        }
+    } else if (o->kind == OCC_EXPR && o->expr->kind == PLUM_EXPR_CALL) {
+        CallSite site = {o->expr, 0, 0};
+        if (callee_name(w->m, o->expr, &site.start, &site.end)) {
+            plum_array_push(&c->sites, site);
+        }
+    }
+}
+
+static void gather_calls(const PlumLspAnalysis *a, const PlumModule *m, Calls *out) {
+    memset(out, 0, sizeof *out);
+    out->a = a;
+    Walk w = {m, calls_visit, out, 0};
+    for (size_t i = 0; i < m->program.count; i++) {
+        walk_stmt(&w, m->program.stmts[i]);
+    }
+}
+
+static void calls_free(Calls *c) {
+    plum_array_free(&c->callables);
+    plum_array_free(&c->sites);
+}
+
+/* The callable whose name starts at `start`, or NULL. */
+static const Callable *callable_named_at(const Calls *c, size_t start) {
+    for (size_t i = 0; i < c->callables.len; i++) {
+        if (c->callables.items[i].start == start) {
+            return &c->callables.items[i];
+        }
+    }
+    return NULL;
+}
+
+/* The innermost function or method whose text has `offset`; NULL for the
+ * file's top level. */
+static const Callable *enclosing_callable(const Calls *c, const PlumModule *m, size_t offset) {
+    const Callable *best = NULL;
+    for (size_t i = 0; i < c->callables.len; i++) {
+        const PlumSpan span = c->callables.items[i].b->span;
+        size_t end = span_end(span, m->len);
+        if (span.offset <= offset && offset < end &&
+            (best == NULL ||
+             end - span.offset < span_end(best->b->span, m->len) - best->b->span.offset)) {
+            best = &c->callables.items[i];
+        }
+    }
+    return best;
+}
+
+/* A CallHierarchyItem for a function or method of `m`, whose URI is `uri`. */
+static void write_call_item(PlumJsonWriter *w, const PlumModule *m, const Callable *k,
+                            const char *uri) {
+    Buf detail = {0};
+    if (k->owner != NULL && k->owner->as.tree.name != NULL) {
+        buf_str(&detail, k->owner->as.tree.name);
+        buf_str(&detail, ".");
+    }
+    branch_label(m, k->b, NULL, &detail);
+    plum_jw_object(w);
+    plum_jw_key(w, "name");
+    plum_jw_string(w, k->b->name);
+    plum_jw_key(w, "kind");
+    plum_jw_int(w, k->owner != NULL ? 6 : 12); /* SymbolKind Method, Function */
+    plum_jw_key(w, "detail");
+    plum_jw_string(w, buf_text(&detail));
+    plum_jw_key(w, "uri");
+    plum_jw_string(w, uri);
+    plum_jw_key(w, "range");
+    write_module_range(w, m, k->b->span.offset, span_end(k->b->span, m->len));
+    plum_jw_key(w, "selectionRange");
+    write_module_range(w, m, k->start, k->end);
+    plum_jw_object_end(w);
+    plum_array_free(&detail);
+}
+
+/* A CallHierarchyItem for a file's top level, which calls too. */
+static void write_file_item(PlumJsonWriter *w, const PlumModule *m, const char *uri) {
+    const char *slash = strrchr(m->path, '/');
+    plum_jw_object(w);
+    plum_jw_key(w, "name");
+    plum_jw_string(w, slash != NULL ? slash + 1 : m->path);
+    plum_jw_key(w, "kind");
+    plum_jw_int(w, 1); /* SymbolKind File */
+    plum_jw_key(w, "uri");
+    plum_jw_string(w, uri);
+    plum_jw_key(w, "range");
+    write_module_range(w, m, 0, m->len);
+    plum_jw_key(w, "selectionRange");
+    write_module_range(w, m, 0, 0);
+    plum_jw_object_end(w);
+}
+
+void plum_lsp_prepare_call_hierarchy(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t offset,
+                                     const PlumLspNamer *namer) {
+    Finder f = find_at(a->main, offset);
+    Place p;
+    if (!f.has_name || occ_place(a, a->main, &f.name, &p) != PLACE_OK) {
+        plum_jw_null(w);
+        return;
+    }
+    Calls c;
+    gather_calls(a, p.m, &c);
+    const Callable *k = callable_named_at(&c, p.start);
+    char *uri = k != NULL ? namer->uri(namer->ctx, p.m->path) : NULL;
+    if (uri == NULL) {
+        plum_jw_null(w); /* not a function or method, or one of the standard library */
+    } else {
+        plum_jw_array(w);
+        write_call_item(w, p.m, k, uri);
+        plum_jw_array_end(w);
+    }
+    plum_free(uri);
+    calls_free(&c);
+}
+
+static void write_ranges(PlumJsonWriter *w, const PlumModule *m, const PlumLspRanges *r) {
+    PlumLspLines lines;
+    plum_lsp_lines_init(&lines, m->text, m->len);
+    plum_jw_array(w);
+    for (size_t i = 0; i < r->len; i++) {
+        write_range(w, &lines, r->items[i].start, r->items[i].end);
+    }
+    plum_jw_array_end(w);
+    plum_lsp_lines_free(&lines);
+}
+
+void plum_lsp_incoming_calls(PlumJsonWriter *w, const PlumLspAnalysis *a, const PlumLspTarget *t,
+                             const PlumLspNamer *namer) {
+    const PlumModule *m = a->main;
+    char *uri = t->name != NULL ? namer->uri(namer->ctx, m->path) : NULL;
+    if (uri == NULL) {
+        return;
+    }
+    Calls c;
+    gather_calls(a, m, &c);
+    size_t n = strlen(t->name);
+    /* the calls of `t`, by the function or method they are in; the file's
+     * top level last */
+    for (size_t g = 0; g <= c.callables.len; g++) {
+        const Callable *from = g < c.callables.len ? &c.callables.items[g] : NULL;
+        PlumLspRanges ranges = {0};
+        for (size_t i = 0; i < c.sites.len; i++) {
+            const CallSite *site = &c.sites.items[i];
+            Place p;
+            if (site->end - site->start != n || memcmp(m->text + site->start, t->name, n) != 0 ||
+                enclosing_callable(&c, m, site->start) != from ||
+                callee_place(a, site->call, &p) != PLACE_OK || p.start != t->start ||
+                !plum_lsp_same_path(p.m->path, t->path)) {
+                continue;
+            }
+            PlumLspRange r = {site->start, site->end};
+            plum_array_push(&ranges, r);
+        }
+        if (ranges.len > 0) {
+            plum_jw_object(w);
+            plum_jw_key(w, "from");
+            if (from != NULL) {
+                write_call_item(w, m, from, uri);
+            } else {
+                write_file_item(w, m, uri);
+            }
+            plum_jw_key(w, "fromRanges");
+            write_ranges(w, m, &ranges);
+            plum_jw_object_end(w);
+        }
+        plum_array_free(&ranges);
+    }
+    calls_free(&c);
+    plum_free(uri);
+}
+
+/* A function or method an outgoing call goes to, and where it is called. */
+typedef struct Callee {
+    const PlumModule *m;
+    Callable k;
+    PlumLspRanges ranges;
+} Callee;
+
+void plum_lsp_outgoing_calls(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t offset, bool file,
+                             const PlumLspNamer *namer) {
+    const PlumModule *m = a->main;
+    Calls c;
+    gather_calls(a, m, &c);
+    const Callable *self = file ? NULL : callable_named_at(&c, offset);
+    PLUM_ARRAY(Callee) callees = {0};
+    for (size_t i = 0; (file || self != NULL) && i < c.sites.len; i++) {
+        const CallSite *site = &c.sites.items[i];
+        Place p;
+        if (enclosing_callable(&c, m, site->start) != self ||
+            callee_place(a, site->call, &p) != PLACE_OK) {
+            continue;
+        }
+        Callee *to = NULL;
+        for (size_t k = 0; k < callees.len && to == NULL; k++) {
+            if (callees.items[k].m == p.m && callees.items[k].k.start == p.start) {
+                to = &callees.items[k];
+            }
+        }
+        if (to == NULL) {
+            Calls there;
+            const Calls *in = &c;
+            if (p.m != m) {
+                gather_calls(a, p.m, &there);
+                in = &there;
+            }
+            const Callable *k = callable_named_at(in, p.start);
+            if (k != NULL) { /* a function or method, not a tree or a case */
+                Callee callee = {p.m, *k, {0}};
+                plum_array_push(&callees, callee);
+                to = &callees.items[callees.len - 1];
+            }
+            if (p.m != m) {
+                calls_free(&there);
+            }
+        }
+        if (to != NULL) {
+            PlumLspRange r = {site->start, site->end};
+            plum_array_push(&to->ranges, r);
+        }
+    }
+    plum_jw_array(w);
+    for (size_t k = 0; k < callees.len; k++) {
+        Callee *to = &callees.items[k];
+        char *uri = namer->uri(namer->ctx, to->m->path);
+        if (uri != NULL) {
+            plum_jw_object(w);
+            plum_jw_key(w, "to");
+            write_call_item(w, to->m, &to->k, uri);
+            plum_jw_key(w, "fromRanges");
+            write_ranges(w, m, &to->ranges);
+            plum_jw_object_end(w);
+        }
+        plum_free(uri);
+        plum_array_free(&to->ranges);
+    }
+    plum_jw_array_end(w);
+    plum_array_free(&callees);
+    calls_free(&c);
+}
+
+/* ------------------------------------------------------------------ */
+/* Type definition                                                     */
+/* ------------------------------------------------------------------ */
+
+#define TYPE_DECLS 8
+
+typedef struct TypeDecls {
+    const PlumSymbol *items[TYPE_DECLS];
+    size_t count;
+} TypeDecls;
+
+/* A tree, trait or kind declared in a file (not a built-in error). */
+static void add_type_decl(TypeDecls *out, const PlumSymbol *sym) {
+    if (sym == NULL || sym->decl == NULL || sym->span.line == 0 ||
+        (sym->kind != PLUM_SYM_TREE && sym->kind != PLUM_SYM_TRAIT && sym->kind != PLUM_SYM_KIND)) {
+        return;
+    }
+    for (size_t i = 0; i < out->count; i++) {
+        if (out->items[i] == sym) {
+            return;
+        }
+    }
+    if (out->count < TYPE_DECLS) {
+        out->items[out->count++] = sym;
+    }
+}
+
+/* The trees, traits and kinds in a checked type: `Box?`, `list[Box]`,
+ * `map[str, Box]` and `(Box, Light)` name them; a function's, its result. */
+static void ty_decls(const PlumTy *t, TypeDecls *out, int depth) {
+    if (t == NULL || depth > 16) {
+        return;
+    }
+    switch (t->kind) {
+    case PLUM_TY_TREE:
+    case PLUM_TY_TRAIT:
+    case PLUM_TY_KIND:
+        add_type_decl(out, t->as.decl);
+        break;
+    case PLUM_TY_LIST:
+    case PLUM_TY_SET:
+    case PLUM_TY_OPTIONAL:
+    case PLUM_TY_TASK:
+    case PLUM_TY_CHANNEL:
+        ty_decls(t->as.elem, out, depth + 1);
+        break;
+    case PLUM_TY_MAP:
+        ty_decls(t->as.map.key, out, depth + 1);
+        ty_decls(t->as.map.value, out, depth + 1);
+        break;
+    case PLUM_TY_TUPLE:
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            ty_decls(t->as.tuple.items[i], out, depth + 1);
+        }
+        break;
+    case PLUM_TY_FUNC:
+        ty_decls(t->as.func.result, out, depth + 1);
+        break;
+    default:
+        break;
+    }
+}
+
+/* The same for a type as written: a field's, a parameter's, a result's. */
+static void type_decls(const PlumType *t, TypeDecls *out, int depth) {
+    if (t == NULL || depth > 16) {
+        return;
+    }
+    switch (t->kind) {
+    case PLUM_TYPE_NAME:
+        add_type_decl(out, t->as.name.symbol);
+        for (size_t i = 0; i < t->as.name.arg_count; i++) {
+            type_decls(t->as.name.args[i], out, depth + 1);
+        }
+        break;
+    case PLUM_TYPE_OPTIONAL:
+        type_decls(t->as.optional, out, depth + 1);
+        break;
+    case PLUM_TYPE_FUNC:
+        type_decls(t->as.func.result, out, depth + 1);
+        break;
+    case PLUM_TYPE_TUPLE:
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            type_decls(t->as.tuple.items[i], out, depth + 1);
+        }
+        break;
+    case PLUM_TYPE_ERROR:
+        break;
+    }
+}
+
+void plum_lsp_type_definition(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t offset,
+                              const PlumLspNamer *namer) {
+    Finder f = find_at(a->main, offset);
+    TypeDecls found = {{0}, 0};
+    if (f.has_name) {
+        const Occ *o = &f.name;
+        switch (o->kind) {
+        case OCC_SYMBOL:
+            if (o->symbol == NULL) {
+                break;
+            }
+            if (o->symbol->kind == PLUM_SYM_CASE) {
+                add_type_decl(&found, o->symbol->owner); /* a case: its kind */
+            } else if (o->symbol->kind == PLUM_SYM_TREE || o->symbol->kind == PLUM_SYM_TRAIT ||
+                       o->symbol->kind == PLUM_SYM_KIND) {
+                add_type_decl(&found, o->symbol); /* a type: itself */
+            } else {
+                ty_decls(o->symbol->ty, &found, 0);
+            }
+            break;
+        case OCC_MEMBER:
+            ty_decls(o->expr->ty, &found, 0);
+            break;
+        case OCC_FIELD_DECL:
+            type_decls(((const PlumField *)o->item)->type, &found, 0);
+            break;
+        case OCC_PARAM_DECL:
+            type_decls(((const PlumParam *)o->item)->type, &found, 0);
+            break;
+        case OCC_METHOD_DECL:
+            type_decls(((const PlumBranch *)o->item)->result, &found, 0);
+            break;
+        case OCC_ARG: {
+            const PlumExpr *value = ((const PlumArg *)o->item)->value;
+            ty_decls(value != NULL ? value->ty : NULL, &found, 0);
+            break;
+        }
+        default:
+            break;
+        }
+    } else if (f.has_expr) {
+        ty_decls(f.expr.expr->ty, &found, 0);
+    }
+    /* only what is declared in a file the editor can open */
+    TypeDecls shown = {{0}, 0};
+    for (size_t i = 0; i < found.count; i++) {
+        const PlumModule *m = module_of(a, found.items[i]->decl, a->main);
+        char *uri = namer->uri(namer->ctx, m->path);
+        if (uri != NULL) {
+            shown.items[shown.count++] = found.items[i];
+        }
+        plum_free(uri);
+    }
+    if (shown.count == 0) {
+        plum_jw_null(w);
+    } else if (shown.count == 1) {
+        symbol_location(w, a, shown.items[0], namer);
+    } else {
+        plum_jw_array(w);
+        for (size_t i = 0; i < shown.count; i++) {
+            symbol_location(w, a, shown.items[i], namer);
+        }
+        plum_jw_array_end(w);
+    }
+}
+
+/* ------------------------------------------------------------------ */
 /* References and rename                                               */
 /* ------------------------------------------------------------------ */
 

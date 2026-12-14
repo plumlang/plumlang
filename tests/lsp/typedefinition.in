@@ -1,0 +1,36 @@
+# Go to type definition: from names, members, fields, cases, functions and
+# expressions to the tree, trait or kind of their type, in this file or another.
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":"@ROOT@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+# pkg/main.plum is open in the editor only; pkg/tools.plum and pkg/garden/beds.plum are on disk
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum","languageId":"plum","version":1,"text":"seed ./garden/beds { Bed, make_bed, Soil }\n\ntree Planner {\n    beds: list[Bed]\n\n    branch add(plants: int) {\n        self.beds.push(make_bed(plants: plants))\n    }\n\n    branch total() -> float {\n        plant sum = 0.0\n        for b in self.beds {\n            sum += b.area()\n        }\n        return sum\n    }\n}\n\nbranch plan(n: int) -> Planner {\n    plant p = Planner([])\n    for i in 0..n {\n        p.add(i + 1)\n    }\n    branch report() {\n        drop(p.total())\n    }\n    report()\n    return p\n}\n\nplant pair = (make_bed(plants: 1), Soil.Clay)\ndrop(plan(3).total(), make_bed(plants: 2).area(), pair)\n"}}}
+# p: Planner
+{"jsonrpc":"2.0","id":2,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":19,"character":10}}}
+# b, a loop name: Bed, in garden/beds.plum
+{"jsonrpc":"2.0","id":3,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":11,"character":12}}}
+# self.beds, a list[Bed]: Bed
+{"jsonrpc":"2.0","id":4,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":6,"character":14}}}
+# the field beds as declared: Bed
+{"jsonrpc":"2.0","id":5,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":3,"character":5}}}
+# self: Planner
+{"jsonrpc":"2.0","id":6,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":6,"character":9}}}
+# make_bed, a function: its result, Bed
+{"jsonrpc":"2.0","id":7,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":31,"character":23}}}
+# a keyword argument: its value's type, int: none
+{"jsonrpc":"2.0","id":8,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":6,"character":33}}}
+# pair, a (Bed, Soil): both
+{"jsonrpc":"2.0","id":9,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":30,"character":7}}}
+# a case: its kind
+{"jsonrpc":"2.0","id":10,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":30,"character":41}}}
+# a type's name: the type
+{"jsonrpc":"2.0","id":11,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":18,"character":24}}}
+# plan, at its declaration: its result, Planner
+{"jsonrpc":"2.0","id":12,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":18,"character":8}}}
+# sum, a float: none
+{"jsonrpc":"2.0","id":13,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":10,"character":15}}}
+# a keyword: none
+{"jsonrpc":"2.0","id":14,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"},"position":{"line":0,"character":1}}}
+# no position
+{"jsonrpc":"2.0","id":15,"method":"textDocument/typeDefinition","params":{"textDocument":{"uri":"@ROOT@/pkg/main.plum"}}}
+{"jsonrpc":"2.0","id":16,"method":"shutdown"}
+{"jsonrpc":"2.0","method":"exit"}

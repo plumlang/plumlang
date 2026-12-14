@@ -58,6 +58,12 @@ void plum_lsp_write_diagnostics(PlumJsonWriter *w, const PlumModule *m);
 void plum_lsp_hover(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t offset);
 void plum_lsp_definition(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t offset,
                          const PlumLspNamer *namer);
+/* Go to type definition: the tree, trait or kind of the type of what is
+ * at `offset` (a Location, or Location[] for `(Box, Light)`; null when
+ * it is none of those). A type's own name goes to itself, a case to its
+ * kind, a function to its result's type. */
+void plum_lsp_type_definition(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t offset,
+                              const PlumLspNamer *namer);
 void plum_lsp_document_symbols(PlumJsonWriter *w, const PlumLspAnalysis *a);
 /*
  * What references and rename are about: a declaration, named by the file
@@ -78,6 +84,27 @@ typedef struct PlumLspTarget {
  * reason in t->no_rename. */
 bool plum_lsp_target(const PlumLspAnalysis *a, size_t offset, PlumLspTarget *t);
 void plum_lsp_target_free(PlumLspTarget *t);
+
+/*
+ * The call hierarchy: functions and methods (nested functions too), and
+ * the calls between them. A call at a file's top level comes from an
+ * item of kind File for the file.
+ *
+ * prepare: the CallHierarchyItem[] for the function or method at
+ * `offset`, or null. incoming: a CallHierarchyIncomingCall for each
+ * function or method of the analysis's own file that calls `t` (a target
+ * from plum_lsp_target), and one for its top level, written into an
+ * array the caller has opened, so that the calls of every file of the
+ * package go into one answer. outgoing: the CallHierarchyOutgoingCall[]
+ * of the function or method whose name is at `offset` in the analysis's
+ * own file, or, with `file`, of its top level.
+ */
+void plum_lsp_prepare_call_hierarchy(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t offset,
+                                     const PlumLspNamer *namer);
+void plum_lsp_incoming_calls(PlumJsonWriter *w, const PlumLspAnalysis *a, const PlumLspTarget *t,
+                             const PlumLspNamer *namer);
+void plum_lsp_outgoing_calls(PlumJsonWriter *w, const PlumLspAnalysis *a, size_t offset, bool file,
+                             const PlumLspNamer *namer);
 
 typedef struct PlumLspRange {
     size_t start, end; /* bytes */
