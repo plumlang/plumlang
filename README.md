@@ -168,6 +168,7 @@ next is staged in milestones, each a set of issues with a "done when":
 | [2.3: Fast VM](https://github.com/plumlang/plumlang/milestone/8) | Typed opcodes, fixed field offsets, cheaper calls: at least 5x Python |
 | [2.4: Language polish](https://github.com/plumlang/plumlang/milestone/11) | `throw` as an expression, tuples, ranges that count down, raw strings, list helpers, clearer errors |
 | [2.5: Batteries](https://github.com/plumlang/plumlang/milestone/9) | `regex`, `datetime`, `process`, `crypto` and twenty more modules, a C FFI, Orchard 1.0, `plum doc` |
+| [2.6: Embedding and trust](https://github.com/plumlang/plumlang/milestone/12) | The embedding API (libplum), stdlib reference pages from `plum doc`, a stability policy and RFC process, Chocolatey, OpenSSF badges, OSS-Fuzz, a chat server |
 | [3.0: Native and ready](https://github.com/plumlang/plumlang/milestone/10) | A native compiler, multicore tasks, a debugger and profiler, a frozen spec |
 
 [#137](https://github.com/plumlang/plumlang/issues/137) is the checklist for

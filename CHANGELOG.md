@@ -14,7 +14,7 @@ Format for a new entry:
 
 ---
 
-## v2.5.0 — 2026-12-15
+## v2.5.0 — 2026-12-14
 
 Plumlang 2.5.0 is the batteries release. It adds 24 standard modules, so
 everyday programs need no packages: `regex`, `datetime`, `decimal`,
