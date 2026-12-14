@@ -379,7 +379,7 @@ ffi-shapes:
 	@sh tools/ffi-shapes.sh > src/stdlib/ffi_shapes.c
 	@echo "src/stdlib/ffi_shapes.c updated"
 
-# Regenerate the reference tables in docs/stdlib from the modules themselves.
+# Regenerate the reference tables in docs/stdlib with plum doc --stdlib --format table.
 stdlib-doc: all
 	@sh tools/stdlib-docs.sh $(PLUM)
 

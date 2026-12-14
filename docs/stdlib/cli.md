@@ -141,24 +141,34 @@ if plant sub = args.sub {
 
 ## Reference
 
+<!-- reference:begin -->
 | Name | Signature | What it does |
 |---|---|---|
-| `App` | `App(name: str, about: str = "", version: str = "")` | a program, or a subcommand, and what it takes |
-| `App.flag` | `flag(name: str, help: str = "", short: str = "") -> App` | a switch, given or not |
-| `App.option` | `option(name: str, help: str = "", short: str = "", default: str? = none, required: bool = bad, many: bool = bad) -> App` | a named value |
-| `App.positional` | `positional(name: str, help: str = "", required: bool = good, default: str? = none) -> App` | the next argument that isn't an option |
-| `App.rest` | `rest(name: str, help: str = "") -> App` | every argument left over |
-| `App.command` | `command(name: str, about: str = "") -> App` | a subcommand, to declare its own arguments on |
-| `App.parse` | `parse(argv: list[str]) -> Args` | the arguments; prints help or the version, or a mistake, and exits |
-| `App.try_parse` | `try_parse(argv: list[str]) -> Args` | the arguments; a mistake throws a `UsageError` |
-| `App.usage` | `usage() -> str` | the usage line |
-| `App.help` | `help() -> str` | the text `--help` prints |
-| `Args.flag` | `flag(name: str) -> bool` | was the flag given? |
-| `Args.get` | `get(name: str) -> str?` | the value, its default, or none |
-| `Args.str` | `str(name: str) -> str` | the value, which must be there |
-| `Args.int` | `int(name: str) -> int` | the value as an int |
-| `Args.float` | `float(name: str) -> float` | the value as a float |
-| `Args.list` | `list(name: str) -> list[str]` | every value of a `many` option or the rest |
-| `Args.command` | `command: str?` | the subcommand given |
-| `Args.sub` | `sub: Args?` | the subcommand's arguments |
-| `UsageError` | `UsageError : Error` | a mistake in the arguments: `message`, `hint`, `usage`, `program` |
+| `UsageError` | `tree UsageError : Error` | A mistake in the arguments a program was given. `hint` suggests a fix ("did you mean '--name'?") and `usage` is the usage line of the command it happened in. |
+| `UsageError.hint` | `UsageError.hint: str = ""` | A suggested fix, like "did you mean '--name'?", or "". |
+| `UsageError.usage` | `UsageError.usage: str = ""` | The usage line of the command the mistake was made in. |
+| `UsageError.program` | `UsageError.program: str = ""` | The program's name, as messages start with it. |
+| `Args` | `tree Args` | The arguments as parsed, read by name. |
+| `Args.command` | `Args.command: str? = none` | The subcommand given, if the program has them. |
+| `Args.sub` | `Args.sub: Args? = none` | Its arguments. |
+| `Args.flag` | `Args.flag(name: str) -> bool` | Was the flag given? |
+| `Args.get` | `Args.get(name: str) -> str?` | The value of an option or positional: the last one given, else its default, else none. |
+| `Args.str` | `Args.str(name: str) -> str` | The value, which must be there: given, or a default. |
+| `Args.int` | `Args.int(name: str) -> int` | The value as an int; text that isn't one is a mistake in the arguments. |
+| `Args.float` | `Args.float(name: str) -> float` | The value as a float; text that isn't one is a mistake in the arguments. |
+| `Args.list` | `Args.list(name: str) -> list[str]` | Every value of a `many` option or of the rest, in order. |
+| `Args.to_str` | `Args.to_str() -> str` | The arguments given, by name: `Args(loud, name=["ada"])`. |
+| `App` | `tree App` | A program, or one of its subcommands, and what it takes. |
+| `App.name` | `App.name: str` | The program's name, or the subcommand's. |
+| `App.about` | `App.about: str = ""` | What it does, in a line, for `--help`. |
+| `App.version` | `App.version: str = ""` | What `--version` prints; with none, there is no `--version`. |
+| `App.flag` | `App.flag(name: str, help: str = "", short: str = "") -> App` | A switch that is given or not: --name, or -s with a short name. |
+| `App.option` | `App.option(name: str, help: str = "", short: str = "", default: str? = none, required: bool = bad, many: bool = bad) -> App` | A named value: --name VALUE, --name=VALUE, -s VALUE or -sVALUE. With many, every value given is kept (list()); else the last one is. |
+| `App.positional` | `App.positional(name: str, help: str = "", required: bool = good, default: str? = none) -> App` | The next argument that isn't an option. A required one can't follow an optional one. |
+| `App.rest` | `App.rest(name: str, help: str = "") -> App` | Every argument left over after the positionals (list()). |
+| `App.command` | `App.command(name: str, about: str = "") -> App` | A subcommand, git style: `notes add TEXT`. Give it flags and options of its own; its arguments are args.sub, and its name args.command. |
+| `App.parse` | `App.parse(argv: list[str]) -> Args` | Parse the arguments (os.args()). --help and --version print and exit with 0; a mistake prints why and the usage on standard error and exits with 2. |
+| `App.try_parse` | `App.try_parse(argv: list[str]) -> Args` | Parse the arguments, throwing a UsageError for a mistake. --help and --version are flags like any other: args.flag("help"). |
+| `App.usage` | `App.usage() -> str` | The usage line: `Usage: greet [options] <name> [files...]`. |
+| `App.help` | `App.help() -> str` | The text --help prints. |
+<!-- reference:end -->

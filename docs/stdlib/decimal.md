@@ -123,10 +123,14 @@ WebAssembly build.
 <!-- reference:begin -->
 | Name | Signature | What it does |
 |---|---|---|
-| `DIVISION_DIGITS` | `DIVISION_DIGITS: int` | the significant digits a / b keeps, as Python's decimal does by default |
-| `Rounding` | `kind Rounding { HalfEven, HalfUp, Down, Up }` | how to round away digits: to the nearest (a tie to the even digit, or away from zero), toward zero, or away from zero |
-| `Decimal` | `tree Decimal` | an exact decimal number: Decimal("12.30") |
-| `Decimal` | `Decimal(text: str)` | a sign, digits with an optional point (`_` between digits), and an optional exponent: "12.30", "-0.5", "1e3" |
+| `DIVISION_DIGITS` | `DIVISION_DIGITS: int = 28` | the significant digits a / b keeps, as Python's decimal does by default |
+| `Rounding` | `kind Rounding` | how to round away digits: to the nearest (a tie to the even digit, or away from zero), toward zero, or away from zero |
+| `Rounding.HalfEven` | `Rounding.HalfEven` | To the nearest; a tie to the even digit: 2.5 to 2, 3.5 to 4 (banker's rounding). |
+| `Rounding.HalfUp` | `Rounding.HalfUp` | To the nearest; a tie away from zero: 2.5 to 3, -2.5 to -3. |
+| `Rounding.Down` | `Rounding.Down` | Toward zero: 2.99 to 2, -2.99 to -2. |
+| `Rounding.Up` | `Rounding.Up` | Away from zero: 2.01 to 3, -2.01 to -3. |
+| `Decimal` | `tree Decimal` | An exact decimal number: Decimal("12.30"). |
+| `Decimal.init` | `Decimal(text: str)` | a sign, digits with an optional point (`_` between digits), and an optional exponent: "12.30", "-0.5", "1e3" |
 | `Decimal.plus` | `Decimal.plus(other: Decimal) -> Decimal` | a + b, exact, with the places of the one with more |
 | `Decimal.minus` | `Decimal.minus(other: Decimal) -> Decimal` | a - b, exact |
 | `Decimal.times` | `Decimal.times(other: Decimal) -> Decimal` | a * b, exact, with the places of both added up |

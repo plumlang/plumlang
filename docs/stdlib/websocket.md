@@ -190,34 +190,34 @@ there, as `net` does.
 <!-- reference:begin -->
 | Name | Signature | What it does |
 |---|---|---|
-| `MAX_MESSAGE` | `MAX_MESSAGE: int` | the largest message receive() takes, by default: 16 MB |
-| `MAX_FRAME` | `MAX_FRAME: int` | the largest frame receive() takes, by default: 16 MB |
-| `CLOSE_SECONDS` | `CLOSE_SECONDS: float` | how long close() waits for the other side's Close, in seconds |
-| `ProtocolError` | `tree ProtocolError` | the other side broke the protocol: the connection is closed, with `code` |
-| `ProtocolError.code` | `ProtocolError.code: int` |  |
-| `Message` | `tree Message` | the message receive() gives: text (UTF-8), or bytes when `binary` |
-| `Message.data` | `Message.data: str` |  |
-| `Message.binary` | `Message.binary: bool` |  |
-| `Message.to_str` | `Message.to_str() -> str` |  |
-| `accept_key` | `accept_key(key: str) -> str` | the Sec-WebSocket-Accept answer to a Sec-WebSocket-Key |
-| `WebSocket` | `tree WebSocket` | one WebSocket connection, a client's or a server's |
-| `WebSocket.conn` | `WebSocket.conn: Connection` |  |
-| `WebSocket.server` | `WebSocket.server: bool` |  |
-| `WebSocket.max_message` | `WebSocket.max_message: int` |  |
-| `WebSocket.max_frame` | `WebSocket.max_frame: int` |  |
-| `WebSocket.request` | `WebSocket.request: http.Request?` |  |
-| `WebSocket.protocol` | `WebSocket.protocol: str` |  |
-| `WebSocket.close_code` | `WebSocket.close_code: int?` |  |
-| `WebSocket.close_reason` | `WebSocket.close_reason: str` |  |
-| `WebSocket.send` | `WebSocket.send(text: str)` | send a text message (UTF-8; a ValueError otherwise) |
-| `WebSocket.send_bytes` | `WebSocket.send_bytes(data: str)` | send a binary message |
-| `WebSocket.ping` | `WebSocket.ping(data: str = "")` | send a ping (at most 125 bytes); the other side answers with a pong, which receive() takes in passing |
-| `WebSocket.receive` | `WebSocket.receive(timeout: float = 0) -> Message?` | the next message, waiting for it (for at most `timeout` seconds, 0: no limit); none once the connection is closed |
-| `WebSocket.close` | `WebSocket.close(code: int = 1000, reason: str = "")` | close the connection: send a Close with the code (1000 to 1003, 1007 to 1014, or 3000 to 4999) and reason (at most 123 bytes), wait for the other side's Close (up to CLOSE_SECONDS), then close the socket |
-| `WebSocket.is_open` | `WebSocket.is_open() -> bool` | is the connection open: no Close sent or received, and not dropped? |
-| `WebSocket.remote` | `WebSocket.remote() -> str` | the other end, as "host:port" |
-| `WebSocket.to_str` | `WebSocket.to_str() -> str` |  |
-| `connect` | `connect(url: str, headers: map[str, str] = {:}, timeout: float = 30.0, verify: bool = good, ca_file: str = "", max_message: int = MAX_MESSAGE, max_frame: int = MAX_FRAME) -> WebSocket` | connect to a ws:// or wss:// URL and make the opening handshake |
-| `handler` | `handler(on_open: (WebSocket) -> none, max_message: int = MAX_MESSAGE, max_frame: int = MAX_FRAME, protocols: list[str] = []) -> (http.Request) -> http.Response` | the net.http handler for a WebSocket route: it makes the opening handshake and runs `on_open` with the connection, in the server's task for it; when on_open returns, the connection is closed (1000), and if it throws, closed with 1011 |
-| `accept` | `accept(req: http.Request, on_open: (WebSocket) -> none, max_message: int = MAX_MESSAGE, max_frame: int = MAX_FRAME, protocols: list[str] = []) -> http.Response` | the response to a handshake request: a 101 that hands the connection to on_open, or a 400 or 426 that says what is wrong |
+| `MAX_MESSAGE` | `MAX_MESSAGE: int = 16777216` | The largest message receive() takes, by default: 16 MB. |
+| `MAX_FRAME` | `MAX_FRAME: int = 16777216` | The largest frame receive() takes, by default: 16 MB. |
+| `CLOSE_SECONDS` | `CLOSE_SECONDS: float = 5.0` | How long close() waits for the other side's Close, in seconds. |
+| `ProtocolError` | `tree ProtocolError : NetError` | The other side broke the protocol: the connection is closed, with `code`. |
+| `ProtocolError.code` | `ProtocolError.code: int` | The close code the connection was closed with (1002 for a protocol error, 1009 for a message too big, ...). |
+| `Message` | `tree Message` | The message receive() gives: text (UTF-8), or bytes when `binary`. |
+| `Message.data` | `Message.data: str` | The message: text, or bytes when `binary`. |
+| `Message.binary` | `Message.binary: bool = bad` | Was it sent as a binary message? |
+| `Message.to_str` | `Message.to_str() -> str` | The text, or `<N bytes>` for a binary message. |
+| `accept_key` | `accept_key(key: str) -> str` | The Sec-WebSocket-Accept answer to a Sec-WebSocket-Key. |
+| `WebSocket` | `tree WebSocket` | One WebSocket connection, a client's or a server's. |
+| `WebSocket.conn` | `WebSocket.conn: Connection` | The connection underneath. |
+| `WebSocket.server` | `WebSocket.server: bool` | This end is the server. |
+| `WebSocket.max_message` | `WebSocket.max_message: int = MAX_MESSAGE` | The longest message receive() takes; a longer one closes the connection with 1009. |
+| `WebSocket.max_frame` | `WebSocket.max_frame: int = MAX_FRAME` | The longest frame receive() takes; a longer one closes the connection with 1009. |
+| `WebSocket.request` | `WebSocket.request: http.Request? = none` | On a server: the handshake request. |
+| `WebSocket.protocol` | `WebSocket.protocol: str = ""` | The subprotocol agreed, if any. |
+| `WebSocket.close_code` | `WebSocket.close_code: int? = none` | Once closed: the code (1005: none given; 1006: the connection dropped). |
+| `WebSocket.close_reason` | `WebSocket.close_reason: str = ""` | Once closed: the reason the other side gave, or "". |
+| `WebSocket.send` | `WebSocket.send(text: str)` | Send a text message (UTF-8; a ValueError otherwise). |
+| `WebSocket.send_bytes` | `WebSocket.send_bytes(data: str)` | Send a binary message. |
+| `WebSocket.ping` | `WebSocket.ping(data: str = "")` | Send a ping (at most 125 bytes); the other side answers with a pong, which receive() takes in passing. |
+| `WebSocket.receive` | `WebSocket.receive(timeout: float = 0) -> Message?` | The next message, waiting for it (for at most `timeout` seconds, 0: no limit); none once the connection is closed. Pings are answered and pongs skipped on the way. A ProtocolError if the other side breaks the protocol (the connection is then closed with its code). |
+| `WebSocket.close` | `WebSocket.close(code: int = 1000, reason: str = "")` | Close the connection: send a Close with the code (1000 to 1003, 1007 to 1014, or 3000 to 4999) and reason (at most 123 bytes), wait for the other side's Close (up to CLOSE_SECONDS), then close the socket. Messages that arrive meanwhile are dropped. Closing twice does nothing. |
+| `WebSocket.is_open` | `WebSocket.is_open() -> bool` | Is the connection open: no Close sent or received, and not dropped? |
+| `WebSocket.remote` | `WebSocket.remote() -> str` | The other end, as "host:port". |
+| `WebSocket.to_str` | `WebSocket.to_str() -> str` | `WebSocket(host:port)`, with the other end. |
+| `connect` | `connect(url: str, headers: map[str, str] = {:}, timeout: float = 30.0, verify: bool = good, ca_file: str = "", max_message: int = MAX_MESSAGE, max_frame: int = MAX_FRAME) -> WebSocket` | Connect to a ws:// or wss:// URL and make the opening handshake. A wss:// server's certificate is checked as http.get checks it. `headers` go with the handshake request (origin, cookies, sec-websocket-protocol to offer subprotocols); the handshake's own headers can't be set. |
+| `handler` | `handler(on_open: (WebSocket) -> none, max_message: int = MAX_MESSAGE, max_frame: int = MAX_FRAME, protocols: list[str] = []) -> (http.Request) -> http.Response` | The net.http handler for a WebSocket route: it makes the opening handshake and runs `on_open` with the connection, in the server's task for it; when on_open returns, the connection is closed (1000), and if it throws, closed with 1011. `protocols`: the subprotocols this server speaks, the client's first choice among them is agreed. |
+| `accept` | `accept(req: http.Request, on_open: (WebSocket) -> none, max_message: int = MAX_MESSAGE, max_frame: int = MAX_FRAME, protocols: list[str] = []) -> http.Response` | The response to a handshake request: a 101 that hands the connection to on_open, or a 400 or 426 that says what is wrong. |
 <!-- reference:end -->
