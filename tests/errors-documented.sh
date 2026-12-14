@@ -12,7 +12,10 @@ root="$here/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-grep -rhoE '"[EW][0-9]{4}"' --exclude=explain_text.c "$root/src" | tr -d '"' | sort -u >"$tmp/used"
+# find, not grep --exclude: BusyBox grep (the release's static Linux build)
+# has no --exclude, and explain_text.c quotes every code.
+find "$root/src" -type f ! -name explain_text.c -exec grep -hoE '"[EW][0-9]{4}"' {} + \
+    | tr -d '"' | sort -u >"$tmp/used"
 sed -n 's/^### \([EW][0-9]\{4\}\).*/\1/p' "$root/docs/errors.md" | sort -u >"$tmp/documented"
 grep -E '^### [EW][0-9]{4} \(retired\)' "$root/docs/errors.md" | sed 's/^### \([EW][0-9]*\).*/\1/' \
     | sort -u >"$tmp/retired"
