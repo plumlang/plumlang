@@ -680,6 +680,64 @@ static bool fused_locals(Compiler *c, PlumTokenKind tok, bool fl, const PlumExpr
 }
 
 /*
+ * The method (from_int or from_float) that makes an object of type `obj`
+ * of a number of type `num` beside it in an operator (spec 8.5), or NULL
+ * if obj isn't an object with one.
+ */
+static const PlumBranch *conversion(const PlumTy *obj, const PlumTy *num) {
+    const char *name = plum_conversion_method(num);
+    if (name == NULL || (!ty_is(obj, PLUM_TY_TREE) && !ty_is(obj, PLUM_TY_TRAIT))) {
+        return NULL;
+    }
+    const PlumBranch *m = method_decl(obj->as.decl, name, 0);
+    return m != NULL && m->ty != NULL && m->ty->as.func.param_count == 1 ? m : NULL;
+}
+
+/*
+ * left op right between an object and a number that the object's method
+ * `name` doesn't take itself, which the checker allowed because the
+ * object's tree has from_int or from_float (spec 8.5). Object on the left:
+ * obj.name(obj.from_int(n)). Number on the left: obj.from_int(n).name(obj),
+ * with n computed first. `left` is NULL when its value is already pushed.
+ * Emits nothing and returns false if this isn't such a case.
+ */
+static bool mixed_operator(Compiler *c, const char *name, const PlumExpr *left, const PlumTy *lty,
+                           const PlumExpr *right, uint32_t line) {
+    const PlumBranch *conv = conversion(lty, right->ty);
+    if (conv != NULL) {
+        if (left != NULL) {
+            compile_expr(c, left);
+        }
+        op(c, PLUM_OP_DUP, line);
+        compile_as(c, right, conv->ty->as.func.params[0].ty);
+        op2(c, PLUM_OP_INVOKE, method_id(c, conv->name), 1, line);
+        op2(c, PLUM_OP_INVOKE, method_id(c, name), 1, line);
+        return true;
+    }
+    conv = conversion(right->ty, lty);
+    if (conv == NULL) {
+        return false;
+    }
+    int saved = c->fs->next_slot;
+    uint16_t n = new_local(c, NULL, left != NULL ? left->span : right->span);
+    uint16_t o = new_local(c, NULL, right->span);
+    if (left != NULL) {
+        compile_expr(c, left);
+    }
+    op1(c, PLUM_OP_SET_LOCAL, n, line);
+    compile_expr(c, right);
+    op1(c, PLUM_OP_SET_LOCAL, o, line);
+    op1(c, PLUM_OP_GET_LOCAL, o, line);
+    op1(c, PLUM_OP_GET_LOCAL, n, line);
+    widen(c, lty, conv->ty->as.func.params[0].ty, line);
+    op2(c, PLUM_OP_INVOKE, method_id(c, conv->name), 1, line);
+    op1(c, PLUM_OP_GET_LOCAL, o, line);
+    op2(c, PLUM_OP_INVOKE, method_id(c, name), 1, line);
+    c->fs->next_slot = saved;
+    return true;
+}
+
+/*
  * left op right for arithmetic and bitwise operators (also compound
  * assignment): both operands are converted to the result's type as they
  * are computed. `left` is NULL when the left value is already pushed.
@@ -700,6 +758,9 @@ static void arithmetic(Compiler *c, PlumTokenKind tok, const PlumExpr *left, con
         compile_as(c, right, param);
         op2(c, PLUM_OP_INVOKE, method_id(c, name), 1, line);
         return;
+    }
+    if (name != NULL && mixed_operator(c, name, left, lty, right, line)) {
+        return; /* big + 1, 1 + big */
     }
     bool fl = tok == PLUM_TOK_SLASH || ty_is(lty, PLUM_TY_FLOAT) || ty_is(right->ty, PLUM_TY_FLOAT);
     if (left != NULL && !fl && fused_both(c, tok, left, right, line)) {
@@ -967,6 +1028,12 @@ static void compile_binary(Compiler *c, const PlumExpr *e) {
             }
             return;
         }
+        if (mixed_operator(c, "equals", l, l->ty, r, line)) {
+            if (!eq) { /* big == 1, 1 == big */
+                op(c, PLUM_OP_NOT, line);
+            }
+            return;
+        }
         if (optional_equals(c, l, r, line)) {
             if (!eq) {
                 op(c, PLUM_OP_NOT, line);
@@ -1007,6 +1074,11 @@ static void compile_binary(Compiler *c, const PlumExpr *e) {
             compile_as(c, r, param);
             op2(c, PLUM_OP_INVOKE, method_id(c, "compare"), 1, line);
             emit_const(c, plum_int(0), e->span);
+            op(c, compare_op(tok, 0), line);
+            return;
+        }
+        if (mixed_operator(c, "compare", l, l->ty, r, line)) {
+            emit_const(c, plum_int(0), e->span); /* big < 1, 1 < big */
             op(c, compare_op(tok, 0), line);
             return;
         }

@@ -1,0 +1,28 @@
+tree Plain {
+    v: int
+    branch plus(other: Plain) -> Plain => Plain(self.v + other.v)
+    branch times(k: int) -> Plain => Plain(self.v * k)
+    branch equals(other: Plain) -> bool => self.v == other.v
+}
+
+tree Big {
+    v: int
+    branch plus(other: Big) -> Big => Big(self.v + other.v)
+    branch times(k: int) -> Big => Big(self.v * k)
+    branch from_int(n: int) -> Big => Big(n)
+}
+
+drop(Plain(1) + 1)
+drop(1 + Plain(1))
+drop(2 * Plain(1))
+drop(Plain(1) == 1)
+drop(2 * Big(1))
+drop(Big(1) + 1.5)
+drop(Big(1) == 1)
+drop(Big(1) - 1)
+drop(1 - Big(1))
+drop(Big(1) // Big(2))
+drop(Big(1) % 2)
+drop(Big(1) ** 2)
+plant b: byte = byte(1)
+drop(Big(1) + b)

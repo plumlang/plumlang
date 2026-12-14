@@ -26,8 +26,14 @@ void plum_typecheck_entry(const PlumProgram *program, PlumArena *arena, PlumInte
                           PlumDiagList *diags);
 
 /* The method an operator calls on a tree's objects (spec 8.5): "plus" for
- * +, "minus" for -, "times" for *, "divided_by" for /, "compare" for
+ * +, "minus" for -, "times" for *, "divided_by" for /, "floor_divided_by"
+ * for //, "remainder" for %, "raised_to" for **, "compare" for
  * < <= > >=; else NULL. */
 const char *plum_operator_method(PlumTokenKind op);
+
+/* The method that makes an object of a number beside it in an operator
+ * (spec 8.5): "from_int" for an int, "from_float" for a float;
+ * else NULL. */
+const char *plum_conversion_method(const PlumTy *num);
 
 #endif /* PLUM_CHECK_TYPECHECK_H */

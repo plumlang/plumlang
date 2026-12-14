@@ -1743,6 +1743,12 @@ const char *plum_operator_method(PlumTokenKind op) {
         return "times";
     case PLUM_TOK_SLASH:
         return "divided_by";
+    case PLUM_TOK_SLASH_SLASH:
+        return "floor_divided_by";
+    case PLUM_TOK_PERCENT:
+        return "remainder";
+    case PLUM_TOK_STAR_STAR:
+        return "raised_to";
     case PLUM_TOK_LESS:
     case PLUM_TOK_LESS_EQ:
     case PLUM_TOK_GREATER:
@@ -1751,6 +1757,37 @@ const char *plum_operator_method(PlumTokenKind op) {
     default:
         return NULL;
     }
+}
+
+/* The method that makes an object of a number for an operator (spec 8.5):
+ * "from_int" for an int, "from_float" for a float; else NULL. */
+const char *plum_conversion_method(const PlumTy *num) {
+    if (num == NULL) {
+        return NULL;
+    }
+    if (num->kind == PLUM_TY_INT) {
+        return "from_int";
+    }
+    return num->kind == PLUM_TY_FLOAT ? "from_float" : NULL;
+}
+
+/*
+ * The type of obj.from_int(num) (or from_float), the object a number
+ * becomes when it meets an object of type `obj` in an operator; NULL if
+ * obj's type has no such method or `num` isn't a number.
+ */
+static PlumTy *converted(Checker *c, const PlumTy *obj, const PlumTy *num) {
+    const char *name = plum_conversion_method(num);
+    if (name == NULL || (obj->kind != PLUM_TY_TREE && obj->kind != PLUM_TY_TRAIT)) {
+        return NULL;
+    }
+    PlumTy *f = method_signature(c, obj->as.decl, name);
+    if (f == NULL || f->as.func.param_count != 1 ||
+        !plum_ty_assignable(num, f->as.func.params[0].ty) ||
+        (f->as.func.result->kind != PLUM_TY_TREE && f->as.func.result->kind != PLUM_TY_TRAIT)) {
+        return NULL;
+    }
+    return f->as.func.result;
 }
 
 /*
@@ -1780,14 +1817,108 @@ static PlumTy *object_operator(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *
         }
         return c->t.error;
     }
-    if (!plum_ty_assignable(r, f->as.func.params[0].ty)) {
+    PlumTy *param = f->as.func.params[0].ty;
+    if (!plum_ty_assignable(r, param)) {
+        /* a number the method can't take: l.from_int(r) (or from_float) if it can */
+        PlumTy *conv = converted(c, l, r);
+        if (conv != NULL && plum_ty_assignable(conv, param)) {
+            return order ? c->t.boolean : f->as.func.result;
+        }
         char p[TYBUF];
+        const char *from = plum_conversion_method(r);
+        if (from != NULL && plum_ty_assignable(l, param)) {
+            plum_diag_error(c->diags, span, "E0403",
+                            "'%s' on %s calls %s(other: %s), which can't take %s; convert it, "
+                            "or give %s a method %s(%s) -> %s",
+                            opt, tx(l, a), name, tx(param, p), tx(r, b), a, from,
+                            r->kind == PLUM_TY_INT ? "n: int" : "x: float", a);
+            return c->t.error;
+        }
         plum_diag_error(c->diags, span, "E0403",
                         "'%s' on %s calls %s(other: %s), which can't take %s", opt, tx(l, a), name,
-                        tx(f->as.func.params[0].ty, p), tx(r, b));
+                        tx(param, p), tx(r, b));
         return c->t.error;
     }
     return order ? c->t.boolean : f->as.func.result;
+}
+
+/*
+ * `left op right` where left is a number and right an object: the number
+ * becomes an object with right.from_int(left) (or from_float), whose
+ * method the operator calls with right (spec 8.5). Returns NULL if `op`
+ * has no method or right's type has no such method, so the caller
+ * reports the usual error.
+ */
+static PlumTy *number_operator(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, PlumSpan span) {
+    const char *name = plum_operator_method(op);
+    if (name == NULL) {
+        return NULL;
+    }
+    char a[TYBUF], b[TYBUF], p[TYBUF], q[TYBUF];
+    const char *opt = plum_token_kind_text(op);
+    PlumTy *conv = converted(c, r, l);
+    if (conv == NULL) {
+        const char *from = plum_conversion_method(l);
+        PlumTy *f = method_signature(c, r->as.decl, name);
+        if (from == NULL || f == NULL || f->as.func.param_count != 1) {
+            return NULL;
+        }
+        tx(l, a);
+        tx(r, b);
+        if (plum_ty_assignable(r, f->as.func.params[0].ty)) {
+            plum_diag_error(c->diags, span, "E0403",
+                            "'%s' can't be used on %s and %s; give %s a method %s(%s) -> %s", opt,
+                            a, b, b, from, l->kind == PLUM_TY_INT ? "n: int" : "x: float", b);
+            return c->t.error;
+        }
+        if (plum_ty_assignable(l, f->as.func.params[0].ty)) {
+            plum_diag_error(c->diags, span, "E0403",
+                            "'%s' can't be used on %s and %s; the object goes on the left, as "
+                            "in 'v %s n'",
+                            opt, a, b, opt);
+            return c->t.error;
+        }
+        return NULL;
+    }
+    bool order = strcmp(name, "compare") == 0;
+    PlumTy *f = method_signature(c, conv->as.decl, name);
+    if (f != NULL && f->as.func.param_count == 1 &&
+        plum_ty_assignable(r, f->as.func.params[0].ty)) {
+        return order ? c->t.boolean : f->as.func.result;
+    }
+    if (f == NULL || f->as.func.param_count != 1) {
+        plum_diag_error(c->diags, span, "E0403",
+                        "'%s' can't be used on %s and %s; give %s a method %s(other: %s) -> %s",
+                        opt, tx(l, a), tx(r, b), tx(conv, p), name, b, order ? "int" : p);
+    } else if (plum_ty_assignable(l, f->as.func.params[0].ty)) {
+        plum_diag_error(c->diags, span, "E0403",
+                        "'%s' can't be used on %s and %s; the object goes on the left, as in "
+                        "'v %s n'",
+                        opt, tx(l, a), tx(r, b), opt);
+    } else {
+        plum_diag_error(c->diags, span, "E0403",
+                        "'%s' with %s on the left calls %s(other: %s) on %s, which can't take %s",
+                        opt, tx(l, a), name, tx(f->as.func.params[0].ty, p), tx(conv, q), tx(r, b));
+    }
+    return c->t.error;
+}
+
+/*
+ * `a == b` between an object and a number: the number becomes an object
+ * with the object's from_int or from_float, and the two compare with
+ * equals (spec 8.5). Is this such a case?
+ */
+static bool mixed_equals(Checker *c, const PlumTy *l, const PlumTy *r) {
+    bool obj_left = l->kind == PLUM_TY_TREE || l->kind == PLUM_TY_TRAIT;
+    const PlumTy *obj = obj_left ? l : r, *num = obj_left ? r : l;
+    PlumTy *conv = converted(c, obj, num);
+    if (conv == NULL) {
+        return false;
+    }
+    /* obj.equals(conv), or conv.equals(obj) with the number on the left */
+    PlumTy *f = method_signature(c, (obj_left ? obj : conv)->as.decl, "equals");
+    return f != NULL && f->as.func.param_count == 1 &&
+           plum_ty_assignable(obj_left ? conv : obj, f->as.func.params[0].ty);
 }
 
 /*
@@ -1876,6 +2007,12 @@ static PlumTy *binary_type(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, P
             return t;
         }
     }
+    if ((r->kind == PLUM_TY_TREE || r->kind == PLUM_TY_TRAIT) && plum_ty_is_numeric(l)) {
+        PlumTy *t = number_operator(c, op, l, r, span); /* 1 + big */
+        if (t != NULL) {
+            return t;
+        }
+    }
 
     switch (op) {
     case PLUM_TOK_PLUS:
@@ -1954,8 +2091,34 @@ static PlumTy *binary_type(Checker *c, PlumTokenKind op, PlumTy *l, PlumTy *r, P
                               "null, call is_null()",
                               op == PLUM_TOK_EQ_EQ ? "bad" : "good");
         }
-        if (comparable(l, r)) {
+        if (comparable(l, r) || mixed_equals(c, l, r)) {
             return c->t.boolean;
+        }
+        if ((l->kind == PLUM_TY_TREE || l->kind == PLUM_TY_TRAIT || r->kind == PLUM_TY_TREE ||
+             r->kind == PLUM_TY_TRAIT) &&
+            (plum_conversion_method(l) != NULL || plum_conversion_method(r) != NULL)) {
+            /* an object and a number: from_int (or from_float) and equals do it */
+            bool obj_left = l->kind == PLUM_TY_TREE || l->kind == PLUM_TY_TRAIT;
+            const PlumTy *obj = obj_left ? l : r, *num = obj_left ? r : l;
+            const char *from = plum_conversion_method(num);
+            char o[TYBUF];
+            tx(obj, o);
+            if (converted(c, obj, num) == NULL) {
+                bool has_equals = method_signature(c, obj->as.decl, "equals") != NULL;
+                plum_diag_error(c->diags, span, "E0403",
+                                "can't compare %s and %s with '%s'; to compare %s with a number, "
+                                "give it a method %s(%s) -> %s%s%s%s",
+                                tx(l, a), tx(r, b), opt, o, from,
+                                num->kind == PLUM_TY_INT ? "n: int" : "x: float", o,
+                                has_equals ? "" : " and equals(other: ", has_equals ? "" : o,
+                                has_equals ? "" : ") -> bool");
+            } else {
+                plum_diag_error(c->diags, span, "E0403",
+                                "can't compare %s and %s with '%s'; give %s a method "
+                                "equals(other: %s) -> bool",
+                                tx(l, a), tx(r, b), opt, o, o);
+            }
+            return c->t.error;
         }
         plum_diag_error(c->diags, span, "E0403",
                         "can't compare %s and %s with '%s'; they are never equal", tx(l, a),
@@ -4180,8 +4343,17 @@ static void check_special_method(Checker *c, const PlumSymbol *tree, const PlumB
         if (f->as.func.param_count != 0 || !own_type(tree, f->as.func.result)) {
             want = "negate() -> <this tree>";
         }
+    } else if (strcmp(m->name, "from_int") == 0 || strcmp(m->name, "from_float") == 0) {
+        /* a number beside an object in an operator becomes one with these */
+        bool fl = m->name[5] == 'f';
+        const PlumTy *p = f->as.func.param_count == 1 ? f->as.func.params[0].ty : NULL;
+        if (p == NULL || p->kind != (fl ? PLUM_TY_FLOAT : PLUM_TY_INT) ||
+            !own_type(tree, f->as.func.result)) {
+            want = fl ? "from_float(x: float) -> <this tree>" : "from_int(n: int) -> <this tree>";
+        }
     } else {
-        /* plus, minus, times, divided_by: the operators + - * / */
+        /* plus, minus, times, divided_by, floor_divided_by, remainder,
+         * raised_to: the operators + - * / // % ** */
         static const struct {
             const char *name, *shape;
             bool number; /* may take a number instead, for scaling */
@@ -4190,6 +4362,10 @@ static void check_special_method(Checker *c, const PlumSymbol *tree, const PlumB
             {"minus", "minus(other: <this tree>) -> <this tree>", false},
             {"times", "times(other: <this tree, int or float>) -> <this tree>", true},
             {"divided_by", "divided_by(other: <this tree, int or float>) -> <this tree>", true},
+            {"floor_divided_by",
+             "floor_divided_by(other: <this tree, int or float>) -> <this tree>", true},
+            {"remainder", "remainder(other: <this tree, int or float>) -> <this tree>", true},
+            {"raised_to", "raised_to(other: <this tree, int or float>) -> <this tree>", true},
         };
         for (size_t i = 0; i < sizeof ops / sizeof ops[0]; i++) {
             if (strcmp(m->name, ops[i].name) != 0) {
