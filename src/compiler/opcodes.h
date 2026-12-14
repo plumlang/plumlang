@@ -269,6 +269,9 @@
     X(RETURN_LOCAL, 1, "return local slot [a]")                                                    \
     X(RETURN_ADD_INT, 0, "return a + b")                                                           \
     X(RETURN_NONE, 0, "return none")                                                               \
+    /* Json */                                                                                     \
+    X(TO_JSON, 1,                                                                                  \
+      "nones [a] >> 1 levels into the top value become JSON nulls; [a] & 1: not a top one")        \
     /* Tools: emitted only when asked for, never in a plain build */                               \
     X(COVER, 2, "count a run of coverage probe [a] * 65536 + [b] (plum test --coverage)")
 

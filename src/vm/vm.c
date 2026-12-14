@@ -594,6 +594,8 @@ static const char *type_name(PlumValue v) {
             return plum_as_handle(v)->kind;
         case PLUM_OBJ_CHANNEL:
             return "Channel";
+        case PLUM_OBJ_JSON_NULL:
+            return "null";
         case PLUM_OBJ_LIST:
             return "list";
         case PLUM_OBJ_TUPLE:
@@ -3271,6 +3273,13 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
         case PLUM_OP_INT_TO_FLOAT:
             push(vm, plum_float_raw((double)pop_int(vm)));
             break;
+        case PLUM_OP_TO_JSON: {
+            uint16_t a = READ_U16();
+            PlumValue v = pop(vm);
+            push(vm, plum_to_json(v, a >> 1, (a & 1) != 0));
+            plum_release(v);
+            break;
+        }
 
         case PLUM_OP_CONCAT: {
             if (plum_as_string(*peek(vm, 1))->len >

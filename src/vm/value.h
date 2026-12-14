@@ -40,6 +40,7 @@ typedef enum PlumObjType {
     PLUM_OBJ_HANDLE,    /* a resource of the operating system: a socket */
     PLUM_OBJ_INT,       /* an int too large to store inline (PLUM_NANBOX) */
     PLUM_OBJ_TUPLE,     /* a tuple: a fixed row of values that never changes */
+    PLUM_OBJ_JSON_NULL, /* a JSON null: a Json value, distinct from none (#271) */
 } PlumObjType;
 
 /*
@@ -428,6 +429,21 @@ static inline PlumTuple *plum_as_tuple(PlumValue v) {
 PlumTuple *plum_tuple_new(uint32_t len);
 
 /*
+ * A JSON null: the Json value that JSON's `null` reads as, which is not
+ * `none` (#271), so a `Json?` can tell "absent" from "present and null".
+ * It holds nothing and never changes; every JSON null equals every other.
+ */
+PlumValue plum_json_null(void);
+
+/*
+ * `v` as a Json: each none in it, and in its lists, maps (their values) and
+ * tuples down to `levels` levels, made a JSON null. With `keep_top`, a none
+ * that is `v` itself stays none (a Json? that is absent). Gives a new
+ * reference, sharing whatever had no none to change; `v` is left as it was.
+ */
+PlumValue plum_to_json(PlumValue v, int levels, bool keep_top);
+
+/*
  * A tree at run time. Its objects store every field in one array, the
  * parent's fields first, so a field's position is fixed at compile time.
  */
@@ -532,6 +548,10 @@ typedef struct PlumClosure {
 /* Is `v` an object of `type`? */
 static inline bool plum_is_obj(PlumValue v, PlumObjType type) {
     return plum_is_ref(v) && plum_as_obj(v)->type == type;
+}
+
+static inline bool plum_is_json_null(PlumValue v) {
+    return plum_is_obj(v, PLUM_OBJ_JSON_NULL);
 }
 
 static inline PlumString *plum_as_string(PlumValue v) {

@@ -45,6 +45,14 @@ typed instruction: `ADD_INT` or `ADD_FLOAT`, `LT_INT`, `LT_FLOAT` or
 `INT_TO_FLOAT` wherever the checker allowed it. The VM never looks at a
 value's type to decide what to do.
 
+A value that may hold `none` becoming a `Json` (spec 3.9) is followed by
+`TO_JSON`, which makes each `none` in it a JSON null, looking only as many
+levels into lists, map values and tuples as its type has: `plant j: Json =
+xs` with `xs: list[int?]` looks one level down. Its operand is that depth
+times two, plus one when the value becomes a `Json?`, whose own `none`
+stays `none`. A `none` written where a `Json` is expected compiles to
+`NONE`, `TO_JSON 0`.
+
 Where an operand is a literal or a variable, it is often an operand of the
 instruction rather than a value on the stack, which saves instructions in
 hot loops. Each form exists only for ints or floats, which the checker has
@@ -466,5 +474,6 @@ from `src/compiler/opcodes.h` by `make bytecode-doc`; `make test` checks it.
 | 219 | `RETURN_LOCAL` | 1 | return local slot [a] |
 | 220 | `RETURN_ADD_INT` | 0 | return a + b |
 | 221 | `RETURN_NONE` | 0 | return none |
-| 222 | `COVER` | 2 | count a run of coverage probe [a] * 65536 + [b] (plum test --coverage) |
+| 222 | `TO_JSON` | 1 | nones [a] >> 1 levels into the top value become JSON nulls; [a] & 1: not a top one |
+| 223 | `COVER` | 2 | count a run of coverage probe [a] * 65536 + [b] (plum test --coverage) |
 <!-- opcodes:end -->

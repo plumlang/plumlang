@@ -422,10 +422,63 @@ static bool widens(const PlumTy *from, const PlumTy *to) {
     return int_like(from) && ty_is(to, PLUM_TY_FLOAT);
 }
 
+/*
+ * How many levels of lists, map values and tuples down a value of type `t`
+ * may hold a none: 0 for a T? or none itself, -1 when it can't hold one.
+ * A Json (whose nulls are already JSON nulls) and a tree object (written
+ * as its fields) aren't looked into.
+ */
+static int none_depth(const PlumTy *t) {
+    if (t == NULL) {
+        return -1;
+    }
+    int inner = -1;
+    switch (t->kind) {
+    case PLUM_TY_NONE:
+        return 0;
+    case PLUM_TY_OPTIONAL:
+        inner = none_depth(t->as.elem);
+        return inner > 0 ? inner : 0;
+    case PLUM_TY_LIST:
+        inner = none_depth(t->as.elem);
+        break;
+    case PLUM_TY_MAP:
+        inner = none_depth(t->as.map.value);
+        break;
+    case PLUM_TY_TUPLE:
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            int d = none_depth(t->as.tuple.items[i]);
+            inner = d > inner ? d : inner;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return inner < 0 ? -1 : inner + 1;
+}
+
+/*
+ * A value of type `from` becomes a Json (or Json?): a none in it becomes a
+ * JSON null (#271), except a none that is the whole of a Json? (absent).
+ */
+static void to_json(Compiler *c, const PlumTy *from, const PlumTy *to, uint32_t line) {
+    bool optional = ty_is(to, PLUM_TY_OPTIONAL);
+    if (!ty_is(optional ? to->as.elem : to, PLUM_TY_JSON) || ty_is(from, PLUM_TY_JSON) ||
+        plum_ty_is_loose(from)) {
+        return;
+    }
+    int depth = none_depth(from);
+    if (depth < 0 || (optional && depth == 0) || depth > 0x7FFF) {
+        return;
+    }
+    op1(c, PLUM_OP_TO_JSON, (uint16_t)((unsigned)depth << 1 | (optional ? 1u : 0u)), line);
+}
+
 static void widen(Compiler *c, const PlumTy *from, const PlumTy *to, uint32_t line) {
     if (widens(from, to)) {
         op(c, PLUM_OP_INT_TO_FLOAT, line);
     }
+    to_json(c, from, to, line);
 }
 
 static void compile_tuple(Compiler *c, const PlumExpr *e, const PlumTy *to);

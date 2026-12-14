@@ -186,6 +186,94 @@ PlumTuple *plum_tuple_new(uint32_t len) {
     return t;
 }
 
+PlumValue plum_json_null(void) {
+    PlumObj *o = plum_alloc(sizeof *o);
+    o->refcount = 1;
+    o->type = PLUM_OBJ_JSON_NULL;
+    o->flags = PLUM_OBJ_FROZEN;
+    return plum_obj(o);
+}
+
+/* Does `v` hold a none within `levels` levels of lists, maps and tuples? */
+static bool holds_none(PlumValue v, int levels) {
+    if (plum_is_none(v)) {
+        return true;
+    }
+    if (levels <= 0) {
+        return false;
+    }
+    if (plum_is_obj(v, PLUM_OBJ_LIST)) {
+        const PlumList *list = plum_as_list(v);
+        for (size_t i = 0; i < list->len; i++) {
+            if (holds_none(list->items[i], levels - 1)) {
+                return true;
+            }
+        }
+    } else if (plum_is_obj(v, PLUM_OBJ_TUPLE)) {
+        const PlumTuple *t = plum_as_tuple(v);
+        for (uint32_t i = 0; i < t->len; i++) {
+            if (holds_none(t->items[i], levels - 1)) {
+                return true;
+            }
+        }
+    } else if (plum_is_obj(v, PLUM_OBJ_MAP) && !plum_as_table(v)->is_set) {
+        int64_t pos = 0;
+        const PlumTableEntry *e;
+        while ((e = plum_table_next(plum_as_table(v), &pos)) != NULL) {
+            if (holds_none(e->value, levels - 1)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/* A new reference to `v` with each none in its first `levels` levels a JSON null. */
+static PlumValue json_from(PlumValue v, int levels) {
+    if (plum_is_none(v)) {
+        return plum_json_null();
+    }
+    if (!holds_none(v, levels)) {
+        return plum_retain(v);
+    }
+    if (plum_is_obj(v, PLUM_OBJ_LIST)) {
+        const PlumList *list = plum_as_list(v);
+        PlumList *copy = plum_list_new(list->len);
+        for (size_t i = 0; i < list->len; i++) {
+            copy->items[i] = json_from(list->items[i], levels - 1);
+        }
+        copy->len = list->len;
+        return plum_obj(&copy->obj);
+    }
+    if (plum_is_obj(v, PLUM_OBJ_TUPLE)) {
+        const PlumTuple *t = plum_as_tuple(v);
+        PlumTuple *copy = plum_tuple_new(t->len);
+        for (uint32_t i = 0; i < t->len; i++) {
+            copy->items[i] = json_from(t->items[i], levels - 1);
+        }
+        return plum_obj(&copy->obj);
+    }
+    /* a map (holds_none looks in nothing else): a copy, its values converted */
+    PlumValue slot = plum_retain(v);
+    PlumTable *copy = plum_table_unique(&slot);
+    for (size_t i = 0; i < copy->used; i++) {
+        PlumTableEntry *e = &copy->entries[i];
+        if (!e->removed) {
+            PlumValue old = e->value;
+            e->value = json_from(old, levels - 1);
+            plum_release(old);
+        }
+    }
+    return slot;
+}
+
+PlumValue plum_to_json(PlumValue v, int levels, bool keep_top) {
+    if (keep_top && plum_is_none(v)) {
+        return v;
+    }
+    return json_from(v, levels);
+}
+
 PlumTreeInfo *plum_tree_info_new(const char *name, PlumTreeInfo *parent, int field_count,
                                  const char *const *field_names) {
     PlumTreeInfo *info = plum_alloc_zeroed(1, sizeof *info);
@@ -333,6 +421,7 @@ static void free_object(PlumObj *obj, Pending *p) {
     switch ((PlumObjType)obj->type) {
     case PLUM_OBJ_STRING:
     case PLUM_OBJ_INT:
+    case PLUM_OBJ_JSON_NULL:
         plum_free(obj);
         return;
     case PLUM_OBJ_FUNCTION: {
@@ -502,6 +591,9 @@ static bool equal_here(PlumValue a, PlumValue b, Pairs *todo) {
     case PLUM_VAL_OBJ:
         if (plum_as_obj(a) == plum_as_obj(b)) {
             return true;
+        }
+        if (plum_as_obj(a)->type == PLUM_OBJ_JSON_NULL) {
+            return plum_as_obj(b)->type == PLUM_OBJ_JSON_NULL; /* every null is the same */
         }
         if (plum_as_obj(a)->type == PLUM_OBJ_STRING && plum_as_obj(b)->type == PLUM_OBJ_STRING) {
             PlumString *x = plum_as_string(a), *y = plum_as_string(b);
