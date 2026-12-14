@@ -370,7 +370,53 @@ if plant n = nickname {                   # unwrap
 }
 
 drop(nickname?.upper())                   # none-safe call: a str?
+
+if nickname != none {                     # narrowing
+    drop(nickname.upper())                # nickname is a str here
+}
 ```
+
+`x?.m(args)` calls any method of `x`'s type, a `str`, list, map, set,
+tree, `Json` or other value, when `x` isn't `none`; when it is, the result
+is `none` and the arguments aren't computed. The result is the method's
+result made optional, `T?` (a method that already gives `T?` gives `T?`,
+not `T??`), so calls chain: `config.get("server")?.get("port") ?? "80"`.
+A method that changes its list, map or set in place (`push`, `clear`, ...)
+can't be called through `?.`, since it would change a copy (E0408): unwrap
+the value with `if plant`, change it, and store it back.
+
+**Narrowing.** A condition that shows a name isn't none gives it the
+type without `?` where the condition holds: `a != none` (or `none != a`),
+`a is T` for its own `T`, `not (a is none)`, either side of an `and`
+when the whole is good, and `a == none` or `a is none` in the `else`
+branch. It works in `if` statements and expressions, on the right of `and`
+(`a != none and a > 0`) and of `or` (`a == none or a > 0`), and after an
+`if` that leaves the block when the name is none:
+
+```plum
+branch label(count: int?) -> str {
+    if count == none {
+        return "none yet"
+    }
+    return "{count + 1} items"            # count is an int from here on
+}
+```
+
+The `if` leaves when its block ends with `return`, `throw`, `break`,
+`continue` or `exit(...)`. A name is narrowed only when nothing else can
+make it none while the narrowed code runs: a parameter, a `root`, a loop
+name, or a `plant` that the narrowed code doesn't assign and no other
+function or lambda assigns (a module variable a function assigns, for
+one, isn't narrowed: a call could change it). Inside a lambda or nested
+function written in the narrowed code, a `plant` has its declared type
+again, since the lambda may run after the variable has changed. Fields
+(`self.next != none`) aren't narrowed; take them into a name with
+`if plant`.
+
+*Why narrowing.* `if plant n = x` needs a second name for the same value;
+`if x != none` is what people coming from Kotlin, TypeScript and Swift's
+`guard` write first, and it was an error. The rules above keep it sound:
+a narrowed name can't be none when it is read.
 
 ### 3.4 Collections
 
@@ -408,6 +454,12 @@ instead of an error, and `last()` says what it means.
 
 `(int, int) -> int` is the type of a function taking two `int`s and
 returning an `int`. `() -> none` takes nothing and returns nothing.
+
+A function that may be none, `((int) -> int)?`, is called only after
+checking it, like any optional value (E0408): `if plant g = f { g(1) }`.
+`box?.f(1)` calls a function held in a field of an optional object, and is
+`none` when the object is; the field's own type must be a function, not
+an optional one.
 
 Brackets around a single type are only brackets: `(int)` is `int`, and
 an optional function is written `((int) -> int)?` (without them, `(int)
@@ -490,8 +542,19 @@ branch where(p: (int, int)) -> str => match p {
 }
 ```
 
-A pattern of names and `_` only fits every tuple, like `_`; any other
-match on a tuple needs an `else` arm (E0503).
+A pattern of names and `_` only fits every tuple, like `_`. Otherwise a
+match on a tuple covers every case when its arms name every combination
+of the items that are bools or kind cases, the other items (numbers,
+strings, ...) being matched by a name or `_` there; else it needs an
+`else` arm (E0503):
+
+```plum
+branch mood(rested: bool, fed: bool) -> str => match (rested, fed) {
+    (good, good) => "happy"
+    (good, bad) => "hungry"
+    (bad, _) => "tired"
+}
+```
 
 **Values.** Tuples are values (11.1): passing one shares it, and since a
 tuple never changes, nothing is ever copied; a list inside one is copied
@@ -644,7 +707,16 @@ Bitwise operators bind tighter than comparisons, as in Rust, Go and Swift:
 
 `x in collection` tests membership in a list, set, map (keys) or string
 (substring). `value is Type` tests the runtime type of a trait or optional
-value.
+value:
+
+| `x` is | `x is none` | `x is T` |
+|---|---|---|
+| an optional `T?` | `good` when `x` is none | `good` when `x` holds a value |
+| a trait or tree (or one of them optional) | E0434 (or as above) | `good` when the object's tree is `T`, extends `T` or has the trait `T` (`bad` for none) |
+
+Any other test gives the same answer every time, so it is a compile error
+(E0434): `opt is str` for an `int?`, `n is none` or `n is int` for an
+`int`. A test that shows `x` isn't none narrows it (3.3).
 
 ### 4.10 Interpolation
 
@@ -657,12 +729,42 @@ drop("{price:.2}")        # 2 digits after the point
 drop("{count:5}")         # right-aligned in 5 columns
 drop("{name:<10}|")       # left-aligned
 drop("{n:x}  {n:b}")      # hex, binary
+drop("{day:02}")          # zeros: 07
+drop("{total:,}")         # thousands: 1,234,567
 ```
 
-The format is `[[fill] align] [width] ["." precision] [type]`: align is
-`<`, `>` (numbers' default) or `^`; the fill is any one character; the
-type is `d`, `f`, `e`, `x`, `X`, `o` or `b`. A precision fixes a float's
-decimals or cuts text to that many characters.
+The format is `[[fill] align] ["0"] [width] [","] ["." precision] [type]`:
+align is `<`, `>` (numbers' default) or `^`; the fill is any one
+character; the type is `d`, `f`, `e`, `x`, `X`, `o` or `b`. A precision
+fixes a float's decimals or cuts text to that many characters.
+
+A `0` before the width pads a number with zeros after its sign:
+`{7:03}` is `007`, `{-7:04}` is `-007` and `{255:08b}` is `11111111`. It
+takes no alignment (`{n:<05}` is an error); `{n:0>5}` is `0` as an ordinary
+fill instead, which goes before a sign. A `,` puts a comma between each
+three digits of a whole or decimal number's integer part: `{1234567:,}` is
+`1,234,567` and `{-1234.5:,.2}` is `-1,234.50`; with zeros, the zeros are
+grouped too (`{1234:08,}` is `0,001,234`). A `,` doesn't go with `x`, `X`,
+`o`, `b` or `e`. The separator is always `,` and the point always `.`,
+whatever the system's language.
+
+**Rounding.** A precision rounds to the nearest number with that many
+digits, judged on the float's exact value, and a value exactly halfway
+rounds away from zero: `{2.5:.0}` is `3`, `{-2.5:.0}` is `-3` and
+`{0.125:.2}` is `0.13`. `{2.675:.2}` is `2.67`, because the float nearest to
+2.675 is 2.67499999999999982236431605997495353221893310546875, a little
+below the half. `math.round(x, digits)` uses the same rule, so `"{x:.2}"`
+and `str(math.round(x, 2))` always show the same digits.
+
+*Why halves go away from zero.* It is the rule taught in school and the
+one a beginner checks a result against; it is what `math.round` already
+did, and what C's `round`, JavaScript's `toFixed`, Go's `math.Round`,
+Swift and Excel do. Python and Rust round halves to even, which avoids a
+drift in long sums of rounded values, but makes `{2.5:.0}` print `2`, a
+common surprise. Before 2.5 the format used whatever the C library's
+`printf` does (halves to even on Linux and macOS), so the same program
+could print different digits on different systems; now it prints the same
+everywhere.
 
 The width and the precision can come from an expression, an `int`, written
 in braces where the number would go:
@@ -676,9 +778,16 @@ drop("{label:*^{width + 2}}")
 
 A width must be from 0 to 4096 and a precision from 0 to 100; a value
 outside that is a `ValueError` when the string is made, as is a format
-that doesn't fit the value (`{name:x}`). Only the width and the precision
-may come from an expression (E0220), and the braces in a format always
-start one, so neither `{` nor `}` can be the fill character.
+that doesn't fit the value (`{name:x}`, `{name:05}`). A format the
+compiler can read in the source is checked there: text that isn't a format
+(`{n:q}`, `{n:<05}`, `{n:,x}`) is a compile error (E0129). Only the width
+and the precision may come from an expression (E0220), and the braces in a
+format always start one, so neither `{` nor `}` can be the fill character.
+
+A brace in a string is written `\{` or `\}` (2.6). Python's way, `{{` and
+`}}`, is a compile error with that fix (E0128) when no `:` comes between
+the `{{` and the next `}`, as in `"{{x}}"`; a map literal right inside an
+interpolation, `"{{"a": 1}["a"]}"`, has its `:` and stays one.
 
 ### 4.11 Ranges
 
@@ -900,6 +1009,23 @@ Parameters are constants inside the function. Because strings, lists and
 maps are values (section 11), a function cannot change the caller's list;
 it returns a new one, or takes a tree, whose objects are shared.
 
+Changing a list, map or set parameter in place (`xs.push(1)`,
+`xs[0] = 1`, `m["k"] = v`, `xs.sort()`) changes only the function's own
+copy. That is useful when the function goes on to use the copy, by
+returning it, say; when it never reads the parameter otherwise, the
+change is lost, and that is a warning (W0403):
+
+```plum
+branch add_one(xs: list[int]) {
+    xs.push(1)                       # W0403: the caller's list is unchanged
+}
+
+branch add_one(xs: list[int]) -> list[int] {
+    xs.push(1)
+    return xs                        # the changed copy goes back to the caller
+}
+```
+
 ### 6.4 Function values and closures
 
 Functions are values. A lambda is written `(params) => expression` or
@@ -912,7 +1038,53 @@ plant sorted = people.sorted_by((p) => p.age)
 ```
 
 Lambda parameter types can be left out when the context gives them, as in
-`filter` above.
+`filter` above: a parameter, variable or result of a function type, or a
+method such as `map` that says what its function takes. With no context, each
+parameter needs its type (E0409).
+
+A lambda's result type is the type of its expression, `(x: int) => x * 2`
+gives an `int`. A lambda with a block body gets its result type from its
+context when the context gives one; every `return` must then fit it, as in a
+function with `-> T`. Otherwise its `return` statements give it, the way the
+branches of an `if` expression give that expression's type:
+
+- the values of the returns must agree on one type: equal types, `int`
+  with `float` (a `float`), or a value with `none` (an optional). Returns
+  that don't agree are an error (E0402); give the lambda its type from a
+  variable, `plant f: (int) -> str = (n) => { ... }`;
+- with no `return` that has a value, the result is `none`, as for a
+  function without `-> T`; a `return` without a value beside one with a
+  value is an error (E0411);
+- a lambda with a result must return it on every path (E0501);
+- only the lambda's own returns count, not those of a lambda or function
+  inside it.
+
+```plum
+plant label = (n: int) => {
+    if n == 1 {
+        return "one"
+    }
+    return "{n} items"
+}                                  # (int) -> str
+drop(label(3) + "!")               # 3 items!
+plant half = (n: int) => {
+    if n % 2 == 0 {
+        return n // 2
+    }
+    return n / 2
+}                                  # (int) -> float
+```
+
+A lambda stored in a variable can call that variable only when the
+variable's type is written, since the lambda's own result isn't known
+while it is being worked out: `plant fact: (int) -> int = (n) => ...`
+(E0409). A `branch` can always call itself.
+
+Declared functions, lambdas and a standard module's functions
+(`math.sqrt`) are values. The built-in functions (`drop`, `len`, ...) are
+not, and neither are the names of types, trees, traits, kinds and modules
+(E0433): wrap a built-in function in a lambda that calls it,
+`(s: str) => len(s)`, and call a type to make a value, `Channel[int]()`.
 
 A lambda captures the local variables it uses from the functions around
 it. It shares them rather than copying them: it sees their current values,
@@ -984,7 +1156,7 @@ These are always available without `seed`:
 | `len(x) -> int` | length of a string (in characters), list, map or set |
 | `int`, `float`, `str`, `byte` | conversions (section 3.2) |
 | `type_of(x) -> str` | the name of `x`'s type, for messages and debugging (below) |
-| `assert(cond: bool, message: str = "")` | throw an `AssertError` if `cond` is `bad` |
+| `assert(cond: bool, message: str = "")` | throw an `AssertError` if `cond` is `bad`; its message is `message`, or `assertion failed` without one |
 | `exit(code: int = 0) -> never` | end the program; usable as a value of any type (10.2) |
 | `freeze(x)` | a frozen copy of `x`, which every worker can read at once (planned for 3.0, section 12.7) |
 
@@ -1034,7 +1206,13 @@ local variable.
 
 Calling the tree's name creates an object. By default the arguments fill
 the fields in declaration order; fields with defaults may be left out or
-named: `Account("Ada", balance: 10.0)`.
+named: `Account("Ada", balance: 10.0)`. A private field (section 9.4) can
+be filled this way only by code in the module that declares it, or in the
+methods of its tree and the trees extending it; elsewhere it takes its
+default, and an argument that would fill it, by position or by name, is an
+error. A tree whose private field has no default is built outside its
+module through an `init`, or through a function of its module that
+returns one.
 
 A tree may define `init` to construct objects differently. When it does,
 calls to the tree's name call `init`. Fields with defaults are set first;
@@ -1194,6 +1372,12 @@ plant heading = Direction.North
 
 `match` on a kind must cover every case.
 
+A case pattern may name its kind, as the value is written: `Shape.Circle(r)`
+is the same pattern as `Circle(r)`, and `Direction.North` the same as
+`North`. A kind from a module is named with the module too,
+`shapes.Shape.Circle(r)`. Naming the kind is the way to match a case whose
+name isn't brought into the file on its own.
+
 A kind's values are values like numbers and strings: two are equal when
 they are the same case with equal contents (`Shape.Rect(2.0, 3.0) ==
 Shape.Rect(2.0, 3.0)`), and they print as written: `Direction.North`,
@@ -1271,7 +1455,25 @@ run. Version ranges, the lock file and the commands are described in
 
 Every top-level name is visible to modules that import it, except names
 starting with `_`, which are private to their module. Fields and methods
-starting with `_` are private to their tree (and the trees that extend it).
+starting with `_` are private to their tree (and the trees that extend it):
+only its methods read and write them. Construction is the one exception:
+code in the tree's module may also fill its private fields when it calls
+the tree's name (section 8.2), so the module can offer functions that make
+its objects; code in other modules can't.
+
+```plum
+# secret.plum
+tree Secret {
+    _key: str
+    branch show() -> str => self._key
+}
+branch secret(key: str) -> Secret => Secret(key)   # its module: allowed
+
+# main.plum
+seed ./secret { Secret, secret }
+plant s = secret("kept")          # fine
+plant t = Secret("set outside")   # error: '_key' is private to Secret
+```
 
 ## 10. Errors (Stage 5)
 
@@ -1528,6 +1730,11 @@ spawn (() => {
 
 for n in ch { drop(n) }          # 0 1 2
 ```
+
+`Channel[T]()` makes a channel of any type `T`: `Channel[(int, str)]()`
+carries pairs, `Channel[list[str]]()` lists, `Channel[int?]()` ints or
+`none`. Written there, `Channel[...]` followed by `(` always reads as a
+type.
 
 ```plum
 branch longest(words: list[str]) -> int {

@@ -9,6 +9,6 @@ ParseError: int("1.5"): not a whole number
 ParseError: float("pi"): not a number
 ValueError: byte(256) is out of range; a byte is 0 to 255
 ValueError: 2 ** -1: an int power needs an exponent of 0 or more; use a float for fractions
-AssertError: assertion failed: math broke
+AssertError: math broke
 Error: too much recursion: more than 10000 calls deep
 still running

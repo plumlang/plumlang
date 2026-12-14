@@ -749,8 +749,7 @@ static bool call_builtin(VM *vm, PlumBuiltin id, int argc) {
     case PLUM_BUILTIN_ASSERT:
         if (!plum_as_bool(args[0])) {
             if (argc > 1 && plum_as_string(args[1])->len > 0) {
-                runtime_error(vm, PLUM_ERROR_ASSERT, "assertion failed: %s",
-                              plum_as_string(args[1])->chars);
+                runtime_error(vm, PLUM_ERROR_ASSERT, "%s", plum_as_string(args[1])->chars);
             } else {
                 runtime_error(vm, PLUM_ERROR_ASSERT, "assertion failed");
             }

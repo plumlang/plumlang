@@ -273,6 +273,91 @@ static void test_utf8(void) {
     CHECK(!plum_utf8_valid("\xFF", 1));
 }
 
+/*
+ * The ranges plumlang/registry's tools/rules.sh says plum takes and
+ * refuses: Orchard and plum must agree. The forms with >, <, <= and commas
+ * come with Orchard 1.0 (#350), which adds them here. A '.' after the last
+ * number is no version (#354).
+ */
+static void test_registry_ranges(void) {
+    static const char *const good[] = {
+        "*",  "  *",    "1.2",    "^1.2",  "^0",     "^0.0",  "^0.0.0",     "~1.2.3",
+        "~0", "=1.2.3", "=0.0.0", ">=1.2", ">= 1.2", " ^1.2", "^999999999",
+    };
+    static const char *const bad[] = {
+        "",
+        " ",
+        "* ",
+        "^1.2 ",
+        ">=1.2, <1.5 ",
+        "\t>=1.0",
+        ">=1.0\t",
+        ">=1.0,\t<2",
+        ">=1.0\n",
+        "1.x",
+        "^1.2.3.4",
+        "^01.2",
+        "latest",
+        ">=1000000000",
+        "1.2.",
+        "1.2.3.",
+        ">=1.2.3., <2",
+        "^1.0.0-beta",
+        "=1.0.0-beta",
+        "<1.0.0-rc.1",
+        "1.0.0+build",
+        "<<2",
+        ">>1",
+        "=>1",
+        "=<1",
+        "==1.0",
+        "!=1.0",
+        "|| 1",
+        ">=1 || <2",
+        ">=1.0 <2.0",
+        "<0",
+        "<0.0",
+        "<0.0.0",
+        ">=1.0,",
+        ", <2",
+        ">=1.0,,<2",
+        ",",
+        ">=2.0, <1.0",
+        ">=1.2, <1.2",
+        ">=1.3, <1.3.0",
+        ">1.2, <1.3",
+        ">=1.2, <=1.1, *",
+    };
+    PlumRange r;
+    for (size_t i = 0; i < sizeof good / sizeof good[0]; i++) {
+        if (!plum_range_parse(good[i], &r)) {
+            fprintf(stderr, "refused \"%s\"\n", good[i]);
+            CHECK(false);
+        }
+    }
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        if (plum_range_parse(bad[i], &r)) {
+            fprintf(stderr, "took \"%s\"\n", bad[i]);
+            CHECK(false);
+        }
+    }
+    /* the same '.' everywhere a version is read */
+    PlumVersion v;
+    CHECK(!plum_version_parse("1.2.3.", &v));
+    CHECK(!plum_version_parse("0.0.0.", &v));
+    CHECK(!plum_semver_parse("1.2.3.", 6, &v));
+    CHECK(!plum_semver_parse("1.2.3.-beta", 11, &v));
+    CHECK(!plum_semver_parse("1.2.3.+build", 12, &v));
+    CHECK(!plum_semver_range_parse("^1.2.3.", 7, true, &r));
+    CHECK(!plum_semver_range_parse("=1.2.3.-beta", 12, true, &r));
+    CHECK(!plum_range_parse("~1.2.3.", &r));
+    CHECK(!plum_range_parse("=1.2.3.", &r));
+    CHECK(!plum_range_parse("^1.", &r));
+    CHECK(!plum_range_parse("1..2", &r));
+    CHECK(plum_version_parse("1.2.3", &v) && v.patch == 3);
+    CHECK(plum_range_parse("=1.2.3", &r) && plum_range_allows(&r, v));
+}
+
 void plum_test_orchard(void) {
     test_toml();
     test_toml_full();
@@ -280,4 +365,5 @@ void plum_test_orchard(void) {
     test_names();
     test_paths();
     test_utf8();
+    test_registry_ranges();
 }

@@ -1,0 +1,2 @@
+# module: a kind with values, matched with its module and kind names (#346)
+kind Mark { Dot, Label(text: str, size: int) }

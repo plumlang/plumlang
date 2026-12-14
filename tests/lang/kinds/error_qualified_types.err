@@ -1,0 +1,10 @@
+tests/lang/kinds/error_qualified_types.plum:5:16: error[E0417]: 'Green' is a case of Color, but this match is on Shape
+5 | drop(match s { Color.Green(n) => 1.0, else => 0.0 })
+  |                ^~~~~~~~~~~~~~
+tests/lang/kinds/error_qualified_types.plum:6:16: error[E0417]: the case 'Circle' has 1 value, but the pattern names 2
+6 | drop(match s { Shape.Circle(r, q) => r, else => 0.0 })
+  |                ^~~~~~~~~~~~~~~~~~
+tests/lang/kinds/error_qualified_types.plum:7:35: error[E0415]: float has no field or method 'upper'
+7 | drop(match s { Shape.Circle(r) => r.upper(), else => "" })
+  |                                   ^~~~~~~
+3 errors

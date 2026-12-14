@@ -3,6 +3,7 @@
 
 #include <math.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -83,6 +84,123 @@ char *plum_format_float(double value, char buf[PLUM_FLOAT_BUF]) {
                  exponent < 0 ? -exponent : exponent);
     }
     return buf;
+}
+
+double plum_float_tie_away(double x, int digits) {
+    if (!isfinite(x) || x == 0.0) {
+        return x;
+    }
+    /* |x| = m * 2^q with m odd. x * 10^digits is a whole number and a half
+     * exactly when 2 * m * 2^q * 10^digits is odd, that is when
+     * q == -digits - 1 and, for digits below 0, 5^-digits divides m. */
+    int exponent;
+    double fraction = frexp(fabs(x), &exponent);
+    uint64_t m = (uint64_t)ldexp(fraction, 53);
+    int q = exponent - 53;
+    while ((m & 1) == 0) {
+        m >>= 1;
+        q++;
+    }
+    if (q != -digits - 1) {
+        return x;
+    }
+    if (digits < 0) {
+        if (-digits > 22) {
+            return x; /* 5^23 is more than any m */
+        }
+        uint64_t five = 1;
+        for (int i = 0; i < -digits; i++) {
+            five *= 5;
+        }
+        if (m % five != 0) {
+            return x;
+        }
+    }
+    return nextafter(x, x > 0 ? INFINITY : -INFINITY);
+}
+
+/* Bytes taken by the first character of s[0..n). */
+static size_t first_char(const char *s, size_t n) {
+    size_t i = n > 0 ? 1 : 0;
+    while (i < n && ((unsigned char)s[i] & 0xC0) == 0x80) {
+        i++;
+    }
+    return i;
+}
+
+bool plum_format_parse(const char *f, PlumFormat *spec, char *error, size_t error_size) {
+    memset(spec, 0, sizeof *spec);
+    strcpy(spec->fill, " ");
+    spec->precision = -1;
+    if (f == NULL) {
+        return true;
+    }
+    size_t n = strlen(f), i = 0;
+    /* [fill] align: the fill is one character, possibly multi-byte. */
+    size_t first = first_char(f, n);
+    if (first < n && strchr("<>^", f[first]) != NULL && first <= 4) {
+        memcpy(spec->fill, f, first);
+        spec->fill[first] = '\0';
+        spec->align = f[first];
+        i = first + 1;
+    } else if (n > 0 && strchr("<>^", f[0]) != NULL) {
+        spec->align = f[0];
+        i = 1;
+    }
+    if (i < n && f[i] == '0') {
+        if (spec->align != 0) {
+            snprintf(error, error_size,
+                     "\"%s\": a '0' before the width pads a number with zeros and takes no "
+                     "alignment; write \"05\", or \"0>5\" for '0' as the fill",
+                     f);
+            return false;
+        }
+        spec->zero = true;
+        i++;
+    }
+    while (i < n && f[i] >= '0' && f[i] <= '9') {
+        spec->width = spec->width * 10 + (f[i++] - '0');
+        if (spec->width > 4096) {
+            snprintf(error, error_size, "the width in \"%s\" is too large (at most 4096)", f);
+            return false;
+        }
+    }
+    if (i < n && f[i] == ',') {
+        spec->group = true;
+        i++;
+    }
+    if (i < n && f[i] == '.') {
+        i++;
+        spec->precision = 0;
+        if (i >= n || f[i] < '0' || f[i] > '9') {
+            snprintf(error, error_size, "\"%s\" needs digits after '.'", f);
+            return false;
+        }
+        while (i < n && f[i] >= '0' && f[i] <= '9') {
+            spec->precision = spec->precision * 10 + (f[i++] - '0');
+            if (spec->precision > 100) {
+                snprintf(error, error_size, "the precision in \"%s\" is too large (at most 100)",
+                         f);
+                return false;
+            }
+        }
+    }
+    if (i < n && strchr("dfexXob", f[i]) != NULL) {
+        spec->type = f[i++];
+    }
+    if (i != n) {
+        snprintf(error, error_size,
+                 "\"%s\" is not a format; formats look like .2, >8, <10, 05, \",\", x or b", f);
+        return false;
+    }
+    if (spec->group && spec->type != 0 && strchr("xXobe", spec->type) != NULL) {
+        snprintf(error, error_size,
+                 "\"%s\": ',' separates the thousands of a whole or decimal number, so it "
+                 "doesn't go with '%c'",
+                 f, spec->type);
+        return false;
+    }
+    return true;
 }
 
 void plum_write_quoted(FILE *out, const char *text, size_t len) {

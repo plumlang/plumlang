@@ -1,0 +1,8 @@
+# command: check
+# ?. can't call a method that changes a list, map or set in place.
+plant l: list[int]? = [1]
+l?.push(2)
+plant m: map[str, int]? = none
+m?.clear()
+plant s: set[int]? = none
+s?.add(1)

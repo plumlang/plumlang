@@ -48,9 +48,15 @@ struct PlumSymbol {
     bool defined;       /* module variables: its declaration has been reached */
     bool captured;      /* a local used by a nested function or lambda */
     bool used;          /* referred to at least once */
-    PlumTy *ty;         /* its type, filled in by the type checker */
-    int slot;           /* the compiler's local or global slot */
-    bool has_slot;      /* slot has been assigned */
+    /* VAR: assigned from inside a function or lambda that it isn't local
+     * to, so a call can change it at any time (no narrowing, spec 3.3) */
+    bool assigned_away;
+    PlumTy *ty; /* its type, filled in by the type checker */
+    /* The module that declared it: its program, or NULL for a REPL entry
+     * (every entry counts as one module) and for the built-ins. */
+    const PlumProgram *home;
+    int slot;      /* the compiler's local or global slot */
+    bool has_slot; /* slot has been assigned */
     /* Trees and traits, for the type checker: 1 + the longest chain of
      * trees and traits it extends; 0 not measured yet, -1 while measuring. */
     int lineage;

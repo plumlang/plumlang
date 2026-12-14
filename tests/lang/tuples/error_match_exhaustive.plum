@@ -1,0 +1,30 @@
+kind Light { Red, Yellow, Green }
+kind Shape { Circle(r: float), Square(side: float) }
+
+branch a(t: (bool, bool)) -> int => match t {
+    (good, good) => 1
+    (bad, _) => 2
+}
+
+branch b(t: (Light, bool)) -> int => match t {
+    (Red, _) => 1
+    (Green, good) => 2
+    (_, bad) => 3
+}
+
+branch c(t: (int, bool)) -> int => match t {
+    (0, _) => 0
+    (_, good) => 1
+}
+
+branch d(t: (Shape, (bool, int))) -> int => match t {
+    (Circle(_), _) => 1
+    (Square(_), (good, _)) => 2
+    (Square(_), (bad, 0)) => 3
+}
+
+branch e(t: (int, str)) -> int => match t {
+    (0, "a") => 1
+}
+
+drop(a((good, good)), b((Light.Red, good)), c((0, good)), d((Shape.Circle(1.0), (good, 1))), e((0, "a")))

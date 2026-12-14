@@ -1,0 +1,12 @@
+# A case pattern may name its kind, as the value is written (#346).
+kind Shape { Circle(r: float), Point, Rect(w: float, h: float) }
+
+branch area(s: Shape) -> float => match s {
+    Shape.Circle(r) => 3.0 * r * r
+    Shape.Point => 0.0
+    Rect(w, h) => w * h # the short form, mixed in
+}
+
+drop(area(Shape.Circle(1.0)), area(Shape.Point), area(Shape.Rect(2.0, 5.0)))
+drop(match Shape.Rect(2.0, 3.0) { Shape.Rect(w, _) => w, else => 0.0 })
+drop(match Shape.Circle(1.5) { Shape.Point, Shape.Circle(_) => "round or none", else => "other" })

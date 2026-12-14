@@ -905,7 +905,11 @@ static void expr_bare(Fmt *f, const PlumExpr *e) {
     case PLUM_EXPR_INDEX:
         expr(f, e->as.index.object);
         put(f, "[");
-        expr(f, e->as.index.index);
+        if (e->as.index.type != NULL) {
+            type(f, e->as.index.type);
+        } else {
+            expr(f, e->as.index.index);
+        }
         put(f, "]");
         break;
     case PLUM_EXPR_FIELD:

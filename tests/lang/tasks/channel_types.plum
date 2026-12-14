@@ -1,0 +1,27 @@
+# Channel[T]() takes any type (spec 12.3).
+plant pairs = Channel[(int, str)]()
+plant lists = Channel[list[int]](capacity: 2)
+plant maps = Channel[map[str, int]]()
+plant maybe = Channel[int?]()
+plant fns = Channel[(int) -> int]()
+
+spawn (() => {
+    pairs.send((1, "one"))
+    pairs.send((2, "two"))
+    pairs.close()
+    lists.send([1, 2, 3])
+    maps.send({"k": 3})
+    maybe.send(none)
+    maybe.send(7)
+    fns.send((x: int) => x * 2)
+})()
+
+for (n, name) in pairs {
+    drop(n, name)
+}
+drop(lists.receive(), maps.receive())
+drop(maybe.receive(), maybe.receive())
+if plant double = fns.receive() {
+    drop(double(21))
+}
+drop(type_of(pairs), type_of(maybe), type_of(fns))

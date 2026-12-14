@@ -208,6 +208,33 @@ drop("{price:}")      # error
 drop("{price:.2}")    # fix
 ```
 
+### E0128
+
+`{{` in a string. Python writes a literal brace as `{{`; in Plumlang it is
+`\{` (and `\}` for `}`). A `{` always starts an interpolation, so `{{x}}`
+would interpolate a set literal, which Plumlang doesn't have. A map literal
+inside an interpolation, `"{{"a": 1}["a"]}"`, isn't this error: it has a
+`:` before its `}`.
+
+```plum
+drop("{{x}}")         # error
+drop("\{x\}")         # fix: prints {x}
+```
+
+### E0129
+
+An interpolation format that isn't one (spec 4.10). The format is
+`[[fill] align] ["0"] [width] [","] ["." precision] [type]`.
+
+```plum
+drop("{n:q}")         # error: q is not a type
+drop("{n:<05}")       # error: zeros take no alignment
+drop("{n:05}")        # fix: 00042
+drop("{n:0>5}")       # fix: 0 as the fill, 00042
+drop("{n:,x}")        # error: ',' is for decimal numbers
+drop("{n:,}")         # fix: 1,234,567
+```
+
 ## Brackets
 
 ### E0130
@@ -507,7 +534,9 @@ to the importing file).
 
 Something in a `match` pattern that can't be one. A pattern is a literal, a
 range, a kind case (with names to bind its values), a `root` constant, or
-`_`. A bare name doesn't match anything: use `else`.
+`_`. A bare name doesn't match anything: use `else`. A case may be written
+with its kind, `Shape.Circle(r)`; the error names a kind that has no such
+case (`Shape has no case 'Square'`).
 
 ```plum
 match light {
@@ -604,6 +633,12 @@ drop(nickname?.upper() ?? "none")   # fix
 if plant n = nickname { drop(n) }   # fix
 ```
 
+A method that changes a list, map or set in place, called through `?.`,
+is this error too: `?.` would change a copy (spec 3.3).
+
+Calling a function that may be none, `f(1)` with `f: ((int) -> int)?`,
+is the same error: check it with `if plant g = f { g(1) }`.
+
 ### E0409
 
 A type the checker can't work out: `none`, `[]` or `{:}` with nothing to
@@ -614,6 +649,22 @@ plant names = []                    # error
 plant names: list[str] = []         # fix
 ```
 
+A lambda's parameter with no type, where nothing around the lambda says
+what it takes, is the same error; so is a variable used in a lambda before
+its declaration has given it a type, as when the lambda calls itself
+(spec 6.4):
+
+```plum
+plant inc = (x) => x + 1                     # error
+plant inc = (x: int) => x + 1                # fix
+plant fact = (n: int) => {
+    return if n < 2 { 1 } else { n * fact(n - 1) }
+}                                            # error: fact's type isn't known yet
+plant fact: (int) -> int = (n) => {
+    return if n < 2 { 1 } else { n * fact(n - 1) }
+}                                            # fix
+```
+
 ### E0410
 
 Indexing with the wrong type of index, or indexing something that can't be
@@ -622,7 +673,9 @@ indexed.
 ### E0411
 
 A `return` that doesn't fit its function: a value from a function with no
-`->` result, or no value from one that has it.
+`->` result, or no value from one that has it. In a lambda whose result
+comes from its returns (spec 6.4), a `return` without a value beside one
+with a value.
 
 ### E0412
 
@@ -729,6 +782,12 @@ tree Point {
 A field or method whose name starts with `_` used outside its tree's
 methods (or those of trees extending it). The underscore makes it private.
 
+A tree's constructor called in another module than the tree's can't fill
+its private fields either, by position or by name: they take their
+defaults. A private field without a default makes the constructor
+unusable there; the tree's module gives it an `init`, or a function that
+makes one (spec 8.2).
+
 ### E0424
 
 A method the language calls itself, written with the wrong shape:
@@ -828,6 +887,35 @@ drop(pair.2)                      # error: a pair has items 0 and 1
 drop(xs.0)                        # error: a list is indexed, xs[0]
 ```
 
+### E0433
+
+A name that isn't a value, used as one: a type, a tree, a trait, a kind, a
+module, or a built-in function. A type or tree is called to make a value;
+a built-in function is wrapped in a lambda that calls it.
+
+```plum
+plant t = int                          # error: 'int' is a type
+plant ch = Channel[int]                # error
+plant ch = Channel[int]()              # fix
+plant size = len                       # error
+plant size = (s: str) => len(s)        # fix
+```
+
+### E0434
+
+An `is` test that gives the same answer every time (spec 4.9). On an
+optional `T?`, `is` asks `is none` or `is T`; on a trait or tree value, it
+asks about the object's tree. A value that is never none can't be `none`,
+and an `int` is always an `int`.
+
+```plum
+plant n: int? = find(xs)
+if n is str { }        # error: an int? never holds a str
+if n is int { }        # fix: n holds a value
+plant k = 3
+if k is none { }       # error: k is an int, never none
+```
+
 ## Control flow
 
 ### E0501
@@ -843,6 +931,8 @@ branch sign(n: int) -> str {
 ```
 
 Add `return "zero"` at the end, or make the last `if` an `if ... else`.
+The same holds for a lambda with a block body whose result isn't `none`,
+whether its context or its returns give that result (spec 6.4).
 
 ### E0502
 
@@ -852,8 +942,10 @@ Add `return "zero"` at the end, or make the last `if` an `if ... else`.
 ### E0503
 
 A `match` that doesn't cover every possible value (spec 5.3): a kind case
-left out, a bool match without both `good` and `bad`, or a match on a number
-or string without an `else` arm.
+left out, a bool match without both `good` and `bad`, a match on a tuple
+that leaves out a combination of its bools and kind cases (the message
+shows one, like `(good, bad)`), or a match on a number or string without
+an `else` arm.
 
 ```plum
 kind Light { Red, Yellow, Green }
@@ -890,6 +982,23 @@ for n in 99..0 step -1 { }        # fix: 99 down to 1
 for n in 99..=0 step -1 { }       # or 99 down to 0
 ```
 
+### W0403
+
+A function changes a list, map or set parameter in place and never reads
+it otherwise. Parameters are values (spec 6.3): the function changes its
+own copy, the caller's list stays as it was, and the change is lost.
+
+```plum
+branch add_one(xs: list[int]) {
+    xs.push(1)                        # warning: the caller's list is unchanged
+}
+
+branch add_one(xs: list[int]) -> list[int] {
+    xs.push(1)                        # fix: return the changed copy
+    return xs
+}
+```
+
 ### W0501
 
 Code after a `return`, `throw`, `break` or `continue` that can never run,
@@ -919,6 +1028,14 @@ like any other (`plant f = math.sqrt`, `clock: () -> float = time.clock`).
 A limit of the bytecode format: a function with more than 65,535 constants
 or local variables, or a block or loop too long to jump over. Split the
 function into smaller ones.
+
+### E0603
+
+A value whose type the checker didn't work out, reaching an instruction
+made for one type (`+`, `<`, `-x`). The bytecode's typed instructions
+trust their operands' types, so the compiler stops instead of guessing.
+This is a bug in Plumlang, not in the program: please report it with the
+program that shows it.
 
 ## Workers and frozen values (planned for 3.0)
 

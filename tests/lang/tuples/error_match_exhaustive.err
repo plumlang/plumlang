@@ -1,0 +1,16 @@
+tests/lang/tuples/error_match_exhaustive.plum:4:37: error[E0503]: this match on (bool, bool) doesn't cover (good, bad); add an arm for it or an 'else' arm
+ 4 | branch a(t: (bool, bool)) -> int => match t {
+   |                                     ^~~~~~~~~
+tests/lang/tuples/error_match_exhaustive.plum:9:38: error[E0503]: this match on (Light, bool) doesn't cover (Yellow, good); add an arm for it or an 'else' arm
+ 9 | branch b(t: (Light, bool)) -> int => match t {
+   |                                      ^~~~~~~~~
+tests/lang/tuples/error_match_exhaustive.plum:15:36: error[E0503]: this match on (int, bool) doesn't cover (_, bad); add an arm for it or an 'else' arm
+15 | branch c(t: (int, bool)) -> int => match t {
+   |                                    ^~~~~~~~~
+tests/lang/tuples/error_match_exhaustive.plum:20:45: error[E0503]: this match on (Shape, (bool, int)) doesn't cover (Square(...), (bad, _)); add an arm for it or an 'else' arm
+20 | branch d(t: (Shape, (bool, int))) -> int => match t {
+   |                                             ^~~~~~~~~
+tests/lang/tuples/error_match_exhaustive.plum:26:35: error[E0503]: a match on (int, str) can't list every value; add an 'else' arm for the rest
+26 | branch e(t: (int, str)) -> int => match t {
+   |                                   ^~~~~~~~~
+5 errors

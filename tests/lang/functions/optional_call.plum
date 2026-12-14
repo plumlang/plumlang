@@ -1,0 +1,14 @@
+# A function that may be none is called after if plant; box?.f(x) is none-safe (#335).
+tree Box {
+    f: (int) -> int
+    branch get(n: int) -> int => n * 2
+}
+plant b: Box? = Box((x: int) => x + 1)
+drop(b?.f(1))
+drop(b?.get(5))
+plant n: Box? = none
+drop(n?.f(1))
+plant f: ((int) -> int)? = (x: int) => x * 3
+if plant g = f {
+    drop(g(2))
+}

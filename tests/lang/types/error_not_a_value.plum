@@ -1,0 +1,19 @@
+# command: check
+# A name that isn't a value, used as one, is E0433 from plum check (#336).
+seed math
+tree Point {
+    x: int
+}
+trait Named {
+    branch name() -> str
+}
+kind Light { Red, Green }
+plant a = int
+plant b = Channel[int]
+plant c = list[str]
+plant d = Point
+plant e = Named
+plant f = Light
+plant g = math
+plant h = len
+drop(str)

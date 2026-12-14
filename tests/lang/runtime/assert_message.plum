@@ -1,0 +1,11 @@
+# A failed assert says its message alone; without one, "assertion failed" (#276).
+try {
+    assert(1 + 1 == 3, "1 + 1 should be 3")
+} catch e: AssertError {
+    drop(e.message)
+}
+try {
+    assert(bad)
+} catch e: AssertError {
+    drop(e.message)
+}

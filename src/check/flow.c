@@ -3,6 +3,7 @@
 
 #include "check/resolve.h"
 #include "check/types.h"
+#include "util/alloc.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -180,6 +181,271 @@ static bool fits_all(const PlumExpr *p) {
     return true;
 }
 
+/*
+ * Inside tuples: does a list of pattern rows cover every value? Each row
+ * is a pattern per column, NULL standing for `_`; bools, kinds and tuples
+ * have a fixed set of shapes ("constructors"), other types don't, so
+ * only `_` and names cover them. This is the usual check by
+ * specialization (Maranget, "Warnings for pattern matching", 2007): a
+ * column whose patterns name every constructor is split by constructor,
+ * else only the rows starting with `_` can cover what is missing.
+ */
+
+typedef struct Rows {
+    const PlumExpr ***items; /* items[r][c] */
+    size_t count;
+    size_t columns;
+} Rows;
+
+/* A finite type's number of constructors: 2 for bool, the cases of a
+ * kind, 1 for a tuple; 0 for any other type. */
+static size_t ctor_count(const PlumTy *t) {
+    if (t == NULL) {
+        return 0;
+    }
+    switch (t->kind) {
+    case PLUM_TY_BOOL:
+        return 2;
+    case PLUM_TY_KIND:
+        return t->as.decl->decl != NULL ? t->as.decl->decl->as.kind.case_count : 0;
+    case PLUM_TY_TUPLE:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* How many columns constructor `c` of `t` opens: a tuple's items; a case's
+ * values are always bound by name, so a case opens none. */
+static size_t ctor_arity(const PlumTy *t) {
+    return t->kind == PLUM_TY_TUPLE ? t->as.tuple.count : 0;
+}
+
+static bool is_wild(const PlumExpr *p) {
+    return p == NULL || p->kind == PLUM_EXPR_WILDCARD ||
+           (p->kind == PLUM_EXPR_NAME && p->symbol != NULL && p->symbol->kind == PLUM_SYM_BINDING);
+}
+
+/* The constructor pattern `p` names in type `t`, or -1 (a literal of an
+ * infinite type, a constant, a range: it covers no whole constructor). */
+static long ctor_of(const PlumExpr *p, const PlumTy *t) {
+    switch (t->kind) {
+    case PLUM_TY_BOOL:
+        return p->kind == PLUM_EXPR_BOOL ? (p->as.b ? 0 : 1) : -1;
+    case PLUM_TY_TUPLE:
+        return p->kind == PLUM_EXPR_TUPLE ? 0 : -1;
+    case PLUM_TY_KIND: {
+        const char *name = case_name_of(p);
+        if (name == NULL && p->kind == PLUM_EXPR_CALL &&
+            p->as.call.callee->kind == PLUM_EXPR_FIELD) {
+            name = p->as.call.callee->as.field.name; /* Kind.Case(x) */
+        }
+        const PlumStmt *kind = t->as.decl->decl;
+        for (size_t c = 0; name != NULL && c < kind->as.kind.case_count; c++) {
+            if (strcmp(kind->as.kind.cases[c].name, name) == 0) {
+                return (long)c;
+            }
+        }
+        return -1;
+    }
+    default:
+        return -1;
+    }
+}
+
+/* Text for constructor `c` of `t`, its `arity` items' texts given. */
+static char *ctor_text(const PlumTy *t, size_t c, char **items, size_t arity) {
+    char buf[256] = "";
+    if (t->kind == PLUM_TY_BOOL) {
+        snprintf(buf, sizeof buf, "%s", c == 0 ? "good" : "bad");
+    } else if (t->kind == PLUM_TY_KIND) {
+        const PlumCase *kc = &t->as.decl->decl->as.kind.cases[c];
+        snprintf(buf, sizeof buf, "%s%s", kc->name, kc->param_count > 0 ? "(...)" : "");
+    } else {
+        size_t len = 0;
+        buf[len++] = '(';
+        for (size_t i = 0; i < arity && len < sizeof buf - 8; i++) {
+            len +=
+                (size_t)snprintf(buf + len, sizeof buf - len, "%s%s", i > 0 ? ", " : "", items[i]);
+            if (len >= sizeof buf - 8) {
+                len = sizeof buf - 8;
+                len += (size_t)snprintf(buf + len, sizeof buf - len, "...");
+            }
+        }
+        snprintf(buf + len, sizeof buf - len, ")");
+    }
+    return plum_strdup(buf);
+}
+
+static void free_texts(char **texts, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        plum_free(texts[i]);
+    }
+}
+
+/*
+ * Is a value of the column types `types` matched by no row? If so, and
+ * `witness` isn't NULL, fill witness[0..columns) with the text of one.
+ * `budget` bounds the work on very wide matches; running out counts as
+ * not covered, so such a match needs an `else`.
+ */
+static bool uncovered(const Rows *rows, const PlumTy *const *types, char **witness,
+                      size_t *budget) {
+    size_t n = rows->columns;
+    if (*budget == 0) {
+        for (size_t i = 0; witness != NULL && i < n; i++) {
+            witness[i] = plum_strdup("_");
+        }
+        return true;
+    }
+    (*budget)--;
+    if (n == 0) {
+        return rows->count == 0;
+    }
+    const PlumTy *t = types[0];
+    size_t ctors = ctor_count(t);
+
+    /* Which constructors the first column names. */
+    bool *named = ctors > 0 ? plum_alloc(ctors * sizeof *named) : NULL;
+    size_t named_count = 0;
+    for (size_t c = 0; c < ctors; c++) {
+        named[c] = false;
+    }
+    for (size_t r = 0; r < rows->count; r++) {
+        const PlumExpr *p = rows->items[r][0];
+        long c = is_wild(p) || ctors == 0 ? -1 : ctor_of(p, t);
+        if (c >= 0 && !named[c]) {
+            named[c] = true;
+            named_count++;
+        }
+    }
+
+    bool found = false;
+    if (ctors > 0 && named_count == ctors) {
+        /* Every constructor appears: one of them must leave something out. */
+        for (size_t c = 0; c < ctors && !found; c++) {
+            size_t arity = ctor_arity(t);
+            size_t cols = arity + n - 1;
+            Rows sub = {plum_alloc((rows->count + 1) * sizeof *sub.items), 0, cols};
+            for (size_t r = 0; r < rows->count; r++) {
+                const PlumExpr *p = rows->items[r][0];
+                bool wild = is_wild(p);
+                if (!wild && ctor_of(p, t) != (long)c) {
+                    continue;
+                }
+                const PlumExpr **row = plum_alloc((cols + 1) * sizeof *row);
+                for (size_t i = 0; i < arity; i++) {
+                    row[i] = wild ? NULL : p->as.list.items[i];
+                }
+                for (size_t i = 1; i < n; i++) {
+                    row[arity + i - 1] = rows->items[r][i];
+                }
+                sub.items[sub.count++] = row;
+            }
+            const PlumTy **sub_types = plum_alloc((cols + 1) * sizeof *sub_types);
+            for (size_t i = 0; i < arity; i++) {
+                sub_types[i] = t->as.tuple.items[i];
+            }
+            for (size_t i = 1; i < n; i++) {
+                sub_types[arity + i - 1] = types[i];
+            }
+            char **sub_witness = witness != NULL ? plum_alloc((cols + 1) * sizeof(char *)) : NULL;
+            found = uncovered(&sub, sub_types, sub_witness, budget);
+            if (found && witness != NULL) {
+                witness[0] = ctor_text(t, c, sub_witness, arity);
+                for (size_t i = 1; i < n; i++) {
+                    witness[i] = sub_witness[arity + i - 1];
+                }
+                free_texts(sub_witness, arity);
+            }
+            plum_free(sub_witness);
+            plum_free(sub_types);
+            for (size_t r = 0; r < sub.count; r++) {
+                plum_free((void *)sub.items[r]);
+            }
+            plum_free(sub.items);
+        }
+    } else {
+        /* Some constructor (or, for an open type, some value) isn't named:
+         * only the rows starting with `_` can cover it. */
+        Rows sub = {plum_alloc((rows->count + 1) * sizeof *sub.items), 0, n - 1};
+        for (size_t r = 0; r < rows->count; r++) {
+            if (is_wild(rows->items[r][0])) {
+                sub.items[sub.count++] = rows->items[r] + 1;
+            }
+        }
+        found = uncovered(&sub, types + 1, witness != NULL ? witness + 1 : NULL, budget);
+        if (found && witness != NULL) {
+            size_t missing = 0;
+            while (missing < ctors && named[missing]) {
+                missing++;
+            }
+            if (ctors > 0 && t->kind != PLUM_TY_TUPLE) {
+                witness[0] = ctor_text(t, missing, NULL, 0);
+            } else {
+                witness[0] = plum_strdup("_");
+            }
+        }
+        plum_free(sub.items);
+    }
+    plum_free(named);
+    return found;
+}
+
+/* Is a type, or any item of it, a bool or a kind? */
+static bool has_finite_part(const PlumTy *t) {
+    if (t->kind == PLUM_TY_TUPLE) {
+        for (size_t i = 0; i < t->as.tuple.count; i++) {
+            if (has_finite_part(t->as.tuple.items[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return ctor_count(t) > 0;
+}
+
+/* A match on a tuple: every arm's patterns as rows of one column. */
+static bool tuple_match_exhaustive(Flow *f, const PlumExpr *e, bool report) {
+    const PlumTy *subject = e->as.match.subject->ty;
+    size_t total = 0;
+    for (size_t i = 0; i < e->as.match.arm_count; i++) {
+        total += e->as.match.arms[i].pattern_count;
+    }
+    Rows rows = {plum_alloc((total + 1) * sizeof *rows.items), 0, 1};
+    const PlumExpr **cells = plum_alloc((total + 1) * sizeof *cells);
+    for (size_t i = 0; i < e->as.match.arm_count; i++) {
+        const PlumMatchArm *arm = &e->as.match.arms[i];
+        for (size_t k = 0; k < arm->pattern_count; k++) {
+            cells[rows.count] = arm->patterns[k];
+            rows.items[rows.count] = &cells[rows.count];
+            rows.count++;
+        }
+    }
+    char *witness = NULL;
+    size_t budget = 100000;
+    bool finite = has_finite_part(subject);
+    bool found = uncovered(&rows, &subject, report && finite ? &witness : NULL, &budget);
+    plum_free(cells);
+    plum_free(rows.items);
+    if (found && report) {
+        char t[64];
+        if (finite) {
+            plum_diag_error(f->diags, e->span, "E0503",
+                            "this match on %s doesn't cover %s; add an arm for it or an "
+                            "'else' arm",
+                            plum_ty_text(subject, t, sizeof t), witness);
+        } else {
+            plum_diag_error(f->diags, e->span, "E0503",
+                            "a match on %s can't list every value; add an 'else' arm for the "
+                            "rest",
+                            plum_ty_text(subject, t, sizeof t));
+        }
+    }
+    plum_free(witness);
+    return !found;
+}
+
 static bool match_exhaustive(Flow *f, const PlumExpr *e, bool report) {
     const PlumTy *subject = e->as.match.subject->ty;
     for (size_t i = 0; i < e->as.match.arm_count; i++) {
@@ -233,6 +499,10 @@ static bool match_exhaustive(Flow *f, const PlumExpr *e, bool report) {
                             n_missing == 1 ? "it" : "them");
         }
         return false;
+    }
+
+    if (subject->kind == PLUM_TY_TUPLE) {
+        return tuple_match_exhaustive(f, e, report);
     }
 
     if (subject->kind == PLUM_TY_BOOL) {
@@ -337,6 +607,21 @@ static void walk_expr(Flow *f, const PlumExpr *e) {
         f->loop_depth = 0;
         if (e->as.lambda.block != NULL) {
             walk_stmt(f, e->as.lambda.block);
+            /* A block lambda with a result, given by its context or by its
+             * returns (spec 6.4), must return it on every path, as a
+             * function with '-> type' must. */
+            const PlumTy *t = e->ty;
+            const PlumTy *result = t != NULL && t->kind == PLUM_TY_FUNC ? t->as.func.result : NULL;
+            const PlumStmt *body = e->as.lambda.block;
+            if (result != NULL && result->kind != PLUM_TY_NONE && !plum_ty_is_loose(result) &&
+                !ends(f, body, false)) {
+                const PlumStmt *last = body->as.block.count > 0
+                                           ? body->as.block.stmts[body->as.block.count - 1]
+                                           : body;
+                plum_diag_error(f->diags, last->span, "E0501",
+                                "this lambda doesn't return a value on every path; add a "
+                                "'return' after this");
+            }
         } else {
             walk_expr(f, e->as.lambda.body);
         }

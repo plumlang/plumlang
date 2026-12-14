@@ -1,0 +1,11 @@
+# command: check
+# Calling a function that may be none is E0408, as for any optional value (#335).
+plant f: ((int) -> int)? = none
+drop(f(1))
+branch pick() -> ((int) -> int)? => none
+drop(pick()(1))
+tree Box {
+    g: ((int) -> int)?
+}
+plant b: Box? = Box(none)
+drop(b?.g(1))

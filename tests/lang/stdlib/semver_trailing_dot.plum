@@ -1,0 +1,18 @@
+# semver: a '.' after the last number is no version, in parse, is_valid,
+# is_valid_range, satisfies and compare (#354).
+seed semver
+
+for text in ["1.2.3.", "1.2.3.-beta", "1.2.3.+build", "0.0.0.", "1.2.", "1.", "."] {
+    drop("{text:>14} {semver.is_valid(text)}")
+}
+for r in ["1.2.3.", "^1.2.3.", "~1.2.3.", "=1.2.3.", ">=1.2.3.", "=1.2.3.-beta", "1.2.3", "^1.2.3-beta"] {
+    drop("{r:>14} {semver.is_valid_range(r)}")
+}
+for call in [() => { drop(semver.parse("1.2.3.")) }, () => { drop(semver.compare("1.2.3", "1.2.3.")) },
+             () => { drop(semver.satisfies("1.2.3", "^1.2.3.")) }, () => { drop(semver.satisfies("1.2.3.", "*")) }] {
+    try {
+        call()
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}

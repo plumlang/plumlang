@@ -1,0 +1,4 @@
+tests/lang/tasks/error_channel_type.plum:2:12: error[E0402]: 'value' expects (int, str), found (int, int)
+2 | pairs.send((1, 2))
+  |            ^~~~~~
+1 error

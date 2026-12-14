@@ -181,7 +181,8 @@ struct PlumExpr {
         } call;
         struct {
             PlumExpr *object;
-            PlumExpr *index;
+            PlumExpr *index; /* NULL for Channel[T](...), whose T is a type */
+            PlumType *type;  /* Channel[T](...): T; else NULL */
         } index;
         struct {
             PlumExpr *object;

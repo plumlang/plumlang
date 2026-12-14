@@ -1,7 +1,7 @@
 tests/lang/testing/failing_test.plum
   ok   test_average
   FAIL test_average_rounds_down
-       tests/lang/testing/failing_test.plum:12: AssertError: assertion failed: average of 1 and 2 should round up
+       tests/lang/testing/failing_test.plum:12: AssertError: average of 1 and 2 should round up
          in test_average_rounds_down, line 12
        output:
          checking 1 and 2
