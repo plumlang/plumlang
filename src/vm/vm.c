@@ -125,6 +125,10 @@ typedef struct PlumVM {
      * parked here until the session ends, since channels and other tasks
      * may still point at it. */
     bool session;
+    /* Embedding (plum_vm_whole_runs): each entry and call is a whole run,
+     * as `plum run` is: the tasks it spawned finish their turns, or are
+     * stopped, before it returns. */
+    bool whole_runs;
     PLUM_ARRAY(struct PlumTask *) parked;
     uint64_t steps;        /* calls and backward jumps so far (max_steps) */
     bool limited;          /* a step or memory limit to check (step) */
@@ -2227,7 +2231,7 @@ static bool run_tasks(VM *vm, PlumFunction *main_fn) {
         vm->frame_count = 0;
         vm->handler_count = 0;
         save_task(vm, t);
-        if (t == main && t->state == TASK_DONE && !vm->session) {
+        if (t == main && t->state == TASK_DONE && (!vm->session || vm->whole_runs)) {
             /* The program's own code has ended: the tasks that are ready
              * (spawned and never started, too) run until each ends or
              * waits (spec 12.4); vm_run_main then finishes the main task.
@@ -5117,6 +5121,31 @@ static void park_task(VM *vm, PlumTask *t) {
     plum_array_push(&vm->parked, t); /* the reference moves */
 }
 
+/* Whole runs (embedding): the tasks still waiting, or still in line after
+ * the main task failed, when a run ends are stopped, as `plum run` stops
+ * them. They are parked, not freed: a channel in a global may still name
+ * them, and nothing may wake them in a later run. */
+static void stop_tasks(VM *vm) {
+    for (size_t i = 0; i < vm->tasks.len; i++) {
+        PlumTask *t = vm->tasks.items[i];
+        if (t->state == TASK_IO && vm->poller != NULL) {
+            plum_poller_disarm(vm->poller, t->io_fd, t->io_write);
+        }
+        t->timer_seq++; /* its timer, if it has one, is void */
+        if (task_ended(t)) {
+            plum_release(plum_obj(&t->obj));
+        } else {
+            park_task(vm, t);
+        }
+    }
+    vm->tasks.len = 0;
+    vm->ready.len = 0;
+    for (size_t i = 0; i < vm->timers.len; i++) { /* every one is void now */
+        plum_release(plum_obj(&vm->timers.items[i].task->obj));
+    }
+    vm->timers.len = 0;
+}
+
 /* What's still running when the program (or REPL session) ends is dropped. */
 static void drop_tasks(VM *vm) {
     plum_poller_free(vm->poller);
@@ -5206,6 +5235,9 @@ static int vm_run_main(VM *vm, PlumValue fn, const PlumValue *args, int argc, Pl
         } else {
             park_task(vm, main);
         }
+        if (vm->whole_runs) {
+            stop_tasks(vm);
+        }
     }
     plum_release(plum_obj(&main->obj));
     vm->main_task = NULL;
@@ -5286,6 +5318,10 @@ PlumVM *plum_vm_new(const PlumRunOptions *options, FILE *out, FILE *err) {
     return vm;
 }
 
+void plum_vm_whole_runs(PlumVM *vm) {
+    vm->whole_runs = true;
+}
+
 /* A session's entry or call: what the last one threw is gone, its limits
  * count from zero, and memory is counted while it runs if it has a limit. */
 static int session_run(VM *vm, PlumValue fn, const PlumValue *args, int argc, PlumValue *result) {
@@ -5310,6 +5346,18 @@ static int session_run(VM *vm, PlumValue fn, const PlumValue *args, int argc, Pl
     if (counting) {
         plum_alloc_set_stats(NULL);
         vm->stats = NULL;
+        /* The limit is checked at steps (step_limited), and one operation
+         * between two steps ("x".repeat(n)) can go far past it: a run that
+         * ended well but went past it at any time has failed all the same. */
+        if (code == 0 && !vm->stopped && stats.peak_bytes > o->max_memory) {
+            stop_at_limit(vm, "stopped using more than %lld bytes, the limit of this run",
+                          (long long)o->max_memory);
+            code = vm->exit_code;
+            if (result != NULL) {
+                plum_release(*result);
+                *result = plum_none();
+            }
+        }
     }
     return code;
 }

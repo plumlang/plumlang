@@ -97,6 +97,14 @@ PlumVM *plum_vm_new(const PlumRunOptions *options, FILE *out, FILE *err);
  */
 int plum_vm_run_entry(PlumVM *vm, const PlumCompiled *program, const PlumSource *source);
 
+/*
+ * Embedding: make each entry and call a whole run, as `plum run` is. When
+ * its main task ends, the tasks it spawned take their last turns (spec
+ * 12.4) and their errors are its errors; the ones still waiting are
+ * stopped. Nothing carries over to the next entry, as it does in the REPL.
+ */
+void plum_vm_whole_runs(PlumVM *vm);
+
 /* Has a program called exit()? */
 bool plum_vm_exited(const PlumVM *vm);
 

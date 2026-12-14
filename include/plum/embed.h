@@ -17,8 +17,9 @@
  * Ownership, in one rule: every PlumRef * the library hands you is yours,
  * and you free it with plum_ref_free. Functions that take a PlumRef *
  * only borrow it, with two exceptions, both in host functions: their
- * arguments are lent to you for the length of the call (don't free them),
- * and the result you store in *result passes to the library.
+ * arguments are lent to you, read-only, for the length of the call (don't
+ * free or change them), and the result you store in *result passes to the
+ * library.
  *
  * A state, and the values made with it, are used by one thread at a time.
  * Free every value before freeing its state.
@@ -83,12 +84,14 @@ typedef enum PlumKind {
 
 /*
  * A host function: C that Plumlang calls (plum_register). `args` are the
- * call's arguments, lent for the length of the call. Return PLUM_OK with
- * the result in *result (a new value; NULL means none), or the status of
- * plum_throw to throw an Error in the program.
+ * call's arguments, lent for the length of the call and read-only: to
+ * change one, plum_ref_copy it and change the copy. Return PLUM_OK with
+ * the result in *result (a new value, or a copy of an argument; NULL
+ * means none), or the status of plum_throw to throw an Error in the
+ * program.
  */
-typedef PlumStatus (*PlumHostFn)(PlumState *S, PlumRef *const *args, size_t argc, PlumRef **result,
-                                 void *userdata);
+typedef PlumStatus (*PlumHostFn)(PlumState *S, const PlumRef *const *args, size_t argc,
+                                 PlumRef **result, void *userdata);
 
 /* PLUM_API_VERSION of the library linked in, and Plumlang's version ("2.6.0"). */
 PLUM_API int plum_api_version(void);
@@ -109,7 +112,10 @@ PLUM_API PlumStatus plum_set_output(PlumState *S, FILE *out, FILE *err);
  * bounds the time a run takes. `max_memory` is the bytes a run may have in
  * use beyond what it started with; it counts every allocation in the
  * process while it runs, so use it with one state running at a time. Past
- * a limit the program stops with PLUM_ERR_LIMIT.
+ * a limit the program stops with PLUM_ERR_LIMIT. Memory is checked at
+ * steps and when the run ends, not at each allocation: one operation can
+ * take more before the program stops, and memory the machine can't give
+ * ends the process (docs/embedding.md).
  */
 PLUM_API PlumStatus plum_set_limits(PlumState *S, uint64_t max_steps, int64_t max_memory);
 /* With `on`, functions that reach outside the process (files, the network,
@@ -122,7 +128,8 @@ PLUM_API PlumStatus plum_set_sandbox(PlumState *S, bool on);
  * Compile and run `source` (`len` bytes of UTF-8). Each run sees what the
  * runs before it declared: functions, variables, trees. `name` names the
  * code in errors, and relative imports (`seed ./x`) are found from it;
- * NULL means "main.plum".
+ * NULL means "main.plum". A run, like a call, is a whole program run: the
+ * tasks it spawns end (or are stopped) before it returns.
  */
 PLUM_API PlumStatus plum_run_string(PlumState *S, const char *name, const char *source, size_t len);
 /* The same with the file at `path`. */

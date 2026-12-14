@@ -71,6 +71,12 @@ struct PlumSymbol {
 void plum_resolve(const PlumProgram *program, PlumArena *arena, PlumInterner *names,
                   PlumDiagList *diags, PlumMap *exports);
 
+/* The same for a module of an embedded program (src/embed), which may
+ * seed the host program's functions, `host`, by that module's name. */
+void plum_resolve_hosted(const PlumProgram *program, PlumArena *arena, PlumInterner *names,
+                         PlumDiagList *diags, PlumMap *exports,
+                         const struct PlumNativeModule *host);
+
 /*
  * The REPL: the names earlier entries declared (name -> PlumSymbol*) and
  * their kinds' cases, which each new entry sees.

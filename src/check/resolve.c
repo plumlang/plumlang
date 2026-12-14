@@ -1342,11 +1342,17 @@ static void declare_module(Resolver *r, const PlumProgram *program) {
 
 void plum_resolve(const PlumProgram *program, PlumArena *arena, PlumInterner *names,
                   PlumDiagList *diags, PlumMap *exports) {
+    plum_resolve_hosted(program, arena, names, diags, exports, NULL);
+}
+
+void plum_resolve_hosted(const PlumProgram *program, PlumArena *arena, PlumInterner *names,
+                         PlumDiagList *diags, PlumMap *exports, const PlumNativeModule *host) {
     Resolver r;
     memset(&r, 0, sizeof r);
     r.arena = arena;
     r.names = names;
     r.diags = diags;
+    r.host = host;
     plum_map_init(&r.cases);
 
     Scope builtins, module;

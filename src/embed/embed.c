@@ -773,6 +773,7 @@ PlumState *plum_state_new(void) {
     S->scope.host = &S->host;
     S->vm = plum_vm_new(&S->options, stdout, stderr);
     plum_vm_set_host(S->vm, &S->host, S);
+    plum_vm_whole_runs(S->vm);
     return S;
 }
 
@@ -863,7 +864,8 @@ static bool check_run(PlumState *S, PlumModule *entry, PlumModule **added, size_
             plum_resolve_entry(&m->program, &S->modules.arena, &S->modules.names, &m->diags,
                                &S->scope, names);
         } else {
-            plum_resolve(&m->program, &S->modules.arena, &S->modules.names, &m->diags, &m->exports);
+            plum_resolve_hosted(&m->program, &S->modules.arena, &S->modules.names, &m->diags,
+                                &m->exports, &S->host);
         }
         if (m->diags.errors == 0 && m == entry) {
             plum_typecheck_entry(&m->program, &S->modules.arena, &S->modules.names, &m->diags);
@@ -897,7 +899,10 @@ static PlumStatus run_text(PlumState *S, const char *path, char *text, size_t le
         for (size_t i = 0; i < count; i++) {
             list[i].program = &added[i]->program;
             list[i].diags = &added[i]->diags;
-            list[i].path = added[i] != entry ? added[i]->path : NULL;
+            /* The entry's path too (plum and the REPL leave it NULL, for
+             * the program's own file): its functions outlive the run, and
+             * their errors must name their own file, not a later run's. */
+            list[i].path = added[i]->path;
         }
         bool ok = plum_repl_compile(S->compiler, list, count, false, &compiled);
         plum_free(list);
@@ -1062,30 +1067,45 @@ static bool call_host(PlumNative *n, const PlumValue *args, int argc, PlumValue 
     size_t index = 0;
     PlumState *S = plum_native_host(n, &index);
     const HostFunction *h = &S->hosted[index];
+    /* Each box holds a reference of its own, so a host function that
+     * changes an argument anyway (casting away its const) changes a copy,
+     * never the program's value under the program's feet. */
     PlumRef boxes[MAX_PARAMS];
-    PlumRef *lent[MAX_PARAMS];
+    const PlumRef *lent[MAX_PARAMS];
     size_t count = argc > 0 && argc <= MAX_PARAMS ? (size_t)argc : 0;
     for (size_t i = 0; i < count; i++) {
-        boxes[i].v = args[i];
+        boxes[i].v = plum_retain(args[i]);
         lent[i] = &boxes[i];
     }
     PlumRef *out = NULL;
     plum_free(S->thrown);
     S->thrown = NULL;
     PlumStatus status = h->fn(S, lent, count, &out, h->userdata);
+    /* The result may be one of the arguments (`*result = args[0]`): its
+     * box isn't the host function's to give, so its value is taken with
+     * a reference of its own and the box stays. */
+    bool out_lent = false;
+    for (size_t i = 0; i < count && out != NULL; i++) {
+        out_lent = out_lent || out == &boxes[i];
+    }
+    PlumValue v = plum_none();
+    if (out != NULL && out_lent) {
+        v = plum_retain(out->v);
+    } else if (out != NULL) {
+        v = out->v;
+        plum_free(out);
+    }
+    for (size_t i = 0; i < count; i++) {
+        plum_release(boxes[i].v);
+    }
     if (status != PLUM_OK) {
-        plum_ref_free(out);
+        plum_release(v);
         char *message = S->thrown;
         S->thrown = NULL;
         bool ok = plum_native_throw(n, PLUM_ERROR_ERROR, "%s",
                                     message != NULL ? message : "the host function failed");
         plum_free(message);
         return ok;
-    }
-    PlumValue v = plum_none();
-    if (out != NULL) {
-        v = out->v;
-        plum_free(out);
     }
     Why why;
     bool ok = conform(h->result, v, result, &why, 0);

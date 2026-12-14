@@ -35,6 +35,13 @@ cc -std=c11 -Iinclude app.c build/release/libplum.a -lm -ldl -lpthread -o app
 `make lib SQLITE=0` leaves SQLite out, and `make lib NANBOX=1` uses the
 other value layout. The API is the same in every build.
 
+The only global symbols in `libplum.a` are the functions of `embed.h`.
+Everything else, plum's own functions and the vendored SQLite and Mbed
+TLS included, is local to the library. A program can link its own
+SQLite or Mbed TLS next to it: its calls go to its own copy, not to
+plum's. (`make lib` needs `ld -r` and, outside macOS, `objcopy`. It
+doesn't work with `LTO=1`.)
+
 With CMake (any system, MSVC included), the target is `plum_embed`. Link
 it, and its include directory and dependencies come with it:
 
@@ -48,6 +55,11 @@ also builds a shared library, `libplum.so` or `libplum.dylib`
 (`libplum_shared.dll` with MSVC). A program using the DLL defines
 `PLUM_SHARED` before including the header; the CMake target does it for
 you.
+
+The shared library exports the functions of `embed.h` and nothing else.
+The static CMake target links plum's internal libraries as they are, so
+their symbols stay global. A program with its own SQLite or Mbed TLS
+should use the shared library, or `make lib`'s `libplum.a`.
 
 There are no install rules yet: copy `include/plum/` and the library, or
 use the CMake target.
@@ -64,8 +76,8 @@ of this, and CI builds and runs it on Linux, macOS and Windows.
 #include <string.h>
 
 /* host.greeting(name: str) -> str, written in C */
-static PlumStatus greeting(PlumState *S, PlumRef *const *args, size_t argc,
-                           PlumRef **result, void *userdata) {
+static PlumStatus greeting(PlumState *S, const PlumRef *const *args,
+                           size_t argc, PlumRef **result, void *userdata) {
     (void)argc;
     (void)userdata;
     size_t len = 0;
@@ -152,6 +164,13 @@ runs before it declared, like entries in the [REPL](repl.md): one run
 can define functions and a later one can use them. A run that fails
 declares nothing.
 
+Unlike REPL entries, each run and each call is a whole program run, as
+`plum run` is. When its own code ends, the tasks it spawned take their
+last turns before it returns. An error in one of them, which nothing
+waited for, is the run's error (`PLUM_ERR_RUNTIME`). A task still
+waiting then (for a channel, say) is stopped. Nothing carries over to
+the next run or call, and nothing runs between them.
+
 `name` names the code in errors, and `seed ./other` imports are found
 relative to it. `NULL` means `main.plum`. Names starting with `<` are
 refused: they mark modules built into plum.
@@ -201,8 +220,9 @@ A `Json` value is made of the others: `none` (or a JSON null), `bool`,
 `Json` result reads the same way. A JSON null in it is `PLUM_KIND_NULL`.
 
 Anything else a function can return (an object, a set, a tuple, a
-function) is `PLUM_KIND_OTHER`. C can hold it, pass it back to a function
-that takes it, and free it, but not look inside.
+function) is `PLUM_KIND_OTHER`. C can hold it, copy it and free it, but
+not look inside it. It can't pass it to `plum_call` either: a parameter
+of such a type gives `PLUM_ERR_TYPE`, whatever the value.
 
 The readers check the kind. `plum_ref_as_int` on a `str` returns `false`
 and leaves its output alone. `plum_ref_as_float` takes an `int` too.
@@ -221,8 +241,10 @@ isn't UTF-8. Map keys are `int`, `str` or `bool`.
 - `plum_ref_copy` gives a second reference to the same value; each is
   freed on its own.
 - In a host function, the arguments are lent to you for the length of
-  the call: read them, copy them with `plum_ref_copy`, but don't free
-  them. The value you store in `*result` passes to the library.
+  the call, read-only (`const PlumRef *`): read them, copy them with
+  `plum_ref_copy`, but don't free or change them. To change one, change
+  a copy. The value you store in `*result` passes to the library. It may
+  be a copy of an argument (`plum_ref_copy(args[0])`).
 - Error strings (`plum_error_message` and the rest) belong to the state.
   They stay until the next run or call.
 
@@ -251,6 +273,9 @@ seed host { add }
 plant m = add(2, 3)
 ```
 
+Any module of the program can seed `host`: the run's own code, and the
+files it imports with `seed ./other`.
+
 The signature is written like Plumlang's. The types are `int`, `float`,
 `str`, `bool`, `none`, `Json`, `list[T]`, `map[K, V]` (with `K` an `int`,
 `str` or `bool`) and `T?`. Without `-> T` the result is `none`. The
@@ -260,7 +285,7 @@ between runs, and a later run can use it. A name can be registered only
 once.
 
 ```c
-static PlumStatus add(PlumState *S, PlumRef *const *args, size_t argc,
+static PlumStatus add(PlumState *S, const PlumRef *const *args, size_t argc,
                       PlumRef **result, void *userdata) {
     int64_t a = 0, b = 0;
     plum_ref_as_int(args[0], &a);
@@ -310,7 +335,9 @@ The details:
   (`IndexError`, `ValueError`, `Error`). It is `""` when there is no error.
 - `plum_error_message(S)`: what went wrong, in one line.
 - `plum_error_file(S)`, `plum_error_line(S)`, `plum_error_column(S)`:
-  where it is. A runtime error has a line but no column (0).
+  where it is. A runtime error has a line but no column (0). An error in
+  a function names the file of the run that declared it, even when a
+  later call runs it.
 - `plum_error_text(S)`: all of it, as `plum run` would print it. For a
   compile error, every error of the run, one per line
   (`rules.plum:3:16: error[E0402]: ...`). For a runtime error, the error
@@ -335,6 +362,17 @@ default.
   started with. It counts every allocation in the process while the run
   goes on, so use it with one state running at a time.
 
+`max_memory` is checked at each step and when the run ends, not at each
+allocation. One operation (`"ab".repeat(n)`, say) can take far more than
+the limit before the check sees it. The run still fails with
+`PLUM_ERR_LIMIT`, but the memory was taken, and values held in global
+variables stay until the state is freed. If the machine can't give that
+memory at all, the process ends (see below). So `max_memory` bounds what
+a script may keep, not the largest allocation it can ask for. For code
+you don't trust, also bound the process itself: run it in a process of
+its own, with the system's memory limits (`ulimit -v`, `setrlimit`, a
+container or a Windows job object).
+
 `plum_set_sandbox(S, true)` makes the functions that reach outside the
 process throw an `IOError`: files, the network, running commands and
 sleeping. Foreign functions (`--allow-ffi`) are always off in a state.
@@ -344,7 +382,9 @@ is finished (`plum_finished`), and later runs and calls give
 `PLUM_ERR_USAGE`. Make a new state to start again.
 
 Running out of memory itself (not the limit, the machine) ends the
-process with a message, as it does in plum.
+process with a message and exit code 1, as it does in plum. The library
+can't stop a run halfway through an allocation and leave the state
+sound, so it doesn't try.
 
 ## Threads
 
@@ -378,7 +418,7 @@ this promise.
 - Run precompiled bytecode. A state runs source code. Plumlang has no
   bytecode file format to load yet.
 - Read objects of a tree, sets, tuples and kinds from C, or pass them
-  in. C can hold such a value it was given and pass it back.
+  in. C can hold such a value it was given and free it, nothing more.
 - Turn a `Json` into JSON text or back. A script can do that with the
   `json` module.
 - Install rules for the library and header.

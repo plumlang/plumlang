@@ -49,7 +49,7 @@ static void expect(int ok, const char *what) {
 }
 
 /* host.greeting(name: str) -> str, written in C. */
-static PlumStatus greeting(PlumState *S, PlumRef *const *args, size_t argc, PlumRef **result,
+static PlumStatus greeting(PlumState *S, const PlumRef *const *args, size_t argc, PlumRef **result,
                            void *userdata) {
     const char *salutation = userdata;
     size_t len = 0;
