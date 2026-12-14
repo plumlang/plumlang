@@ -8,6 +8,7 @@
 #   tests/doc/expected/html/*   the site `plum doc` writes
 #   tests/doc/expected/md/*     --format md
 #   tests/doc/expected/json/*   --format json
+#   tests/doc/expected/table/*  --format table, as docs/stdlib uses
 #   tests/doc/expected/warnings.err   what it says about the doc comments
 #   tests/doc/expected/test.out       `plum doc --test`, whose examples
 #                                     pass but one
@@ -78,7 +79,7 @@ exits() {
 }
 
 # Each format: the same files, with the same text.
-for format in html md json; do
+for format in html md json table; do
     "$PLUM" doc tests/doc/sample --format "$format" --out "$tmp/$format" >"$tmp/out" 2>"$tmp/err"
     exits "--format $format" 0 $?
     grep -v '^plum doc: ' "$tmp/err" >"$tmp/warnings"
