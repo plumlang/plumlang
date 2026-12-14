@@ -1,0 +1,131 @@
+# template: variables, loops, conditionals and includes, HTML escaping by
+# default, templates checked when they're loaded, and errors with the
+# template line.
+seed template
+seed fs
+
+plant data: Json = {
+    "name": "Ada <Lovelace> & \"co\" 'x'",
+    "items": [3, 1, 2], "empty": [], "n": 5, "price": 2.5, "flag": good, "nothing": none,
+    "user": {"name": "Ada", "admin": good, "tags": ["math", "engines"]},
+    "rows": [{"id": 1, "title": "One"}, {"id": 2, "title": "<Two>"}],
+}
+plant show = (text: str) => drop(template.render_text(text, data))
+
+drop("== output and escaping")
+show(r"{{ name }}")
+show(r"{{ name | raw }}")
+drop(template.render_text(r"{{ name }}", data, html: bad))
+show(r"{{ n }} {{ price }} {{ flag }} [{{ nothing }}] {{ items }} {{ user.tags.0 }} {{ user['name'] }} {{ rows[1].title }}")
+show(r"""{{ "literal \"q\" \{ \} \n" | trim }} {{ 'single' }} {{ -3 }} {{ 1.25 }} {{ good }} {{ bad }}""")
+show(r"{{ '{{' }} is how a template writes two braces")
+
+drop("== filters")
+show(r"{{ user.name | upper }} {{ user.name | lower }} [{{ '  pad  ' | trim }}] {{ name | length }} {{ items | length }} {{ user | length }}")
+show(r"{{ user.tags | join(' + ') }} {{ items | first }} {{ items | last }} {{ empty | first | default('no first') }}")
+show(r"{{ missing | default('fallback') }} {{ nothing | default(n) }} {{ n | default(0) }}")
+show(r"{{ user | json }} {{ user | json | raw }}")
+show(r"{{ 'a b&c/d' | url }} {{ n | url }} {{ name | upper | raw }}")
+
+drop("== conditions")
+show(r"{% if flag %}yes{% end %}{% if not flag %}no{% end %}")
+show(r"{% if n > 3 and n <= 5 %}in range{% end %} {% if n == 5.0 %}equal{% end %} {% if 'b' < 'a' or n != 5 %}x{% else %}else{% end %}")
+show(r"{% if missing %}set{% elif empty %}empty{% elif user.admin %}admin{% else %}none{% end %}")
+show(r"{% if 'math' in user.tags %}in{% end %} {% if 'name' in user %}key{% end %} {% if 'Love' in name %}sub{% end %} {% if 4 not in items %}not in{% end %}")
+show(r"{% if missing == none %}missing is none{% end %} {% if (n > 1) == good %}paren{% end %}")
+show(r"{% if 0 %}0{% elif '' %}''{% elif empty %}[]{% elif 0.0 %}0.0{% else %}all falsy{% end %}")
+
+drop("== loops")
+show(r"{% for i in items %}{{ i }}{% if not loop.last %}, {% end %}{% end %}")
+show(r"{% for i in items %}{{ loop.index }}/{{ loop.index0 }}/{{ loop.length }}{% if loop.first %}!{% end %} {% end %}")
+show(r"{% for k, v in user %}{{ k }}={{ v }}; {% end %}")
+show(r"{% for k in user %}{{ k }} {% end %}")
+show(r"{% for x in empty %}x{% else %}empty list{% end %} {% for x in nothing %}x{% else %}none too{% end %}")
+show(r"{% for r in rows %}{% for t in user.tags %}{{ r.id }}{{ t }}{{ loop.index }} {% end %}{% end %}")
+show(r"{% for item in items %}{{ item }}{% end %}{{ item | default('loop names end with the loop') }}")
+
+drop("== whitespace")
+show(r"""<ul>
+  {% for r in rows %}
+  <li>{{ r.title }}</li>
+  {% end %}
+</ul>
+{# a comment on its own line goes with it #}
+done""")
+show(r"""a   {%- if flag -%}   b   {%- end -%}   c
+{{- n -}}
+d""")
+show("line one\r\n" + r"{% if flag %}" + "\r\nline two\r\n" + r"{% end %}" + "\r\n")
+show(r"""{% if flag %}  {{ n }}  {% end %}   (two tags on a line stay)""")
+
+drop("== includes and load")
+plant dir = "tests/lang/stdlib/template_files"
+drop(fs.is_dir(dir))
+plant files = template.load(dir)
+drop(files.keys())
+drop(template.render(files, "welcome.txt", {"user": {"name": "Ada", "plan": "free", "trial_days": 3}}, html: bad))
+drop(template.render(files, "welcome.txt", {"user": {"name": "Bob", "plan": "pro", "trial_days": 0}, "team": "Plum"}, html: bad))
+drop(template.render(files, "config.toml.tmpl", {"host": "0.0.0.0", "ports": [80, 443], "env": {"MODE": "prod", "QUOTE": "say \"hi\""}}, html: bad))
+plant set = {"page": r"""<h1>{{ title }}</h1>{% include "list" %}""", "list": r"""{% for x in xs %}{% include "item" %}{% end %}""", "item": r"<i>{{ x }}</i>"}
+template.check(set)
+drop(template.render(set, "page", {"title": "T & t", "xs": ["<a>", "b"]}))
+plant typed: map[str, str] = {"greeting": "hi"}
+drop(template.render_text(r"{{ greeting }}!", typed))
+
+drop("== parse errors: name, line and column")
+plant broken = [
+    r"{{ name", r"{% if flag %}never closed", "line 1\nline 2\n" + r"{% end %}", r"{% for in items %}{% end %}",
+    r"{% for x of items %}{% end %}", r"{{ name | shout }}", r"{{ name | join }}", r"{{ name | upper(1) }}",
+    "\n\n   " + r"{% while x %}", r"{% endif %}", r"{{ }}", r"{{ a = 1 }}", r"{{ a b }}", r"{{ 'unclosed }}",
+    r"{% if a %}{% else %}{% elif b %}{% end %}", r"{% for x in xs %}{% elif b %}{% end %}", r"{% include name %}",
+    r"""{% include "other" %}""", r"{{ a ~ b }}", r"{{ (a }}", r"{{ a. }}", r"{{ a[1 }}", r"{# never closed",
+    r"{% else %}", r"{% for loop in xs %}{% end %}", r"{{ 99999999999999999999 }}", r"{{ '\q' }}",
+    r"{{ " + "(".repeat(80) + "a" + ")".repeat(80) + r" }}", r"{% if a %}".repeat(101),
+]
+for text in broken {
+    try {
+        drop(template.render_text(text, data))
+    } catch e: ParseError {
+        drop(e.message)
+    }
+}
+try {
+    template.check({"index.html": "<p>\n" + r"""{% include "missing.html" %}""", "ok.html": "ok"})
+} catch e: ParseError {
+    drop(e.message)
+}
+try {
+    template.check({"a": r"{% if %}"})
+} catch e: ParseError {
+    drop(e.message)
+}
+
+drop("== render errors: name and line")
+plant failing = [
+    r"{{ nmae }}", "\n" + r"{{ user.nmae }}", r"{{ items.7 }}", r"{{ user.nmae | upper | default('default comes first') }}",
+    r"{% for x in n %}{% end %}", r"{% for k, v in items %}{% end %}", r"{% for x in missing %}{% end %}",
+    r"{{ n < 'a' }}", r"{{ n | length }}", r"{{ n | join(',') }}", r"{{ items | join(1) }}", r"{{ n | first }}",
+    r"{% if 1 in n %}{% end %}", r"{% if n in 'abc' %}{% end %}", r"{% if 'a' in missing %}{% end %}",
+]
+for text in failing {
+    try {
+        drop(template.render_text(text, data))
+    } catch e: ValueError {
+        drop(e.message)
+    }
+}
+try {
+    drop(template.render({"a": r"""{% include "a" %}"""}, "a", data))
+} catch e: ValueError {
+    drop(e.message)
+}
+try {
+    drop(template.render({"a": "x"}, "b", data))
+} catch e: ValueError {
+    drop(e.message)
+}
+try {
+    drop(template.load("tests/lang/stdlib/no_such_dir"))
+} catch e: IOError {
+    drop(e.message)
+}

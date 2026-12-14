@@ -1,0 +1,114 @@
+== output and escaping
+Ada &lt;Lovelace&gt; &amp; &quot;co&quot; &#39;x&#39;
+Ada <Lovelace> & "co" 'x'
+Ada <Lovelace> & "co" 'x'
+5 2.5 good [] [3, 1, 2] math Ada &lt;Two&gt;
+literal &quot;q&quot; { } single -3 1.25 good bad
+{{ is how a template writes two braces
+== filters
+ADA ada [pad] 25 3 3
+math + engines 3 2 no first
+fallback 5 5
+{&quot;name&quot;:&quot;Ada&quot;,&quot;admin&quot;:true,&quot;tags&quot;:[&quot;math&quot;,&quot;engines&quot;]} {"name":"Ada","admin":true,"tags":["math","engines"]}
+a%20b%26c%2Fd 5 ADA <LOVELACE> & "CO" 'X'
+== conditions
+yes
+in range equal else
+admin
+in key sub not in
+missing is none paren
+all falsy
+== loops
+3, 1, 2
+1/0/3! 2/1/3 3/2/3 
+name=Ada; admin=good; tags=[&quot;math&quot;, &quot;engines&quot;]; 
+name admin tags 
+empty list none too
+1math1 1engines2 2math1 2engines2 
+312loop names end with the loop
+== whitespace
+<ul>
+  <li>One</li>
+  <li>&lt;Two&gt;</li>
+</ul>
+done
+abc5d
+line one
+line two
+
+  5     (two tags on a line stay)
+== includes and load
+good
+["config.toml.tmpl", "emails/footer.txt", "welcome.txt"]
+Hello Ada,
+
+Your trial ends in 3 days.
+-- 
+The team
+
+Hello Bob,
+
+Thanks for going Pro.
+-- 
+Plum
+
+# generated: do not edit
+[server]
+host = "0.0.0.0"
+ports = [80, 443]
+MODE = "prod"
+QUOTE = "say \"hi\""
+
+<h1>T &amp; t</h1><i>&lt;a&gt;</i><i>b</i>
+hi!
+== parse errors: name, line and column
+template:1:1: this '{{' isn't closed with '}}'
+template:1:1: this {% if %} isn't closed with {% end %}
+template:3:1: this {% end %} has no {% if %} or {% for %} to belong to
+template:1:8: 'in' can't be the name of a loop variable
+template:1:10: expected 'in', found 'of'
+template:1:11: there is no filter 'shout'; the filters are raw, upper, lower, trim, length, join, default, json, url, first, last
+template:1:16: 'join' takes an argument: join(...)
+template:1:16: 'upper' takes no arguments
+template:3:7: 'while' isn't a tag; the tags are if, elif, else, for, include and end
+template:1:4: 'endif' isn't a tag: every block ends with {% end %}
+template:1:1: this {{ }} has nothing in it
+template:1:6: '=' compares nothing; write '==' to compare
+template:1:6: expected the end of the tag, found 'b'
+template:1:4: this string isn't closed
+template:1:21: this if already has its {% else %}
+template:1:18: {% elif %} belongs in an if, not a for
+template:1:12: expected the name of a template, in quotes, found 'name'
+template:1:1: render_text has no templates to include; use load (or a map) and render
+template:1:6: '~' doesn't belong in a template expression
+template:1:7: the tag ends where ')' should be
+template:1:7: the tag ends where a field name after '.' should be
+template:1:8: the tag ends where ']' should be
+template:1:1: this comment isn't closed with '#}'
+template:1:1: this {% else %} has no {% if %} or {% for %} to belong to
+template:1:8: 'loop' can't be the name of a loop variable
+template:1:4: this number doesn't fit in an int
+template:1:5: '\q' isn't an escape; the escapes are \n \t \r \\ \" \'
+template:1:68: this expression nests more than 64 deep
+template:1:1001: blocks nest more than 100 deep
+index.html:2:1: there is no template 'missing.html' to include
+a:1:7: the tag ends where a value should be
+== render errors: name and line
+template:1: 'nmae' is not in the data
+template:2: 'user.nmae' is not in the data
+template:1: 'items.7' is not in the data
+template:1: 'user.nmae' is not in the data
+template:1: a for needs a list or a map, not int
+template:1: two names (for key, value) need a map
+template:1: 'missing' is not in the data
+template:1: can't order int and str
+template:1: 'length' needs a str, list or map, not int
+template:1: 'join' needs a list, not int
+template:1: join's separator must be a str
+template:1: 'first' needs a list, not int
+template:1: 'in' needs a str, list or map, not int
+template:1: 'in' a str needs a str on its left, not int
+template:1: 'missing' is not in the data
+a:1: includes nest more than 32 deep
+render: there is no template 'b'
+load("tests/lang/stdlib/no_such_dir"): not a directory

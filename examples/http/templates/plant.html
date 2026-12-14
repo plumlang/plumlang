@@ -1,0 +1,9 @@
+{% include "layout_top.html" %}
+<h1>{{ plant.name }}</h1>
+<dl>
+  <dt>Water</dt><dd>every {{ plant.water_days }} days</dd>
+{% for key, value in plant.notes %}
+  <dt>{{ key }}</dt><dd>{{ value }}</dd>
+{% end %}
+</dl>
+{% include "layout_bottom.html" %}

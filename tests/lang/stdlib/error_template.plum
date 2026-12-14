@@ -1,0 +1,3 @@
+seed template
+plant page = "<ul>\n" + r"{% for item in items %}" + "\n<li>" + r"{{ item.name }</li>" + "\n</ul>\n"
+drop(template.render_text(page, {"items": []}))

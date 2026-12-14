@@ -11,7 +11,7 @@ here=$(dirname "$0")
 root="$here/../.."
 
 rm -rf "$dir"
-for t in lexer parser check run json format http inflate bigint regex decimal yaml xml markdown; do
+for t in lexer parser check run json format http inflate bigint regex decimal yaml xml markdown template; do
     mkdir -p "$dir/$t"
 done
 
@@ -72,6 +72,19 @@ done
 for f in $(find "$root/docs" "$root/tests" "$root/examples" -name '*.md' | sort); do
     i=$((i + 1))
     cp "$f" "$dir/markdown/$i.md"
+# Templates: the repository's own, and a few made here.
+i=0
+for doc in '' 'Hello {{ name }}!' '{% for i in items %}{{ loop.index }}{{ i }}{% else %}-{% end %}' \
+    '{% if n > 2 and "a" in user.tags %}y{% elif not empty %}z{% else %}w{% end %}' \
+    '{{ user | json | raw }} {{ items | join(", ") | upper }} {{ nope | default(1) }}' \
+    '{% include "part" %}{% include "page" %}' '{# c #}\n  {%- if 1 -%}  x  {%- end %}' \
+    '{{ user["name"] }}{{ items.0 }}{{ (n) }}' '{% for k, v in user %}{{ k }}={{ v }}{% end %}'; do
+    i=$((i + 1))
+    printf '%b' "$doc" >"$dir/template/$i.txt"
+done
+for f in $(find "$root/tests" "$root/examples" -path '*template*' -type f | sort); do
+    i=$((i + 1))
+    cp "$f" "$dir/template/$i.txt"
 done
 
 # Formats: a value kind byte, eight bytes of number, the format, a zero

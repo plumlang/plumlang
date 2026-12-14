@@ -1,0 +1,7 @@
+# generated: do not edit
+[server]
+host = {{ host | json }}
+ports = [{{ ports | join(", ") }}]
+{% for name, value in env %}
+{{ name }} = {{ value | json }}
+{% end %}
