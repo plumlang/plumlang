@@ -14,6 +14,7 @@
 #include "util/alloc.h"
 #include "util/array.h"
 #include "util/fmt.h"
+#include "vm/collections.h"
 #include "vm/table.h"
 
 #include <errno.h>
@@ -559,6 +560,15 @@ static bool write_value(Writer *w, PlumValue v, int depth) {
         }
         plum_array_push(&w->out, ']');
         return true;
+    }
+    case PLUM_OBJ_DEQUE:
+    case PLUM_OBJ_HEAP: {
+        /* an array: a deque front to back, a heap in the order it pops */
+        PlumList *items = plum_is_obj(v, PLUM_OBJ_DEQUE) ? plum_deque_to_list(plum_as_deque(v))
+                                                         : plum_heap_sorted(plum_as_heap(v));
+        bool ok = write_value(w, plum_obj(&items->obj), depth);
+        plum_release(plum_obj(&items->obj));
+        return ok;
     }
     case PLUM_OBJ_MAP: {
         const PlumTable *t = plum_as_table(v);

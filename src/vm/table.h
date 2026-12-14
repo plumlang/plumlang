@@ -6,7 +6,8 @@
  * leaves a gap that the next rebuild closes.
  *
  * Keys are hashed with SipHash under the table's random key (util/random.h).
- * A set is a table whose values are all none.
+ * A set is a table whose values are all none; a counter (spec 3.4), one
+ * whose values are the counts of its keys, each 1 or more.
  *
  * Like lists, tables are values: plum_table_unique copies a shared table
  * before a change.
@@ -30,6 +31,7 @@ typedef struct PlumTableEntry {
 typedef struct PlumTable {
     PlumObj obj;
     bool is_set;
+    bool is_counter;
     uint64_t seed[2];
     PlumTableEntry *entries; /* in insertion order */
     size_t used;             /* entries, gaps included */
@@ -44,6 +46,8 @@ static inline PlumTable *plum_as_table(PlumValue v) {
 }
 
 PlumTable *plum_table_new(bool is_set, const uint64_t seed[2]);
+/* An empty counter. */
+PlumTable *plum_counter_new(const uint64_t seed[2]);
 
 /* The value stored for `key`, or NULL. */
 PlumValue *plum_table_find(const PlumTable *t, PlumValue key);

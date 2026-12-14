@@ -29,7 +29,7 @@ typedef enum PlumObjType {
     PLUM_OBJ_STRING,
     PLUM_OBJ_FUNCTION,
     PLUM_OBJ_LIST,
-    PLUM_OBJ_MAP,       /* maps and sets: vm/table.h */
+    PLUM_OBJ_MAP,       /* maps, sets and counters: vm/table.h */
     PLUM_OBJ_CELL,      /* a captured variable's box */
     PLUM_OBJ_CLOSURE,   /* a function with the cells it captured */
     PLUM_OBJ_TREE_INFO, /* what the VM knows about a tree: name, parent, fields */
@@ -41,6 +41,8 @@ typedef enum PlumObjType {
     PLUM_OBJ_INT,       /* an int too large to store inline (PLUM_NANBOX) */
     PLUM_OBJ_TUPLE,     /* a tuple: a fixed row of values that never changes */
     PLUM_OBJ_JSON_NULL, /* a JSON null: a Json value, distinct from none (#271) */
+    PLUM_OBJ_DEQUE,     /* a deque: vm/collections.h */
+    PLUM_OBJ_HEAP,      /* a heap: vm/collections.h */
 } PlumObjType;
 
 /*
@@ -60,6 +62,9 @@ typedef enum PlumMadeKind {
     PLUM_MADE_TASK,
     PLUM_MADE_CHANNEL,
     PLUM_MADE_TUPLE,
+    PLUM_MADE_DEQUE,
+    PLUM_MADE_HEAP,
+    PLUM_MADE_COUNTER,
     PLUM_MADE_COUNT
 } PlumMadeKind;
 

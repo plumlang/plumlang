@@ -7,6 +7,7 @@
 #include "util/alloc.h"
 #include "util/fmt.h"
 #include "util/random.h"
+#include "vm/collections.h"
 #include "vm/methods.h"
 #include "vm/table.h"
 #include "vm/text.h"
@@ -601,10 +602,31 @@ static const char *type_name(PlumValue v) {
         case PLUM_OBJ_TUPLE:
             return "tuple";
         case PLUM_OBJ_MAP:
-            return plum_as_table(v)->is_set ? "set" : "map";
+            return plum_as_table(v)->is_set       ? "set"
+                   : plum_as_table(v)->is_counter ? "counter"
+                                                  : "map";
+        case PLUM_OBJ_DEQUE:
+            return "deque";
+        case PLUM_OBJ_HEAP:
+            return "heap";
         }
     }
     return "?";
+}
+
+/* len(v) of a str, list, map, set, deque, heap or counter. */
+static inline int64_t length_of(PlumValue v) {
+    if (plum_is_obj(v, PLUM_OBJ_LIST)) {
+        return (int64_t)plum_as_list(v)->len;
+    }
+    if (plum_is_obj(v, PLUM_OBJ_MAP)) {
+        return (int64_t)plum_as_table(v)->count;
+    }
+    if (plum_is_obj(v, PLUM_OBJ_STRING)) {
+        return (int64_t)plum_string_length(plum_as_string(v));
+    }
+    return plum_is_obj(v, PLUM_OBJ_DEQUE) ? (int64_t)plum_as_deque(v)->len
+                                          : (int64_t)plum_as_heap(v)->len;
 }
 
 static PlumValue str_value(PlumString *s) {
@@ -670,13 +692,7 @@ static bool call_builtin(VM *vm, PlumBuiltin id, int argc) {
         break;
     }
     case PLUM_BUILTIN_LEN:
-        if (plum_is_obj(args[0], PLUM_OBJ_LIST)) {
-            result = plum_int((int64_t)plum_as_list(args[0])->len);
-        } else if (plum_is_obj(args[0], PLUM_OBJ_MAP)) {
-            result = plum_int((int64_t)plum_as_table(args[0])->count);
-        } else {
-            result = plum_int((int64_t)plum_string_length(plum_as_string(args[0])));
-        }
+        result = plum_int(length_of(args[0]));
         break;
     case PLUM_BUILTIN_STR: {
         PlumString *s = plum_value_text_with(args[0], NULL, &vm->text_hook, error, sizeof error);
@@ -744,6 +760,42 @@ static bool call_builtin(VM *vm, PlumBuiltin id, int argc) {
             }
         }
         result = plum_obj(&s->obj);
+        break;
+    }
+    case PLUM_BUILTIN_DEQUE: {
+        PlumDeque *d = plum_deque_new();
+        if (argc > 0) { /* deque() and deque[T]() are empty */
+            const PlumList *items = plum_as_list(args[0]);
+            for (size_t i = 0; i < items->len; i++) {
+                plum_deque_push_back(d, plum_retain(items->items[i]));
+            }
+        }
+        result = plum_obj(&d->obj);
+        break;
+    }
+    case PLUM_BUILTIN_HEAP:
+        /* heap() and heap[T]() are empty, heap(xs) holds a list's items,
+         * and heap[T](key: f) is empty and ordered by f: (none, f) */
+        if (argc == 1) {
+            result = plum_obj(&plum_heap_of(plum_as_list(args[0]))->obj);
+        } else {
+            result = plum_obj(&plum_heap_new(argc > 1 ? plum_retain(args[1]) : plum_none())->obj);
+        }
+        break;
+    case PLUM_BUILTIN_COUNTER: {
+        PlumTable *t = plum_counter_new(vm->seed);
+        if (argc > 0) { /* counter() and counter[T]() are empty */
+            const PlumList *items = plum_as_list(args[0]);
+            for (size_t i = 0; i < items->len; i++) {
+                PlumValue *at = plum_table_find(t, items->items[i]);
+                if (at != NULL) {
+                    plum_set_int(at, plum_as_int(*at) + 1); /* below the list's length */
+                } else {
+                    plum_table_put(t, plum_retain(items->items[i]), plum_int(1));
+                }
+            }
+        }
+        result = plum_obj(&t->obj);
         break;
     }
     case PLUM_BUILTIN_TYPE_OF: {
@@ -1242,6 +1294,45 @@ static bool run_higher_order(VM *vm, PlumMethod m, PlumList *list, const PlumVal
     default:
         return false;
     }
+}
+
+/*
+ * h.push(item) on a heap with a key function: the key, from the function
+ * (Plumlang code, which may move the stack and change variables). Sets
+ * *fn to a reference to the function called, to check with
+ * heap_kept_key() once the caller has found the heap again. On an error
+ * thrown by the key, returns false with nothing held.
+ */
+static bool heap_key(VM *vm, PlumValue heap, PlumValue item, PlumValue *fn, PlumValue *key) {
+    *fn = plum_retain(plum_as_heap(heap)->key_fn);
+    plum_retain(item);
+    bool ok = call_value(vm, *fn, &item, 1, key);
+    plum_release(item);
+    if (!ok) {
+        plum_release(*fn);
+    }
+    return ok;
+}
+
+/* Is the heap the key came from still ordered by the function it called?
+ * The key may have replaced it, with one ordered another way, whose keys
+ * this one couldn't be compared with. Lets go of `fn`; on false, of `key`
+ * too, with the error reported. */
+static bool heap_kept_key(VM *vm, PlumValue heap, PlumValue fn, PlumValue key) {
+    PlumValue now = plum_as_heap(heap)->key_fn;
+    bool same = !plum_is_none(now) && plum_as_obj(now) == plum_as_obj(fn);
+    plum_release(fn);
+    if (!same) {
+        plum_release(key);
+        runtime_error(vm, PLUM_ERROR_ERROR,
+                      "push: the heap's key function replaced the heap it was ordering");
+    }
+    return same;
+}
+
+/* Does method `m` on this receiver need a heap's key first? */
+static bool needs_heap_key(PlumMethod m, PlumValue receiver) {
+    return m == PLUM_METHOD_HEAP_PUSH && !plum_is_none(plum_as_heap(receiver)->key_fn);
 }
 
 /* ------------------------------------------------------------------ */
@@ -3487,6 +3578,13 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             PlumValue key = pop(vm);
             PlumValue m = pop(vm);
             PlumValue *found = plum_table_find(plum_as_table(m), key);
+            if (found == NULL && plum_as_table(m)->is_counter) {
+                /* a counter's missing value has been counted 0 times */
+                plum_release(m);
+                plum_release(key);
+                push(vm, plum_int(0));
+                break;
+            }
             if (found == NULL) {
                 char error[16];
                 PlumString *k = plum_value_text(key, NULL, error, sizeof error);
@@ -3600,19 +3698,9 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             push_copy(vm, &list->items[i]);
             break;
         }
-        case PLUM_OP_LEN_L: {
-            PlumValue v = SLOT(READ_U16());
-            int64_t n;
-            if (plum_is_obj(v, PLUM_OBJ_LIST)) {
-                n = (int64_t)plum_as_list(v)->len;
-            } else if (plum_is_obj(v, PLUM_OBJ_MAP)) {
-                n = (int64_t)plum_as_table(v)->count;
-            } else {
-                n = (int64_t)plum_string_length(plum_as_string(v));
-            }
-            push(vm, plum_int(n));
+        case PLUM_OP_LEN_L:
+            push(vm, plum_int(length_of(SLOT(READ_U16()))));
             break;
-        }
         case PLUM_OP_SLICE: {
             uint16_t flags = READ_U16();
             bool inclusive = (flags & 1) != 0;
@@ -3704,6 +3792,37 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
                                PLACE_KIND(op, PLUM_OP_METHOD_LOCAL, PLUM_OP_METHOD_GLOBAL), slot);
             PlumValue result;
             char error[256];
+            if (needs_heap_key((PlumMethod)m, *receiver)) {
+                /* h.push(x) ordered by a key: the key runs first, then
+                 * the heap is found again (the key may have moved the
+                 * stack or changed the variable) */
+                PlumValue item = vm->stack[vm->top - 1];
+                PlumValue fn, key;
+                SAVE_IP();
+                if (!heap_key(vm, *receiver, item, &fn, &key)) {
+                    goto thrown;
+                }
+                receiver =
+                    op == PLUM_OP_METHOD
+                        ? peek(vm, argc)
+                        : place_of(vm, frame,
+                                   PLACE_KIND(op, PLUM_OP_METHOD_LOCAL, PLUM_OP_METHOD_GLOBAL),
+                                   slot);
+                if (!heap_kept_key(vm, *receiver, fn, key)) {
+                    goto thrown;
+                }
+                PlumValue pair[2] = {vm->stack[vm->top - 1], key};
+                PlumErrorKind kind;
+                bool ok = plum_run_method((PlumMethod)m, receiver, pair, 2, &result, &kind, error,
+                                          sizeof error);
+                plum_release(key);
+                unwind_to(vm, vm->top - argc - (op == PLUM_OP_METHOD ? 1 : 0));
+                if (!ok) {
+                    FAIL(kind, "%s", error);
+                }
+                push(vm, result);
+                break;
+            }
             if ((m == PLUM_METHOD_LIST_MAX || m == PLUM_METHOD_LIST_MIN) &&
                 plum_as_list(*receiver)->len > 0 &&
                 plum_is_obj(plum_as_list(*receiver)->items[0], PLUM_OBJ_OBJECT)) {
@@ -3875,6 +3994,40 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             }
             PlumValue result;
             char error[256];
+            if (needs_heap_key((PlumMethod)m, *receiver)) {
+                /* m["k"].push(x) on a heap with a key: the key runs, then
+                 * down the path again, as for sort() below */
+                PlumValue fn, key;
+                if (!heap_key(vm, *receiver, vm->stack[vm->top - 1], &fn, &key)) {
+                    goto thrown;
+                }
+                keys = &vm->stack[vm->top - (size_t)argc - (size_t)depth];
+                root = under ? &plum_as_object(keys[-1])->fields[slot]
+                             : place_of(vm, frame,
+                                        PLACE_KIND(op, PLUM_OP_METHOD_PATH_LOCAL,
+                                                   PLUM_OP_METHOD_PATH_GLOBAL),
+                                        slot);
+                receiver = walk_path(vm, root, keys, depth);
+                if (receiver == NULL) {
+                    plum_release(fn);
+                    plum_release(key);
+                    goto thrown;
+                }
+                if (!heap_kept_key(vm, *receiver, fn, key)) {
+                    goto thrown;
+                }
+                PlumValue pair[2] = {vm->stack[vm->top - 1], key};
+                PlumErrorKind kind;
+                bool ok = plum_run_method((PlumMethod)m, receiver, pair, 2, &result, &kind, error,
+                                          sizeof error);
+                plum_release(key);
+                unwind_to(vm, vm->top - (size_t)argc - (size_t)depth - under);
+                if (!ok) {
+                    FAIL(kind, "%s", error);
+                }
+                push(vm, result);
+                break;
+            }
             if (sorts_objects((PlumMethod)m, *receiver)) {
                 /* m["k"].sort() on objects: compare() runs, then down the
                  * path again, since it may have moved the stack or changed
@@ -4752,6 +4905,7 @@ static void print_mem_stats(FILE *err, const PlumAllocStats *s) {
         "strings",         "lists",       "maps",     "sets",
         "tree objects",    "kind values", "closures", "captured variables",
         "weak references", "tasks",       "channels", "tuples",
+        "deques",          "heaps",       "counters",
     };
     char buf[32];
     fprintf(err, "memory used by this run (--mem-stats):\n");

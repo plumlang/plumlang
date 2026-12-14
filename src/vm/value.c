@@ -4,6 +4,7 @@
 #include "compiler/chunk.h"
 #include "util/alloc.h"
 #include "util/fmt.h"
+#include "vm/collections.h"
 #include "vm/table.h"
 #include "vm/text.h"
 
@@ -509,6 +510,26 @@ static void free_object(PlumObj *obj, Pending *p) {
         plum_free(t);
         return;
     }
+    case PLUM_OBJ_DEQUE: {
+        PlumDeque *d = (PlumDeque *)(void *)obj;
+        for (size_t i = 0; i < d->len; i++) {
+            drop_ref(p, plum_deque_at(d, i));
+        }
+        plum_free(d->items);
+        plum_free(d);
+        return;
+    }
+    case PLUM_OBJ_HEAP: {
+        PlumHeap *h = (PlumHeap *)(void *)obj;
+        for (size_t i = 0; i < h->len; i++) {
+            drop_ref(p, h->entries[i].item);
+            drop_ref(p, h->entries[i].key);
+        }
+        drop_ref(p, h->key_fn);
+        plum_free(h->entries);
+        plum_free(h);
+        return;
+    }
     case PLUM_OBJ_MAP: {
         PlumTable *t = (PlumTable *)obj;
         for (size_t i = 0; i < t->used; i++) {
@@ -621,7 +642,7 @@ static bool equal_here(PlumValue a, PlumValue b, Pairs *todo) {
         }
         if (plum_as_obj(a)->type == PLUM_OBJ_MAP && plum_as_obj(b)->type == PLUM_OBJ_MAP) {
             const PlumTable *x = plum_as_table(a), *y = plum_as_table(b);
-            if (x->count != y->count || x->is_set != y->is_set) {
+            if (x->count != y->count || x->is_set != y->is_set || x->is_counter != y->is_counter) {
                 return false;
             }
             int64_t pos = 0;
@@ -633,6 +654,36 @@ static bool equal_here(PlumValue a, PlumValue b, Pairs *todo) {
                 }
                 pairs_push(todo, e->value, *v);
             }
+            return true;
+        }
+        if (plum_as_obj(a)->type == PLUM_OBJ_DEQUE && plum_as_obj(b)->type == PLUM_OBJ_DEQUE) {
+            const PlumDeque *x = plum_as_deque(a), *y = plum_as_deque(b);
+            if (x->len != y->len) {
+                return false;
+            }
+            for (size_t i = 0; i < x->len; i++) {
+                pairs_push(todo, plum_deque_at(x, i), plum_deque_at(y, i));
+            }
+            return true;
+        }
+        if (plum_as_obj(a)->type == PLUM_OBJ_HEAP && plum_as_obj(b)->type == PLUM_OBJ_HEAP) {
+            /* the same items, in the order they would pop */
+            const PlumHeap *x = plum_as_heap(a), *y = plum_as_heap(b);
+            if (x->len != y->len) {
+                return false;
+            }
+            if (x->len == 0) {
+                return true;
+            }
+            size_t *ox = plum_alloc_zeroed(x->len, sizeof(size_t));
+            size_t *oy = plum_alloc_zeroed(y->len, sizeof(size_t));
+            plum_heap_order(x, ox);
+            plum_heap_order(y, oy);
+            for (size_t i = 0; i < x->len; i++) {
+                pairs_push(todo, x->entries[ox[i]].item, y->entries[oy[i]].item);
+            }
+            plum_free(ox);
+            plum_free(oy);
             return true;
         }
         if (plum_as_obj(a)->type == PLUM_OBJ_OBJECT && plum_as_obj(b)->type == PLUM_OBJ_OBJECT) {
