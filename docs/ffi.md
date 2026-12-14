@@ -62,6 +62,11 @@ plant fast = try c_checksum(data) ?? checksum_in_plumlang(data)
 `plum check` and `plum fmt` read foreign blocks like any other code; they
 never load a library.
 
+A foreign function's name is the name of the C function it calls, so the
+language server won't rename it: a rename would leave every call looking
+for a C function that isn't there. Rename it in C first, then in the
+`foreign` block. Its parameters are Plumlang's own and can be renamed.
+
 ## Declaring foreign functions
 
 ```plum

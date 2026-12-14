@@ -27,4 +27,6 @@
 {"jsonrpc":"2.0","id":26,"result":{"contents":{"kind":"markdown","value":"```plum\nint\n```"},"range":{"start":{"line":22,"character":24},"end":{"line":22,"character":25}}}}
 {"jsonrpc":"2.0","id":27,"result":{"contents":{"kind":"markdown","value":"```plum\ni: int\n```\n\nloop variable"},"range":{"start":{"line":23,"character":4},"end":{"line":23,"character":5}}}}
 {"jsonrpc":"2.0","id":28,"result":{"contents":{"kind":"markdown","value":"```plum\nw: str\n```\n\nloop variable"},"range":{"start":{"line":24,"character":9},"end":{"line":24,"character":10}}}}
-{"jsonrpc":"2.0","id":29,"result":null}
+{"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"@ROOT@/pkg/ffi.plum","diagnostics":[]}}
+{"jsonrpc":"2.0","id":29,"result":{"contents":{"kind":"markdown","value":"```plum\nbranch plum_add(a: int, b: int) -> int\n```\n\nA foreign function, in C: its name is the C function's name. It runs only with `plum run --allow-ffi`."},"range":{"start":{"line":3,"character":5},"end":{"line":3,"character":13}}}}
+{"jsonrpc":"2.0","id":30,"result":null}
