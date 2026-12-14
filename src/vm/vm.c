@@ -2408,6 +2408,8 @@ static bool outside_world(const PlumNativeFunction *fn, const PlumRunOptions *op
         }
     }
     return fn == plum_native_function(&plum_module_os, "run") ||
+           fn == plum_native_function(&plum_module_compress, "compress_file") ||
+           fn == plum_native_function(&plum_module_compress, "decompress_file") ||
            (fn == plum_native_function(&plum_module_time, "sleep") && options->max_sleep <= 0);
 }
 

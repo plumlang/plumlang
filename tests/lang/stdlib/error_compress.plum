@@ -1,0 +1,4 @@
+seed compress
+plant data = compress.gzip("a garden of plums")
+drop(compress.gunzip(data))
+drop(compress.gunzip(data + "!"))

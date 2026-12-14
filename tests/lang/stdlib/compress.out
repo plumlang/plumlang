@@ -1,0 +1,75 @@
+3421780262 0 1095738169
+300286872 1 300286872
+good
+ok   zlib 'hello'
+ok   raw fixed Huffman
+ok   raw stored
+ok   raw empty fixed block
+ok   raw dynamic Huffman
+ok   raw Huffman only
+ok   gzip -n of 'hello\n'
+ok   gzip with every header field
+ok   gzip of two members
+1f8b08000000000000ff03000000000000000000
+1f8b08000000000000ffcb48cdc9c957c02001e3513d8d17000000
+789ccb48cdc9c90700062c0215
+010500faff68656c6c6f
+4b24090000
+empty 0 gzip good [23, 20, 20, 20, 20, 20, 20, 20, 20, 20]
+empty 0 zlib good [11, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+empty 0 deflate good [5, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+one byte 1 gzip good [24, 21, 21, 21, 21, 21, 21, 21, 21, 21]
+one byte 1 zlib good [12, 9, 9, 9, 9, 9, 9, 9, 9, 9]
+one byte 1 deflate good [6, 3, 3, 3, 3, 3, 3, 3, 3, 3]
+words 94680 gzip good [94713, 3695, 4585, 3118, 3580, 3124, 3035, 2787, 2787, 2787]
+words 94680 zlib good [94701, 3683, 4573, 3106, 3568, 3112, 3023, 2775, 2775, 2775]
+words 94680 deflate good [94695, 3677, 4567, 3100, 3562, 3106, 3017, 2769, 2769, 2769]
+all bytes 10240 gzip good [10263, 366, 366, 366, 366, 366, 366, 366, 366, 366]
+all bytes 10240 zlib good [10251, 354, 354, 354, 354, 354, 354, 354, 354, 354]
+all bytes 10240 deflate good [10245, 348, 348, 348, 348, 348, 348, 348, 348, 348]
+noise 20000 gzip good [20023, 20028, 20028, 20028, 20028, 20028, 20028, 20028, 20028, 20028]
+noise 20000 zlib good [20011, 20016, 20016, 20016, 20016, 20016, 20016, 20016, 20016, 20016]
+noise 20000 deflate good [20005, 20010, 20010, 20010, 20010, 20010, 20010, 20010, 20010, 20010]
+zeros 100000 gzip good [100038, 153, 153, 153, 153, 153, 153, 153, 153, 153]
+zeros 100000 zlib good [100026, 141, 141, 141, 141, 141, 141, 141, 141, 141]
+zeros 100000 deflate good [100020, 135, 135, 135, 135, 135, 135, 135, 135, 135]
+32 KiB back 33068 gzip good [33091, 652, 652, 652, 652, 652, 652, 652, 652, 652]
+32 KiB back 33068 zlib good [33079, 640, 640, 640, 640, 640, 640, 640, 640, 640]
+32 KiB back 33068 deflate good [33073, 634, 634, 634, 634, 634, 634, 634, 634, 634]
+good
+compress.gunzip: this isn't gzip data: it doesn't start with 1f 8b
+compress.gunzip: the data ends too soon
+compress.gunzip: the data ends too soon
+compress.gunzip: the CRC-32 checksum doesn't match: the data is damaged
+compress.gunzip: the gzip trailer's length doesn't match the data
+compress.gunzip: the gzip data uses a compression method other than deflate
+compress.gunzip: the gzip header sets reserved flags
+compress.gunzip: the gzip header's checksum doesn't match
+compress.gunzip: there is data after the end of the gzip data
+compress.decompress: this isn't zlib data: its header check fails
+compress.decompress: the zlib data uses a compression method other than deflate
+compress.decompress: the zlib data asks for a window over 32 KiB
+compress.decompress: the zlib data needs a preset dictionary, which isn't supported
+compress.decompress: the Adler-32 checksum doesn't match: the data is damaged
+compress.decompress: a match reaches back before the start of the data
+compress.decompress: an invalid length code (286 or 287)
+compress.decompress: an invalid distance code (30 or 31)
+compress.decompress: a block of the reserved type 3
+compress.decompress: a stored block's length doesn't match its complement
+compress.decompress: a dynamic block with too many length or distance codes
+compress.decompress: a code length repeat with no length before it
+compress.decompress: code lengths repeat past the end of the table
+compress.decompress: a dynamic block with no end-of-block code
+compress.decompress: a dynamic block's code length code is incomplete or over-subscribed
+compress.decompress: a dynamic block's literal/length code is incomplete or over-subscribed
+compress.decompress: there is data after the end of the stream
+good 100000
+compress.gunzip: the output is over the limit of 99999 bytes; pass a larger limit if the data is trusted
+compress.decompress: the output is over the limit of 1000 bytes; pass a larger limit if the data is trusted
+compress.compress: the format is gzip, zlib or deflate, not 'zip'
+compress.decompress: the format is gzip, zlib or deflate, not 'GZIP'
+compress.gzip: the level must be 0 (none) to 9 (smallest), not 10
+compress.compress: the level must be 0 (none) to 9 (smallest), not -1
+compress.gunzip: the limit must be at least 1 byte, not 0
+compress.crc32: the running value must be 0 to 4294967295, not -1
+compress.adler32: the running value must be 0 to 4294967295, not 4294967296

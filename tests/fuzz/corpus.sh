@@ -11,7 +11,7 @@ here=$(dirname "$0")
 root="$here/../.."
 
 rm -rf "$dir"
-for t in lexer parser check run json format http; do
+for t in lexer parser check run json format http inflate; do
     mkdir -p "$dir/$t"
 done
 
@@ -61,3 +61,29 @@ for msg in 'GET /a/7?x=1&y=%20 HTTP/1.1\r\nhost: x\r\n\r\n' \
     i=$((i + 1))
     printf '%b' "$msg" >"$dir/http/$i"
 done
+
+# Compressed data: a format byte (0 raw, 1 zlib, 2 gzip), then the data;
+# a few made by hand and, where there is a gzip, files it compressed.
+unhex() {
+    h=$1
+    while [ -n "$h" ]; do
+        pair=${h%"${h#??}"}
+        h=${h#??}
+        printf "\\$(printf '%03o' "0x$pair")"
+    done
+}
+i=0
+for hex in 00030000 01789c030000000001 00010600f9ff73746f726564 00cb48cdc9c957c8402701 \
+    01789ccb48cdc9c90700062c0215 0005c1310100000803a02a56639a60fd0f416a9dd448ad937a \
+    021f8b08000000000002ffcbcf4b5500004961ac23040000001f8b08000000000002ff2b29cf0700668aca1103000000; do
+    i=$((i + 1))
+    unhex "$hex" >"$dir/inflate/$i"
+done
+if command -v gzip >/dev/null 2>&1; then
+    for f in "$root/README.md" "$root/src/vm/vm.c" "$root/docs/spec.md"; do
+        for level in 1 6 9; do
+            i=$((i + 1))
+            { printf '\002'; head -c 20000 "$f" | gzip -n -$level; } >"$dir/inflate/$i"
+        done
+    done
+fi
