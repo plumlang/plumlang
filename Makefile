@@ -171,9 +171,11 @@ VENDOR_INCLUDE := -I$(MBEDTLS)/include -I$(MBEDTLS)/library -I$(TFPSA)/include \
                   -I$(TFPSA)/drivers/builtin/src -I$(TFPSA)/dispatch -I$(TFPSA)/extras \
                   -I$(TFPSA)/platform -I$(TFPSA)/utilities -Isrc/stdlib/tls
 # Each function in a section of its own, so the linker drops what plum
-# never calls (about 120 KB of the library).
+# never calls (about 120 KB of the library). -fno-common: Mbed TLS has
+# tentative definitions (mbedtls_cipher_supported), which would otherwise
+# be common symbols, and macOS's ld -r keeps those global in libplum.
 VENDOR_CFLAGS := $(STD) $(OPT) $(VENDOR_INCLUDE) $(TLS_DEFS) -ffunction-sections \
-                 -fdata-sections -MMD -MP
+                 -fdata-sections -fno-common -MMD -MP
 ifeq ($(MODE),wasm)
   LDGC :=
 else ifeq ($(shell uname -s 2>/dev/null),Darwin)

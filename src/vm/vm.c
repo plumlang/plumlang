@@ -5292,7 +5292,7 @@ int plum_vm_run(const PlumCompiled *program, const PlumSource *source,
                 const PlumRunOptions *options, FILE *out, FILE *err) {
     /* --mem-stats: the run's own counters, which the allocator counts into
      * until the run is over (util/alloc.h). */
-    PlumAllocStats stats;
+    PlumAllocStats stats = {0};
     bool counting = options->mem_stats || options->max_memory > 0;
     if (counting) {
         plum_alloc_set_stats(&stats);
@@ -5336,7 +5336,7 @@ static int session_run(VM *vm, PlumValue fn, const PlumValue *args, int argc, Pl
     const PlumRunOptions *o = vm->options;
     vm->steps = 0;
     vm->limited = o->max_steps > 0 || o->max_memory > 0;
-    PlumAllocStats stats;
+    PlumAllocStats stats = {0};
     bool counting = o->max_memory > 0 && vm->stats == NULL;
     if (counting) {
         plum_alloc_set_stats(&stats);
