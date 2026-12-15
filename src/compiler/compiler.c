@@ -207,7 +207,9 @@ static void emit_loop(Compiler *c, size_t start, PlumSpan span) {
  * strings and collections of them. Not for objects, whose weak references
  * read none once they go, nor for files, sockets, functions (which may
  * hold objects) or tasks: moving such a value on its last use (moves.c)
- * could free it before the variable goes out of scope.
+ * could free it before the variable goes out of scope. Nor for a heap,
+ * whatever its items: one ordered by a key holds the key function, and
+ * the type doesn't say which heaps have one.
  */
 static bool freed_unseen(const PlumTy *t) {
     if (t == NULL) {
@@ -225,6 +227,8 @@ static bool freed_unseen(const PlumTy *t) {
     case PLUM_TY_LIST:
     case PLUM_TY_SET:
     case PLUM_TY_OPTIONAL:
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_COUNTER:
         return freed_unseen(t->as.elem);
     case PLUM_TY_MAP:
         return freed_unseen(t->as.map.key) && freed_unseen(t->as.map.value);

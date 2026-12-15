@@ -509,13 +509,17 @@ static bool run_counter_method(PlumMethod m, PlumValue *receiver, const PlumValu
     }
 }
 
-bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, int argc,
-                     PlumValue *result, PlumErrorKind *kind, char *error, size_t error_size) {
-    *result = plum_none();
-    *kind = PLUM_ERROR_INDEX;
+/* Methods on everything but a list: kept out of plum_run_method, so a
+ * list method pays one test, as before deques, heaps and counters. */
+#if defined(__GNUC__)
+__attribute__((noinline))
+#elif defined(_MSC_VER)
+__declspec(noinline)
+#endif
+static bool
+run_other_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, int argc,
+                 PlumValue *result, PlumErrorKind *kind, char *error, size_t error_size) {
     switch (methods[m].receiver) {
-    case PLUM_RECEIVER_LIST:
-        break;
     case PLUM_RECEIVER_DEQUE:
         return run_deque_method(m, receiver, args, result, kind, error, error_size);
     case PLUM_RECEIVER_HEAP:
@@ -528,6 +532,15 @@ bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, i
         }
         snprintf(error, error_size, "internal error: unknown method %d", (int)m);
         return false;
+    }
+}
+
+bool plum_run_method(PlumMethod m, PlumValue *receiver, const PlumValue *args, int argc,
+                     PlumValue *result, PlumErrorKind *kind, char *error, size_t error_size) {
+    *result = plum_none();
+    *kind = PLUM_ERROR_INDEX;
+    if (methods[m].receiver != PLUM_RECEIVER_LIST) {
+        return run_other_method(m, receiver, args, argc, result, kind, error, error_size);
     }
     PlumList *list = methods[m].mutates ? plum_list_unique(receiver) : plum_as_list(*receiver);
 
