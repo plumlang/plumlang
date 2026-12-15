@@ -1332,10 +1332,18 @@ static bool heap_kept_key(VM *vm, PlumValue heap, PlumValue fn, PlumValue key) {
     return same;
 }
 
-/* Does method `m` on this receiver need a heap's key first? */
-static bool needs_heap_key(PlumMethod m, PlumValue receiver) {
-    return m == PLUM_METHOD_HEAP_PUSH && !plum_is_none(plum_as_heap(receiver)->key_fn);
+/* Is this heap ordered by a key function? Then push() runs the key
+ * first, out of line (push_keyed), behind a test the method handlers
+ * make only for a heap's push, so list, map and set methods don't pay. */
+static inline bool heap_keyed(PlumValue heap) {
+    return !plum_is_none(plum_as_heap(heap)->key_fn);
 }
+
+#if defined(__GNUC__)
+#define PLUM_VM_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#else
+#define PLUM_VM_UNLIKELY(x) (x)
+#endif
 
 /* ------------------------------------------------------------------ */
 /* What native functions (src/stdlib) can ask of the running program   */
@@ -2520,6 +2528,81 @@ static PlumValue *place_of(VM *vm, Frame *frame, int kind, uint16_t n) {
 }
 
 #define PLACE_KIND(op, local, global) ((op) == (local) ? 0 : (op) == (global) ? 1 : 2)
+
+/*
+ * h.push(x) on a heap ordered by a key, for METHOD, METHOD_LOCAL,
+ * METHOD_GLOBAL and METHOD_CAPTURE: the key runs first, then the heap is
+ * found again (the key may have moved the stack or changed the variable).
+ * Pushes the result; on false the error is reported and the caller
+ * unwinds. Out of line, to keep the method handler small.
+ */
+VM_NOINLINE static bool push_keyed(VM *vm, Frame *frame, int op, uint16_t slot, uint16_t argc,
+                                   PlumValue *receiver) {
+    PlumValue fn, key;
+    if (!heap_key(vm, *receiver, vm->stack[vm->top - 1], &fn, &key)) {
+        return false;
+    }
+    receiver = op == PLUM_OP_METHOD
+                   ? peek(vm, argc)
+                   : place_of(vm, frame,
+                              PLACE_KIND(op, PLUM_OP_METHOD_LOCAL, PLUM_OP_METHOD_GLOBAL), slot);
+    if (!heap_kept_key(vm, *receiver, fn, key)) {
+        return false;
+    }
+    PlumValue pair[2] = {vm->stack[vm->top - 1], key};
+    PlumValue result;
+    PlumErrorKind kind;
+    char error[256];
+    bool ok = plum_run_method(PLUM_METHOD_HEAP_PUSH, receiver, pair, 2, &result, &kind, error,
+                              sizeof error);
+    plum_release(key);
+    unwind_to(vm, vm->top - argc - (op == PLUM_OP_METHOD ? 1 : 0));
+    if (!ok) {
+        runtime_error(vm, kind, "%s", error);
+        return false;
+    }
+    push(vm, result);
+    return true;
+}
+
+/* m["k"].push(x) on a heap ordered by a key, for the METHOD_PATH_*
+ * instructions: the key runs, then down the path again, as for sort(). */
+VM_NOINLINE static bool push_keyed_path(VM *vm, Frame *frame, int op, uint16_t slot, int depth,
+                                        int argc, size_t under, PlumValue *receiver) {
+    PlumValue fn, key;
+    if (!heap_key(vm, *receiver, vm->stack[vm->top - 1], &fn, &key)) {
+        return false;
+    }
+    PlumValue *keys = &vm->stack[vm->top - (size_t)argc - (size_t)depth];
+    PlumValue *root =
+        under
+            ? &plum_as_object(keys[-1])->fields[slot]
+            : place_of(vm, frame,
+                       PLACE_KIND(op, PLUM_OP_METHOD_PATH_LOCAL, PLUM_OP_METHOD_PATH_GLOBAL), slot);
+    receiver = walk_path(vm, root, keys, depth);
+    if (receiver == NULL) {
+        plum_release(fn);
+        plum_release(key);
+        return false;
+    }
+    if (!heap_kept_key(vm, *receiver, fn, key)) {
+        return false;
+    }
+    PlumValue pair[2] = {vm->stack[vm->top - 1], key};
+    PlumValue result;
+    PlumErrorKind kind;
+    char error[256];
+    bool ok = plum_run_method(PLUM_METHOD_HEAP_PUSH, receiver, pair, 2, &result, &kind, error,
+                              sizeof error);
+    plum_release(key);
+    unwind_to(vm, vm->top - (size_t)argc - (size_t)depth - under);
+    if (!ok) {
+        runtime_error(vm, kind, "%s", error);
+        return false;
+    }
+    push(vm, result);
+    return true;
+}
 
 /* Can `m` run on `receiver` without making a list longer than PLUM_MAX_LIST?
  * If not, a ValueError is thrown. */
@@ -3800,35 +3883,11 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
                                PLACE_KIND(op, PLUM_OP_METHOD_LOCAL, PLUM_OP_METHOD_GLOBAL), slot);
             PlumValue result;
             char error[256];
-            if (needs_heap_key((PlumMethod)m, *receiver)) {
-                /* h.push(x) ordered by a key: the key runs first, then
-                 * the heap is found again (the key may have moved the
-                 * stack or changed the variable) */
-                PlumValue item = vm->stack[vm->top - 1];
-                PlumValue fn, key;
+            if (PLUM_VM_UNLIKELY(m == PLUM_METHOD_HEAP_PUSH) && heap_keyed(*receiver)) {
                 SAVE_IP();
-                if (!heap_key(vm, *receiver, item, &fn, &key)) {
+                if (!push_keyed(vm, frame, op, slot, argc, receiver)) {
                     goto thrown;
                 }
-                receiver =
-                    op == PLUM_OP_METHOD
-                        ? peek(vm, argc)
-                        : place_of(vm, frame,
-                                   PLACE_KIND(op, PLUM_OP_METHOD_LOCAL, PLUM_OP_METHOD_GLOBAL),
-                                   slot);
-                if (!heap_kept_key(vm, *receiver, fn, key)) {
-                    goto thrown;
-                }
-                PlumValue pair[2] = {vm->stack[vm->top - 1], key};
-                PlumErrorKind kind;
-                bool ok = plum_run_method((PlumMethod)m, receiver, pair, 2, &result, &kind, error,
-                                          sizeof error);
-                plum_release(key);
-                unwind_to(vm, vm->top - argc - (op == PLUM_OP_METHOD ? 1 : 0));
-                if (!ok) {
-                    FAIL(kind, "%s", error);
-                }
-                push(vm, result);
                 break;
             }
             if ((m == PLUM_METHOD_LIST_MAX || m == PLUM_METHOD_LIST_MIN) &&
@@ -4002,38 +4061,10 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             }
             PlumValue result;
             char error[256];
-            if (needs_heap_key((PlumMethod)m, *receiver)) {
-                /* m["k"].push(x) on a heap with a key: the key runs, then
-                 * down the path again, as for sort() below */
-                PlumValue fn, key;
-                if (!heap_key(vm, *receiver, vm->stack[vm->top - 1], &fn, &key)) {
+            if (PLUM_VM_UNLIKELY(m == PLUM_METHOD_HEAP_PUSH) && heap_keyed(*receiver)) {
+                if (!push_keyed_path(vm, frame, op, slot, depth, argc, under, receiver)) {
                     goto thrown;
                 }
-                keys = &vm->stack[vm->top - (size_t)argc - (size_t)depth];
-                root = under ? &plum_as_object(keys[-1])->fields[slot]
-                             : place_of(vm, frame,
-                                        PLACE_KIND(op, PLUM_OP_METHOD_PATH_LOCAL,
-                                                   PLUM_OP_METHOD_PATH_GLOBAL),
-                                        slot);
-                receiver = walk_path(vm, root, keys, depth);
-                if (receiver == NULL) {
-                    plum_release(fn);
-                    plum_release(key);
-                    goto thrown;
-                }
-                if (!heap_kept_key(vm, *receiver, fn, key)) {
-                    goto thrown;
-                }
-                PlumValue pair[2] = {vm->stack[vm->top - 1], key};
-                PlumErrorKind kind;
-                bool ok = plum_run_method((PlumMethod)m, receiver, pair, 2, &result, &kind, error,
-                                          sizeof error);
-                plum_release(key);
-                unwind_to(vm, vm->top - (size_t)argc - (size_t)depth - under);
-                if (!ok) {
-                    FAIL(kind, "%s", error);
-                }
-                push(vm, result);
                 break;
             }
             if (sorts_objects((PlumMethod)m, *receiver)) {

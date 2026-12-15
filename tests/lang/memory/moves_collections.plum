@@ -1,0 +1,29 @@
+# command: run --mem-stats
+# exit: 0
+# ignore: bytes|allocations|resizes|frees
+# A deque or counter in a local moves on its last use, as a list does
+# (#323), so `q = step(q)` changes it in place instead of copying it
+# every call: one deque and one counter are made, not 101. (A heap may
+# hold a key function, so a heap is still copied.)
+
+branch step(q: deque[int], i: int) -> deque[int] {
+    q.push_back(i)
+    return q
+}
+
+branch tally(c: counter[str], i: int) -> counter[str] {
+    c.add("n{i % 3}")
+    return c
+}
+
+branch run() -> int {
+    plant q: deque[int] = deque()
+    plant c: counter[str] = counter()
+    for i in 0..100 {
+        q = step(q, i)
+        c = tally(c, i)
+    }
+    return len(q) + c.total()
+}
+
+drop(run())

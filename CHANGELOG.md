@@ -14,6 +14,10 @@ Format for a new entry:
 
 ---
 
+## Unreleased
+
+- **Performance**: a `deque[T]` or `counter[T]` in a local moves on its last use, as a list does, so `q = step(q)` changes it in place instead of copying it on every call (#323). List, map and set method calls no longer pay for the heap-key check that came with the new collections; it now runs out of line, only for a heap's `push`.
+
 ## v2.5.0 — 2026-12-14
 
 Plumlang 2.5.0 is the batteries release. It adds 24 standard modules, so
