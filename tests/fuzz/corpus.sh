@@ -49,6 +49,8 @@ done
 for f in $(find "$root/tests" "$root/examples" "$root/.github" -name '*.yml' -o -name '*.yaml' | sort); do
     i=$((i + 1))
     cp "$f" "$dir/yaml/$i.yaml"
+done
+
 # XML: the documents the tests use, and a few made here.
 i=0
 for doc in '<a/>' '<?xml version="1.0" encoding="UTF-8"?>\n<a x="1">t<b/>&amp;&#233;</a>' \
@@ -60,6 +62,8 @@ done
 for f in $(find "$root/tests" "$root/examples" -name '*.xml' -o -name '*.rss' -o -name '*.svg' | sort); do
     i=$((i + 1))
     cp "$f" "$dir/xml/$i.xml"
+done
+
 # Markdown: the documents in the repository, and a few made here.
 i=0
 for doc in '' '# h\n\n*a* **b** `c`' '- a\n  - b\n\n1. c' '> q\n> > r' '```x\ncode\n```' \
@@ -72,6 +76,8 @@ done
 for f in $(find "$root/docs" "$root/tests" "$root/examples" -name '*.md' | sort); do
     i=$((i + 1))
     cp "$f" "$dir/markdown/$i.md"
+done
+
 # Templates: the repository's own, and a few made here.
 i=0
 for doc in '' 'Hello {{ name }}!' '{% for i in items %}{{ loop.index }}{{ i }}{% else %}-{% end %}' \
@@ -144,6 +150,8 @@ for num in '0' '-0' '+7' '1_000_000' '18446744073709551616' '-922337203685477580
     'ffffffffffffffffffffffffffffffff' 'zz_zz' '1010101' '12x' '_1' '1__2' '' '-'; do
     i=$((i + 1))
     printf '%s' "$num" >"$dir/bigint/$i"
+done
+
 # Regex: a pattern, a newline, and a text.
 i=0
 for case in 'a(b|c)*d\nxabcbd' '(?i)ПРИВЕТ\nпривет' '^(\\w+)@(?<host>\\w+)$\nbob@home' \
@@ -152,12 +160,16 @@ for case in 'a(b|c)*d\nxabcbd' '(?i)ПРИВЕТ\nпривет' '^(\\w+)@(?<host
     '(|a)+?(?s:.)\naa' '(?P<n>a)|b{0,2}?\nbbba'; do
     i=$((i + 1))
     printf '%b' "$case" >"$dir/regex/$i"
+done
+
 # Decimal numbers, for Decimal(text).
 i=0
 for num in '0' '-0.00' '12.30' '+.5' '5.' '1_000.000_1' '1e3' '-1.5E-7' '0.1' '2.675' \
     '99999999999999999999.999999999' '1e10001' '1.2.3' '12,30' 'inf' ''; do
     i=$((i + 1))
     printf '%s' "$num" >"$dir/decimal/$i"
+done
+
 # WebSocket: frames as a client sends them (masked) and as a server does.
 i=0
 for frames in '818537fa213d7f9f4d5158880203e8' '810548656c6c6f880203e8' \

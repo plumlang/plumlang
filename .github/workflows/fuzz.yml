@@ -47,3 +47,54 @@ jobs:
             build/fuzz/crashes/${{ matrix.target }}/
             build/fuzz/fuzz-${{ matrix.target }}.log
           retention-days: 30
+
+  # tests/fuzz/oss-fuzz-build.sh, with the environment OSS-Fuzz gives its
+  # AddressSanitizer and libFuzzer build, so a change that breaks the
+  # OSS-Fuzz build shows up here first (issue #253). Every target then
+  # runs its seed corpus once, with its dictionary if it has one.
+  oss-fuzz-build:
+    name: fuzz / OSS-Fuzz build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CC: clang
+      CXX: clang++
+      CFLAGS: -O1 -fno-omit-frame-pointer -gline-tables-only -fsanitize=address -fsanitize-address-use-after-scope -fsanitize=fuzzer-no-link
+      CXXFLAGS: -O1 -fno-omit-frame-pointer -gline-tables-only -fsanitize=address -fsanitize-address-use-after-scope -fsanitize=fuzzer-no-link
+      LIB_FUZZING_ENGINE: -fsanitize=fuzzer
+      OUT: ${{ github.workspace }}/oss-fuzz-out
+      WORK: ${{ github.workspace }}/oss-fuzz-work
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sh tests/fuzz/oss-fuzz-build.sh
+      - name: every target is there and runs its seeds
+        run: |
+          set -- tests/fuzz/fuzz_*.c
+          want=$#
+          status=0
+          n=0
+          for bin in "$OUT"/fuzz_*; do
+            case $bin in *.*) continue ;; esac
+            n=$((n + 1))
+            name=${bin##*/}
+            for f in "$name.options" "${name}_seed_corpus.zip"; do
+              [ -f "$OUT/$f" ] || { echo "missing $f"; status=1; }
+            done
+            seeds="$WORK/run/$name"
+            mkdir -p "$seeds"
+            unzip -q -o "$OUT/${name}_seed_corpus.zip" -d "$seeds"
+            dict=""
+            [ -f "$OUT/$name.dict" ] && dict="-dict=$OUT/$name.dict"
+            # shellcheck disable=SC2086 # no dictionary is no argument
+            if ! "$bin" $dict -runs=0 -max_len=16384 -timeout=25 -rss_limit_mb=2560 \
+                "$seeds" >"$WORK/$name.log" 2>&1; then
+              echo "$name FAILED on its seeds:"
+              tail -n 40 "$WORK/$name.log"
+              status=1
+            fi
+          done
+          echo "$n of $want fuzz targets built"
+          [ "$n" -eq "$want" ] || status=1
+          exit "$status"
