@@ -1510,7 +1510,7 @@ static void compile_native_call(Compiler *c, const PlumExpr *e, const PlumNative
     }
     compile_args_raw(c, e, fty, NULL, raw);
     uint16_t argc = (uint16_t)(fty->as.func.param_count + (method ? 1 : 0));
-    op2(c, PLUM_OP_CALL_NATIVE, (uint16_t)plum_native_id(fn), argc, line);
+    op2(c, PLUM_OP_CALL_NATIVE, (uint16_t)plum_callee_native_id(callee, fn), argc, line);
     if (optional) {
         patch_jump(c, skip, e->span);
     }

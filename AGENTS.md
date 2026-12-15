@@ -51,6 +51,7 @@ don't invent syntax that isn't in it.
 | `src/repl/` | The REPL and its line editor. |
 | `src/lsp/` | The language server, `plum lsp`. |
 | `src/wasm/` | The browser build (`make wasm`): run, check and format for JavaScript. |
+| `src/embed/` | The embedding API, libplum (`include/plum/embed.h`, `docs/embedding.md`). |
 | `src/util/` | Allocation wrappers, arrays, hash maps, string interning. |
 | `include/plum/` | Public headers. |
 | `tests/` | Golden-file tests: `name.plum` with `name.out` or `name.err`. |

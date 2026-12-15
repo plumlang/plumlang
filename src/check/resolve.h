@@ -71,6 +71,12 @@ struct PlumSymbol {
 void plum_resolve(const PlumProgram *program, PlumArena *arena, PlumInterner *names,
                   PlumDiagList *diags, PlumMap *exports);
 
+/* The same for a module of an embedded program (src/embed), which may
+ * seed the host program's functions, `host`, by that module's name. */
+void plum_resolve_hosted(const PlumProgram *program, PlumArena *arena, PlumInterner *names,
+                         PlumDiagList *diags, PlumMap *exports,
+                         const struct PlumNativeModule *host);
+
 /*
  * The REPL: the names earlier entries declared (name -> PlumSymbol*) and
  * their kinds' cases, which each new entry sees.
@@ -78,6 +84,9 @@ void plum_resolve(const PlumProgram *program, PlumArena *arena, PlumInterner *na
 typedef struct PlumReplScope {
     PlumMap names;
     PlumMap cases;
+    /* Embedding (src/embed): the host program's functions, which entries
+     * seed by this module's name (`seed host`); NULL for none. */
+    const struct PlumNativeModule *host;
 } PlumReplScope;
 
 void plum_repl_scope_init(PlumReplScope *scope);
@@ -109,6 +118,10 @@ const char *plum_symbol_kind_text(PlumSymbolKind kind);
 struct PlumNativeFunction;
 struct PlumNativeConstant;
 const struct PlumNativeFunction *plum_callee_native(const PlumExpr *callee, bool *is_method);
+/* The CALL_NATIVE number of `fn`, the function `callee` names (see
+ * plum_callee_native): a standard one's plum_native_id, or a host
+ * program's PLUM_NATIVE_HOST_ID plus its place in its module. */
+int plum_callee_native_id(const PlumExpr *callee, const struct PlumNativeFunction *fn);
 /* The module constant an expression names (math.PI, or PI), or NULL. */
 const struct PlumNativeConstant *plum_expr_native_constant(const PlumExpr *e);
 

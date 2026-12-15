@@ -92,6 +92,8 @@ typedef struct PlumVM {
     char *trace;        /* where it was thrown and the calls that led there */
     size_t trace_len;
     size_t trace_cap;
+    const char *trace_path; /* the file and line `trace` starts at */
+    uint32_t trace_line;
     PlumTreeInfo *const *errors;  /* the built-in error trees */
     int to_str;                   /* the method number of to_str */
     int equals;                   /* of equals (lists of objects compare with it) */
@@ -123,11 +125,21 @@ typedef struct PlumVM {
      * parked here until the session ends, since channels and other tasks
      * may still point at it. */
     bool session;
+    /* Embedding (plum_vm_whole_runs): each entry and call is a whole run,
+     * as `plum run` is: the tasks it spawned finish their turns, or are
+     * stopped, before it returns. */
+    bool whole_runs;
     PLUM_ARRAY(struct PlumTask *) parked;
     uint64_t steps;        /* calls and backward jumps so far (max_steps) */
     bool limited;          /* a step or memory limit to check (step) */
     double slept;          /* seconds spent waiting for sleeps so far (max_sleep) */
     PlumAllocStats *stats; /* the allocator's counts, if it counts */
+    PlumVMError kept;      /* the error that ended the run (PlumRunOptions.keep_errors) */
+    /* Embedding: the host program's functions (plum_vm_set_host), and
+     * which of them is being called */
+    const PlumNativeModule *host;
+    void *host_ctx;
+    size_t host_call;
 #if PLUM_OP_COUNTS
     struct OpCounts *op_counts; /* -DPLUM_OP_COUNTS=1: instructions run, in pairs */
 #endif
@@ -170,8 +182,10 @@ typedef struct PlumTask {
     void *call_state;   /* a native call's scratch across its waits */
     void (*call_state_free)(void *);
     PlumValue result;
-    PlumValue error;  /* TASK_FAILED */
-    char *trace;      /* TASK_FAILED: where it failed */
+    PlumValue error;        /* TASK_FAILED */
+    char *trace;            /* TASK_FAILED: where it failed */
+    const char *trace_path; /* TASK_FAILED: the file and line of trace's first line */
+    uint32_t trace_line;
     bool waited;      /* someone has seen its result or error */
     bool queued;      /* in the ready queue */
     size_t index;     /* in vm->tasks */
@@ -302,8 +316,10 @@ static void throw_error(VM *vm, PlumValue error) {
     const PlumObject *o = plum_as_object(error);
     const PlumString *message = plum_as_string(o->fields[0]); /* every error's first field */
     const Frame *top = FRAME(vm, vm->frame_count - 1);
-    trace_add(vm, "%s:%u: %s: %s\n", top->fn->path != NULL ? top->fn->path : vm->source->path,
-              (unsigned)frame_line(top), o->tree->name, message->chars);
+    vm->trace_path = top->fn->path != NULL ? top->fn->path : vm->source->path;
+    vm->trace_line = frame_line(top);
+    trace_add(vm, "%s:%u: %s: %s\n", vm->trace_path, (unsigned)vm->trace_line, o->tree->name,
+              message->chars);
     /* Innermost calls first; a deep recursion shows its two ends. */
     for (int i = vm->frame_count - 1; i >= 0; i--) {
         int from_top = vm->frame_count - 1 - i;
@@ -341,6 +357,92 @@ static void runtime_error(VM *vm, PlumErrorKind kind, const char *fmt, ...) {
     PlumObject *o = plum_object_new(vm->errors[kind]);
     o->fields[0] = plum_obj(&plum_string_new(message, len)->obj);
     throw_error(vm, plum_obj(&o->obj));
+}
+
+/* ------------------------------------------------------------------ */
+/* Errors that end a run                                               */
+/* ------------------------------------------------------------------ */
+
+static char *copy_text(const char *s) {
+    return s != NULL ? plum_strdup(s) : NULL;
+}
+
+/* printf into a new string (plum_free it). */
+PLUM_PRINTF(1, 2)
+static char *text_of(const char *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    int n = vsnprintf(NULL, 0, fmt, args);
+    va_end(args);
+    size_t size = n > 0 ? (size_t)n + 1 : 1;
+    char *text = plum_alloc(size);
+    text[0] = '\0';
+    va_start(args, fmt);
+    vsnprintf(text, size, fmt, args);
+    va_end(args);
+    return text;
+}
+
+/*
+ * An error that ends the run: its whole report, `trace`, is printed to
+ * err, or with keep_errors kept for plum_vm_error (the first one only).
+ */
+static void report(VM *vm, const char *kind, const char *message, const char *path, uint32_t line,
+                   const char *trace, bool limit) {
+    if (!vm->options->keep_errors) {
+        fputs(trace, vm->err);
+        return;
+    }
+    PlumVMError *k = &vm->kept;
+    if (k->set) {
+        return;
+    }
+    k->set = true;
+    k->limit = limit;
+    snprintf(k->kind, sizeof k->kind, "%s", kind);
+    k->message = copy_text(message);
+    k->path = copy_text(path);
+    k->line = line;
+    k->trace = copy_text(trace);
+}
+
+static void forget_error(VM *vm) {
+    plum_free(vm->kept.message);
+    plum_free(vm->kept.path);
+    plum_free(vm->kept.trace);
+    memset(&vm->kept, 0, sizeof vm->kept);
+}
+
+/* The program is past one of its limits: it stops, as if by exit(1). */
+PLUM_PRINTF(2, 3)
+static void stop_at_limit(VM *vm, const char *fmt, ...) {
+    char message[256];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(message, sizeof message, fmt, args);
+    va_end(args);
+    fflush(vm->out);
+    char *trace = text_of("%s: Error: %s\n", vm->source->path, message);
+    report(vm, "Error", message, vm->source->path, 0, trace, true);
+    plum_free(trace);
+    vm->exit_code = 1;
+    vm->stopped = true;
+}
+
+/* A task's error, which nothing caught: its tree's name and message. */
+static void report_task(VM *vm, const PlumTask *t, const char *before) {
+    const char *kind = "Error";
+    const char *message = "";
+    if (plum_is_obj(t->error, PLUM_OBJ_OBJECT)) {
+        const PlumObject *o = plum_as_object(t->error);
+        kind = o->tree->name;
+        if (o->tree->field_count > 0 && plum_is_obj(o->fields[0], PLUM_OBJ_STRING)) {
+            message = plum_as_string(o->fields[0])->chars;
+        }
+    }
+    char *trace = text_of("%s%s", before, t->trace != NULL ? t->trace : "");
+    report(vm, kind, message, t->trace_path, t->trace_line, trace, false);
+    plum_free(trace);
 }
 
 /*
@@ -1424,6 +1526,33 @@ bool plum_native_sandboxed(PlumNative *n) {
     return VM_OF(n)->options->sandbox;
 }
 
+void *plum_native_host(PlumNative *n, size_t *index) {
+    *index = VM_OF(n)->host_call;
+    return VM_OF(n)->host_ctx;
+}
+
+/* What a host function number the VM has no function for calls: a
+ * program compiled for another host. */
+static bool no_host_function(PlumNative *n, const PlumValue *args, int argc, PlumValue *result) {
+    (void)args;
+    (void)argc;
+    (void)result;
+    return plum_native_throw(n, PLUM_ERROR_ERROR, "this host has no such function");
+}
+
+static const PlumNativeFunction missing_host_function = {"host", "() -> none", no_host_function,
+                                                         ""};
+
+/* The host program's function number `id` (PLUM_NATIVE_HOST_ID and up). */
+static const PlumNativeFunction *host_function(VM *vm, uint16_t id) {
+    size_t i = (size_t)(id - PLUM_NATIVE_HOST_ID);
+    if (vm->host == NULL || i >= vm->host->function_count) {
+        return &missing_host_function;
+    }
+    vm->host_call = i;
+    return &vm->host->functions[i];
+}
+
 void **plum_native_program_data(PlumNative *n, const void *key, void (*free_fn)(void *)) {
     VM *vm = VM_OF(n);
     for (size_t i = 0; i < vm->data.len; i++) {
@@ -1673,11 +1802,8 @@ static bool sleep_allowed(VM *vm, double seconds) {
     if (!o->sandbox || vm->slept + seconds <= o->max_sleep) {
         return true;
     }
-    fprintf(vm->err,
-            "%s: Error: stopped sleeping more than %g seconds in all, the limit of this run\n",
-            vm->source->path, o->max_sleep);
-    vm->exit_code = 1;
-    vm->stopped = true;
+    stop_at_limit(vm, "stopped sleeping more than %g seconds in all, the limit of this run",
+                  o->max_sleep);
     return false;
 }
 
@@ -2105,13 +2231,15 @@ static bool run_tasks(VM *vm, PlumFunction *main_fn) {
                 size_t len = strlen(vm->trace);
                 t->trace = plum_alloc(len + 1);
                 memcpy(t->trace, vm->trace, len + 1);
+                t->trace_path = vm->trace_path;
+                t->trace_line = vm->trace_line;
             }
         }
         unwind_to(vm, 0);
         vm->frame_count = 0;
         vm->handler_count = 0;
         save_task(vm, t);
-        if (t == main && t->state == TASK_DONE && !vm->session) {
+        if (t == main && t->state == TASK_DONE && (!vm->session || vm->whole_runs)) {
             /* The program's own code has ended: the tasks that are ready
              * (spawned and never started, too) run until each ends or
              * waits (spec 12.4); vm_run_main then finishes the main task.
@@ -2142,16 +2270,14 @@ static bool run_tasks(VM *vm, PlumFunction *main_fn) {
 static bool step_limited(VM *vm) {
     const PlumRunOptions *o = vm->options;
     if (o->max_steps > 0 && ++vm->steps > o->max_steps) {
-        fprintf(vm->err, "%s: Error: stopped after %llu steps, the limit of this run\n",
-                vm->source->path, (unsigned long long)o->max_steps);
+        stop_at_limit(vm, "stopped after %llu steps, the limit of this run",
+                      (unsigned long long)o->max_steps);
     } else if (o->max_memory > 0 && vm->stats != NULL && vm->stats->bytes_in_use > o->max_memory) {
-        fprintf(vm->err, "%s: Error: stopped using more than %lld bytes, the limit of this run\n",
-                vm->source->path, (long long)o->max_memory);
+        stop_at_limit(vm, "stopped using more than %lld bytes, the limit of this run",
+                      (long long)o->max_memory);
     } else {
         return true;
     }
-    vm->exit_code = 1;
-    vm->stopped = true;
     return false;
 }
 
@@ -4303,7 +4429,9 @@ VM_RUN_LOOP_ALIGNED static bool execute(VM *vm) {
             break;
         }
         case PLUM_OP_CALL_NATIVE: {
-            const PlumNativeFunction *fn = plum_native_by_id(READ_U16());
+            uint16_t id = READ_U16();
+            const PlumNativeFunction *fn =
+                id < PLUM_NATIVE_HOST_ID ? plum_native_by_id(id) : host_function(vm, id);
             uint16_t argc = READ_U16();
             /* A copy of the arguments: the function may run Plumlang code
              * (to_str), which can move the stack. The stack keeps them alive. */
@@ -5024,6 +5152,31 @@ static void park_task(VM *vm, PlumTask *t) {
     plum_array_push(&vm->parked, t); /* the reference moves */
 }
 
+/* Whole runs (embedding): the tasks still waiting, or still in line after
+ * the main task failed, when a run ends are stopped, as `plum run` stops
+ * them. They are parked, not freed: a channel in a global may still name
+ * them, and nothing may wake them in a later run. */
+static void stop_tasks(VM *vm) {
+    for (size_t i = 0; i < vm->tasks.len; i++) {
+        PlumTask *t = vm->tasks.items[i];
+        if (t->state == TASK_IO && vm->poller != NULL) {
+            plum_poller_disarm(vm->poller, t->io_fd, t->io_write);
+        }
+        t->timer_seq++; /* its timer, if it has one, is void */
+        if (task_ended(t)) {
+            plum_release(plum_obj(&t->obj));
+        } else {
+            park_task(vm, t);
+        }
+    }
+    vm->tasks.len = 0;
+    vm->ready.len = 0;
+    for (size_t i = 0; i < vm->timers.len; i++) { /* every one is void now */
+        plum_release(plum_obj(&vm->timers.items[i].task->obj));
+    }
+    vm->timers.len = 0;
+}
+
 /* What's still running when the program (or REPL session) ends is dropped. */
 static void drop_tasks(VM *vm) {
     plum_poller_free(vm->poller);
@@ -5043,51 +5196,58 @@ static void drop_tasks(VM *vm) {
     plum_array_free(&vm->parked);
 }
 
-/* Run `main_fn` as the main task, until it ends; report what went wrong.
- * Returns 0, 1 after an error, or the code given to exit(). */
-static int vm_run_main(VM *vm, PlumFunction *main_fn) {
+/* Run `fn` with `argc` arguments (borrowed) as the main task, until it
+ * ends; report what went wrong. Returns 0, 1 after an error, or the code
+ * given to exit(); with 0, *result (if not NULL) gets the task's result. */
+static int vm_run_main(VM *vm, PlumValue fn, const PlumValue *args, int argc, PlumValue *result) {
     FILE *out = vm->out;
-    FILE *err = vm->err;
     vm->exit_code = 0;
+    forget_error(vm);
     /* The program's own code is the main task; <main> sits at the bottom
      * of its stack, like any called function. */
-    push(vm, plum_retain(plum_obj(&main_fn->obj)));
+    push(vm, plum_retain(fn));
+    grow(vm, vm->top + (size_t)argc);
+    for (int i = 0; i < argc; i++) {
+        push(vm, plum_retain(args[i]));
+    }
     if (vm->poller == NULL) {
         vm->poller = plum_poller_new();
     }
-    vm->main_task = spawn(vm, 0);
+    vm->main_task = spawn(vm, argc);
     PlumTask *main = vm->main_task;
     plum_free(vm->stack); /* it only carried <main> into the first task */
     vm->stack = NULL;
     vm->top = 0;
     vm->capacity = 0;
-    if (!run_tasks(vm, main_fn)) {
+    if (!run_tasks(vm, NULL)) {
         fflush(out);
-        fprintf(err,
-                "%s: Error: deadlock: every task is waiting (for a channel or another task) "
-                "and nothing is left to wake them\n",
-                vm->source->path);
+        static const char deadlock[] = "deadlock: every task is waiting (for a channel or "
+                                       "another task) and nothing is left to wake them";
+        char *trace = text_of("%s: Error: %s\n", vm->source->path, deadlock);
+        report(vm, "Error", deadlock, vm->source->path, 0, trace, false);
+        plum_free(trace);
         vm->exit_code = 1;
     } else if (!vm->stopped && main->state == TASK_FAILED) {
         fflush(out);
-        if (main->trace != NULL) {
-            fputs(main->trace, err);
-        }
+        report_task(vm, main, "");
         vm->exit_code = 1;
+    } else if (!vm->stopped && main->state == TASK_DONE && result != NULL) {
+        *result = plum_retain(main->result);
     }
     fflush(out);
     /* A task that failed must not fail silently. */
     for (size_t i = 0; i < vm->failed.len && !vm->stopped; i++) {
         PlumTask *t = vm->failed.items[i];
         if (!t->waited) {
-            fprintf(err, "error in a task that nothing waited for:\n");
-            if (t->trace != NULL) {
-                fputs(t->trace, err);
-            }
+            report_task(vm, t, "error in a task that nothing waited for:\n");
             if (vm->exit_code == 0) {
                 vm->exit_code = 1;
             }
         }
+    }
+    if (vm->exit_code != 0 && result != NULL && !plum_is_none(*result)) {
+        plum_release(*result);
+        *result = plum_none();
     }
     for (size_t i = 0; i < vm->failed.len; i++) {
         plum_release(plum_obj(&vm->failed.items[i]->obj));
@@ -5105,6 +5265,9 @@ static int vm_run_main(VM *vm, PlumFunction *main_fn) {
             plum_release(plum_obj(&main->obj));
         } else {
             park_task(vm, main);
+        }
+        if (vm->whole_runs) {
+            stop_tasks(vm);
         }
     }
     plum_release(plum_obj(&main->obj));
@@ -5145,6 +5308,7 @@ static int vm_destroy(VM *vm, int code) {
     }
     plum_array_free(&vm->data);
     plum_free(vm->globals);
+    forget_error(vm);
     plum_free(vm->trace);
     plum_free(vm->handlers);
     for (int i = 0; i < FRAME_SEGS; i++) {
@@ -5159,7 +5323,7 @@ int plum_vm_run(const PlumCompiled *program, const PlumSource *source,
                 const PlumRunOptions *options, FILE *out, FILE *err) {
     /* --mem-stats: the run's own counters, which the allocator counts into
      * until the run is over (util/alloc.h). */
-    PlumAllocStats stats;
+    PlumAllocStats stats = {0};
     bool counting = options->mem_stats || options->max_memory > 0;
     if (counting) {
         plum_alloc_set_stats(&stats);
@@ -5167,7 +5331,7 @@ int plum_vm_run(const PlumCompiled *program, const PlumSource *source,
     VM *vm = vm_create(options, out, err);
     vm->stats = counting ? &stats : NULL;
     vm_load(vm, program, source);
-    int code = vm_run_main(vm, program->main);
+    int code = vm_run_main(vm, plum_obj(&program->main->obj), NULL, 0, NULL);
     code = vm_destroy(vm, code);
     if (counting) {
         plum_alloc_set_stats(NULL);
@@ -5185,9 +5349,13 @@ PlumVM *plum_vm_new(const PlumRunOptions *options, FILE *out, FILE *err) {
     return vm;
 }
 
-int plum_vm_run_entry(PlumVM *vm, const PlumCompiled *program, const PlumSource *source) {
-    vm_load(vm, program, source);
-    /* What the last entry threw is gone; this one starts clean. */
+void plum_vm_whole_runs(PlumVM *vm) {
+    vm->whole_runs = true;
+}
+
+/* A session's entry or call: what the last one threw is gone, its limits
+ * count from zero, and memory is counted while it runs if it has a limit. */
+static int session_run(VM *vm, PlumValue fn, const PlumValue *args, int argc, PlumValue *result) {
     plum_release(vm->thrown);
     vm->thrown = plum_none();
     plum_release(vm->trace_of);
@@ -5196,7 +5364,67 @@ int plum_vm_run_entry(PlumVM *vm, const PlumCompiled *program, const PlumSource 
     if (vm->trace != NULL) {
         vm->trace[0] = '\0';
     }
-    return vm_run_main(vm, program->main);
+    const PlumRunOptions *o = vm->options;
+    vm->steps = 0;
+    vm->limited = o->max_steps > 0 || o->max_memory > 0;
+    PlumAllocStats stats = {0};
+    bool counting = o->max_memory > 0 && vm->stats == NULL;
+    if (counting) {
+        plum_alloc_set_stats(&stats);
+        vm->stats = &stats;
+    }
+    int code = vm_run_main(vm, fn, args, argc, result);
+    if (counting) {
+        plum_alloc_set_stats(NULL);
+        vm->stats = NULL;
+        /* The limit is checked at steps (step_limited), and one operation
+         * between two steps ("x".repeat(n)) can go far past it: a run that
+         * ended well but went past it at any time has failed all the same. */
+        if (code == 0 && !vm->stopped && stats.peak_bytes > o->max_memory) {
+            stop_at_limit(vm, "stopped using more than %lld bytes, the limit of this run",
+                          (long long)o->max_memory);
+            code = vm->exit_code;
+            if (result != NULL) {
+                plum_release(*result);
+                *result = plum_none();
+            }
+        }
+    }
+    return code;
+}
+
+int plum_vm_run_entry(PlumVM *vm, const PlumCompiled *program, const PlumSource *source) {
+    vm_load(vm, program, source);
+    return session_run(vm, plum_obj(&program->main->obj), NULL, 0, NULL);
+}
+
+int plum_vm_call(PlumVM *vm, PlumValue fn, const PlumValue *args, int argc, PlumValue *result) {
+    if (result != NULL) {
+        *result = plum_none();
+    }
+    return session_run(vm, fn, args, argc, result);
+}
+
+bool plum_vm_global(const PlumVM *vm, int slot, PlumValue *out) {
+    if (slot < 0 || slot >= vm->global_count || is_unset(vm->globals[slot])) {
+        return false;
+    }
+    *out = vm->globals[slot];
+    return true;
+}
+
+const PlumVMError *plum_vm_error(const PlumVM *vm) {
+    return &vm->kept;
+}
+
+void plum_vm_set_output(PlumVM *vm, FILE *out, FILE *err) {
+    vm->out = out;
+    vm->err = err;
+}
+
+void plum_vm_set_host(PlumVM *vm, const PlumNativeModule *host, void *ctx) {
+    vm->host = host;
+    vm->host_ctx = ctx;
 }
 
 bool plum_vm_exited(const PlumVM *vm) {
