@@ -112,12 +112,18 @@ else ifeq ($(MODE),sanitize)
          -fno-sanitize-recover=all
   LDSAN := -fsanitize=address,undefined
 else
+  # FUZZ_CFLAGS instrument the code, FUZZ_LDFLAGS link the sanitizers, and
+  # LIB_FUZZING_ENGINE links the fuzzing engine (libFuzzer here; OSS-Fuzz
+  # sets its own, and FUZZ_LD to its C++ compiler: tests/fuzz/oss-fuzz-build.sh).
+  FUZZ_CFLAGS ?= -O1 -g3 -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined \
+                 -fno-sanitize-recover=all
+  FUZZ_LDFLAGS ?= -fsanitize=address,undefined
+  LIB_FUZZING_ENGINE ?= -fsanitize=fuzzer
   # Smaller largest values (vm/value.h), to stay within the fuzzer's memory,
   # and smaller regex programs (src/stdlib/regex.c), to stay within its time
-  OPT := -O1 -g3 -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined \
-         -fno-sanitize-recover=all '-DPLUM_MAX_STRING=((size_t)1 << 24)' \
+  OPT := $(FUZZ_CFLAGS) '-DPLUM_MAX_STRING=((size_t)1 << 24)' \
          '-DPLUM_MAX_LIST=((size_t)1 << 20)' -DPLUM_REGEX_MAX_PROGRAM=2000
-  LDSAN := -fsanitize=fuzzer,address,undefined
+  LDSAN := $(FUZZ_LDFLAGS) $(LIB_FUZZING_ENGINE)
 endif
 
 # LTO=1: link-time optimisation. PGO=gen builds a binary that records a
@@ -342,8 +348,10 @@ embed-example: $(EMBED_EXAMPLE)
 	@tr -d '\r' < $(BUILD)/embed-example.out | diff examples/embed/expected.out -
 	@echo "embed-example: ok"
 
+# OSS-Fuzz links with its C++ compiler, for engines written in C++.
+FUZZ_LD ?= $(CC)
 $(BUILD)/fuzz-%: $(LIB_OBJS) $(BUILD)/tests/fuzz/fuzz_%.o
-	$(CC) $^ $(LDFLAGS) $(LDLIBS) -o $@
+	$(FUZZ_LD) $^ $(LDFLAGS) $(LDLIBS) -o $@
 
 fuzz-build: $(FUZZ_BINS)
 
