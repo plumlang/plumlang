@@ -16,6 +16,7 @@ Format for a new entry:
 
 ## Unreleased
 
+- **Performance**: a `deque[T]` or `counter[T]` in a local moves on its last use, as a list does, so `q = step(q)` changes it in place instead of copying it on every call (#323). List, map and set method calls no longer pay for the heap-key check that came with the new collections; it now runs out of line, only for a heap's `push`.
 - **Tooling**: the fuzz targets are ready for OSS-Fuzz (#253): `tests/fuzz/oss-fuzz-build.sh` builds them with the compilers, sanitizers and fuzzing engine OSS-Fuzz gives, and puts them in `$OUT` with zipped seed corpora, options and dictionaries. The Makefile's fuzz build takes `FUZZ_CFLAGS`, `FUZZ_LDFLAGS`, `LIB_FUZZING_ENGINE` and `FUZZ_LD` instead of fixed flags; a new CI job builds the targets the way OSS-Fuzz does and runs each on its seeds (docs/SECURITY.md). `tests/fuzz/corpus.sh` had lost six `done`s since the regex module, so it stopped with a syntax error: ten targets (`xml`, `markdown`, `template`, `format`, `http`, `inflate`, `bigint`, `regex`, `decimal`, `websocket`) fuzzed with no seeds at all, and `yaml` without the repository's files. They have their seeds again.
 
 ## v2.5.0 — 2026-12-14
