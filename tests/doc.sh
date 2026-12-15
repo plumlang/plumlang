@@ -8,6 +8,7 @@
 #   tests/doc/expected/html/*   the site `plum doc` writes
 #   tests/doc/expected/md/*     --format md
 #   tests/doc/expected/json/*   --format json
+#   tests/doc/expected/table/*  --format table, as docs/stdlib uses
 #   tests/doc/expected/warnings.err   what it says about the doc comments
 #   tests/doc/expected/test.out       `plum doc --test`, whose examples
 #                                     pass but one
@@ -78,7 +79,7 @@ exits() {
 }
 
 # Each format: the same files, with the same text.
-for format in html md json; do
+for format in html md json table; do
     "$PLUM" doc tests/doc/sample --format "$format" --out "$tmp/$format" >"$tmp/out" 2>"$tmp/err"
     exits "--format $format" 0 $?
     grep -v '^plum doc: ' "$tmp/err" >"$tmp/warnings"
@@ -148,6 +149,31 @@ else
     echo "FAIL doc: plum doc in a package doesn't write doc/index.html"
     fail=$((fail + 1))
 fi
+
+# net.http's helpers (websocket and the server use them) are documented as
+# internal, and its API isn't.
+"$PLUM" doc --stdlib --format table --out "$tmp/stdref" >/dev/null 2>&1
+for name in all_values Fields TOKEN_EXTRA check_headers parse_query_fields read_headers \
+    read_exactly read_chunked read_body write_message Route match_route content_type io_log \
+    Server.routes Server.middleware Server.static_prefixes Server.static_dirs \
+    Server.dispatch_or_500 Server.failed Server.dispatch Server.serve_file Server.serve \
+    Server.switch Server.accept_all Server.run_in_background; do
+    if grep -q "^| \`$name\` | .* | Internal: " "$tmp/stdref/net.http.md"; then
+        pass=$((pass + 1))
+    else
+        echo "FAIL doc: net.http's $name isn't documented as internal"
+        fail=$((fail + 1))
+    fi
+done
+for name in Request Response Server Server.route Server.static Server.start text parse_query request; do
+    if grep -q "^| \`$name\` | .* | Internal: " "$tmp/stdref/net.http.md" ||
+        ! grep -q "^| \`$name\` | " "$tmp/stdref/net.http.md"; then
+        echo "FAIL doc: net.http's $name is missing or documented as internal"
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+done
 
 # Wrong usage.
 "$PLUM" doc tests/doc/sample --format pdf >/dev/null 2>&1

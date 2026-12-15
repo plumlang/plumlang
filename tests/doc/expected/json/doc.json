@@ -201,12 +201,22 @@
               "doc": "Seconds since the epoch, or `none` before the first watering."
             },
             {
+              "kind": "field",
+              "name": "on_water",
+              "id": "TimedPot.on_water",
+              "signature": "on_water: ((float) -> none)? = none",
+              "declaration": "on_water: ((float) -> none)? = none",
+              "line": 93,
+              "summary": "Called after each watering, if set; a `|` here stays in its table cell.",
+              "doc": "Called after each watering, if set; a `|` here stays in its table cell."
+            },
+            {
               "kind": "method",
               "name": "init",
               "id": "TimedPot.init",
               "signature": "TimedPot(name: str, litres: float = DEFAULT_LITRES)",
               "declaration": "TimedPot(name: str, litres: float = DEFAULT_LITRES)",
-              "line": 94,
+              "line": 96,
               "summary": "Make one for `name`, with `litres` of soil.",
               "doc": "Make one for `name`, with `litres` of soil."
             }
@@ -218,9 +228,19 @@
           "id": "soil_of",
           "signature": "soil_of(pot: Pot, value: float) -> str",
           "declaration": "branch soil_of(pot: Pot, value: float) -> str",
-          "line": 102,
+          "line": 104,
           "summary": "The soil reading of a pot, through the `soil` module: see `ph.reading` and `garden_tools.soil.ph.NEUTRAL`.",
           "doc": "The soil reading of a pot, through the `soil` module: see\n`ph.reading` and `garden_tools.soil.ph.NEUTRAL`."
+        },
+        {
+          "kind": "function",
+          "name": "in_range",
+          "id": "in_range",
+          "signature": "in_range(value: float, low: float, high: float) -> bool",
+          "declaration": "branch in_range(value: float, low: float, high: float) -> bool",
+          "line": 107,
+          "summary": "Is `value` within `low` to `high`?",
+          "doc": "Is `value` within `low` to `high`?"
         },
         {
           "kind": "function",
@@ -228,7 +248,7 @@
           "id": "pots",
           "signature": "pots(names: list[str], litres: float = DEFAULT_LITRES) -> list[Pot]",
           "declaration": "branch pots(names: list[str], litres: float = DEFAULT_LITRES) -> list[Pot]",
-          "line": 116,
+          "line": 121,
           "summary": "Pots for a list of names, each with `litres` of soil.",
           "doc": "Pots for a list of names, each with `litres` of soil.\n\n```plum no_run\nseed garden_tools\nwhile good {\n    drop(garden_tools.pots([\"Mint\"], 1.0))\n}\n```\n\n```plum ignore\nthis is not Plumlang, so it is skipped\n```"
         },
@@ -238,7 +258,7 @@
           "id": "lonely",
           "signature": "lonely() -> int",
           "declaration": "branch lonely() -> int",
-          "line": 131,
+          "line": 136,
           "summary": null,
           "doc": null
         },
@@ -248,7 +268,7 @@
           "id": "unclosed",
           "signature": "unclosed()",
           "declaration": "branch unclosed()",
-          "line": 140,
+          "line": 145,
           "summary": "Broken: this code block is never closed.",
           "doc": "Broken: this code block is never closed.\n\n```plum\ndrop(1)"
         }

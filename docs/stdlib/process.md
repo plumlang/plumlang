@@ -142,3 +142,30 @@ on the environment the browser build has of its own.
   `.cmd` file as the program (`cmd.exe` reads their arguments by rules
   of its own, so quoting can't make them safe: run `["cmd", "/c", ...]`
   yourself if you must).
+
+## Reference
+
+<!-- reference:begin -->
+| Name | Signature | What it does |
+|---|---|---|
+| `Result` | `tree Result` | What a program that ran to its end gave: its exit code and output. |
+| `Result.code` | `Result.code: int` | The exit code: 0 for success, 128 + the signal's number if a signal ended it. |
+| `Result.stdout` | `Result.stdout: str` | What it wrote to standard output. |
+| `Result.stderr` | `Result.stderr: str` | What it wrote to standard error. |
+| `Result.ok` | `Result.ok() -> bool` | Did it succeed (exit code 0)? |
+| `Output` | `tree Output` | A program's standard output or error, as a pipe to read. |
+| `Output.read_line` | `Output.read_line(timeout: float = 0.0) -> str?` | The next line, without its line break; none at the end. |
+| `Output.read_all` | `Output.read_all(timeout: float = 0.0) -> str` | Everything up to the end: the program closes it, usually by ending. |
+| `Input` | `tree Input` | A program's standard input, as a pipe to write. |
+| `Input.write` | `Input.write(text: str, timeout: float = 0.0)` | Write all of `text`, waiting for room as needed. |
+| `Input.close` | `Input.close()` | Close it: the program reads the end of its input. |
+| `Process` | `tree Process` | A program that was started. |
+| `Process.pid` | `Process.pid: int` | Its process ID. |
+| `Process.stdin` | `Process.stdin: Input` | Its standard input, to write to. |
+| `Process.stdout` | `Process.stdout: Output` | Its standard output, to read. |
+| `Process.stderr` | `Process.stderr: Output` | Its standard error, to read. |
+| `Process.wait` | `Process.wait(timeout: float = 0.0) -> int` | Wait for it to end and give its exit code (128 + the signal's number if a signal ended it). With a timeout, an IOError if it is still running then. |
+| `Process.kill` | `Process.kill()` | Stop it now (SIGKILL; TerminateProcess on Windows). |
+| `start` | `start(command: list[str], stdin: str = "inherit", stdout: str = "pipe", stderr: str = "inherit", cwd: str? = none, env: map[str, str]? = none, clear_env: bool = bad) -> Process` | Start `command` (the program, then its arguments) without waiting for it. Each of stdin, stdout and stderr is "pipe" (to use from here), "inherit" (this program's own) or "null" (nothing); stderr may be "stdout" to go where stdout goes. `env` adds to (or changes) the environment, all of it replaced with `clear_env`; `cwd` is the working directory to start in. |
+| `run` | `run(command: list[str], input: str? = none, cwd: str? = none, env: map[str, str]? = none, clear_env: bool = bad, timeout: float = 0.0, capture: bool = good) -> Result` | Run `command` to its end and give its exit code and what it printed. `input` is written to its standard input (else it reads this program's); with `capture: bad`, its output goes to this program's instead of the result. After `timeout` seconds (0: no limit) it is stopped and an IOError thrown. |
+<!-- reference:end -->

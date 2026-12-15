@@ -89,6 +89,8 @@ tree Pot : Waterable {
 tree TimedPot : Pot {
     ## Seconds since the epoch, or `none` before the first watering.
     last: float? = none
+    ## Called after each watering, if set; a `|` here stays in its table cell.
+    on_water: ((float) -> none)? = none
 
     ## Make one for `name`, with `litres` of soil.
     branch init(name: str, litres: float = DEFAULT_LITRES) {
@@ -100,6 +102,9 @@ tree TimedPot : Pot {
 ## The soil reading of a pot, through the `soil` module: see
 ## `ph.reading` and `garden_tools.soil.ph.NEUTRAL`.
 branch soil_of(pot: Pot, value: float) -> str => ph.reading(value)
+
+## Is `value` within `low` to `high`?
+branch in_range(value: float, low: float, high: float) -> bool => (value >= low and value <= high) or low == high
 
 ## Pots for a list of names, each with `litres` of soil.
 ##

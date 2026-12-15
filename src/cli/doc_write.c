@@ -142,7 +142,7 @@ static void page_name(Text *t, const PlumDocModule *m, PlumDocFormat format) {
     if (strcmp(m->name, "index") == 0) {
         puts_(t, ".module");
     }
-    puts_(t, format == PLUM_DOC_MARKDOWN ? ".md" : ".html");
+    puts_(t, format == PLUM_DOC_HTML ? ".html" : ".md");
 }
 
 static bool is_type(PlumDocKind k) {
@@ -1251,6 +1251,153 @@ static void md_index(Site *s, Text *t) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Markdown reference tables                                           */
+/* ------------------------------------------------------------------ */
+
+/* Text for a table cell: as md_text writes it, with `|` as `\|`, which
+ * GitHub reads as a `|` even in a code span. */
+static void cell(Text *t, const char *s, size_t n) {
+    Text v = {0};
+    md_text(&v, s, n);
+    for (size_t i = 0; i < v.len; i++) {
+        if (v.items[i] == '|') {
+            putc_(t, '\\');
+        }
+        putc_(t, v.items[i]);
+    }
+    plum_array_free(&v);
+}
+
+/* The first paragraph of a doc comment, on one line, for a table cell.
+ * Returns whether the doc comment says more after it. */
+static bool first_paragraph(Text *t, const char *doc) {
+    if (doc == NULL) {
+        return false;
+    }
+    Text para = {0};
+    const char *s = doc;
+    while (*s != '\0') {
+        const char *nl = strchr(s, '\n');
+        size_t n = nl != NULL ? (size_t)(nl - s) : strlen(s);
+        size_t k = 0;
+        while (k < n && is_space(s[k])) {
+            k++;
+        }
+        bool blank = k == n;
+        bool block = !blank && ((n - k >= 3 && memcmp(s + k, "```", 3) == 0) || s[k] == '#');
+        if (blank || block) {
+            if (para.len > 0 || block) {
+                break; /* the end of the paragraph, or a doc that starts with a block */
+            }
+        } else {
+            if (para.len > 0) {
+                putc_(&para, ' ');
+            }
+            size_t e = n;
+            while (e > k && is_space(s[e - 1])) {
+                e--;
+            }
+            put(&para, s + k, e - k);
+        }
+        s = nl != NULL ? nl + 1 : s + n;
+    }
+    if (para.len > 0) {
+        cell(t, para.items, para.len);
+    }
+    plum_array_free(&para);
+    /* more: anything but blank lines after the paragraph */
+    for (; *s != '\0'; s++) {
+        if (!is_space(*s)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* `s` as a code span in a table cell: fenced with one more backtick than
+ * the longest run in it, spaced off when it holds one, and `|` as `\|`. */
+static void code_cell(Text *t, const char *s, size_t n) {
+    size_t longest = 0, run = 0;
+    for (size_t i = 0; i < n; i++) {
+        run = s[i] == '`' ? run + 1 : 0;
+        longest = run > longest ? run : longest;
+    }
+    for (size_t k = 0; k <= longest; k++) {
+        putc_(t, '`');
+    }
+    if (longest > 0) {
+        putc_(t, ' ');
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] == '|') {
+            putc_(t, '\\');
+        }
+        putc_(t, s[i]);
+    }
+    if (longest > 0) {
+        putc_(t, ' ');
+    }
+    for (size_t k = 0; k <= longest; k++) {
+        putc_(t, '`');
+    }
+}
+
+static void table_row(Text *t, const PlumDocItem *it, const char *owner, Text *more) {
+    puts_(t, "| ");
+    code_cell(t, it->id, strlen(it->id));
+    puts_(t, " | ");
+    Text sig = {0};
+    if (is_type(it->kind)) {
+        puts_(&sig, plum_doc_keyword(it->kind));
+        putc_(&sig, ' ');
+    } else if (owner != NULL && !(it->kind == PLUM_DOC_METHOD && strcmp(it->name, "init") == 0)) {
+        puts_(&sig, owner); /* `Pot.describe() -> str`; a constructor is `Pot(...)` already */
+        putc_(&sig, '.');
+    }
+    puts_(&sig, it->sig);
+    code_cell(t, sig.items, sig.len);
+    plum_array_free(&sig);
+    puts_(t, " | ");
+    if (first_paragraph(t, it->doc)) {
+        /* the whole doc comment, under the table */
+        puts_(more, "### `");
+        puts_(more, it->id);
+        puts_(more, "`\n\n");
+        md_doc(more, it->doc, 3);
+        putc_(more, '\n');
+    }
+    puts_(t, " |\n");
+}
+
+/*
+ * A module's items as one Markdown table, in the order they are written,
+ * members under their tree, trait or kind: name, signature, and the first
+ * paragraph of the doc comment. A doc comment longer than that follows
+ * the table in full, under a `###` heading. No title and no module doc:
+ * it goes under a heading of a page written by hand, as in docs/stdlib.
+ */
+static void table_module(Text *t, const PlumDocModule *m) {
+    if (m->item_count == 0) {
+        puts_(t, "Nothing public.\n");
+        return;
+    }
+    Text more = {0};
+    puts_(t, "| Name | Signature | What it does |\n|---|---|---|\n");
+    for (size_t i = 0; i < m->item_count; i++) {
+        const PlumDocItem *it = &m->items[i];
+        table_row(t, it, NULL, &more);
+        for (size_t j = 0; j < it->member_count; j++) {
+            table_row(t, &it->members[j], it->name, &more);
+        }
+    }
+    if (more.len > 0) {
+        putc_(t, '\n');
+        put(t, more.items, more.len);
+    }
+    plum_array_free(&more);
+}
+
+/* ------------------------------------------------------------------ */
 /* JSON                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -1424,6 +1571,8 @@ int plum_doc_write(const PlumDocSet *set, PlumDocFormat format, const char *out)
             t.len = 0;
             if (format == PLUM_DOC_HTML) {
                 html_module(&site, &t, m);
+            } else if (format == PLUM_DOC_TABLE) {
+                table_module(&t, m);
             } else {
                 md_module(&site, &t, m);
             }
@@ -1432,7 +1581,7 @@ int plum_doc_write(const PlumDocSet *set, PlumDocFormat format, const char *out)
             err = write_file(out, page.items, &t);
             plum_array_free(&page);
         }
-        if (err == 0) {
+        if (err == 0 && format != PLUM_DOC_TABLE) { /* tables have no index */
             t.len = 0;
             if (format == PLUM_DOC_HTML) {
                 html_index(&site, &t);

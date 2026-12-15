@@ -192,6 +192,38 @@ static char *span_text(const Reader *r, PlumSpan s) {
     return text_take(&t);
 }
 
+/*
+ * The source text of a type or an expression, cleaned like put_clean. A
+ * bracketed one's span can start inside its first bracket (the span of
+ * `((int) -> int)?` starts at `(int)`), so for each `)` without its `(`
+ * the start moves back over the `(` before it.
+ */
+static void put_node(Text *t, const Reader *r, PlumSpan span) {
+    const char *text = r->source->text;
+    uint32_t start = span.offset, end = span.offset + span.length;
+    int open = 0;
+    bool quoted = false;
+    for (uint32_t i = start; i < end; i++) {
+        if (text[i] == '"' && (i == start || text[i - 1] != '\\')) {
+            quoted = !quoted;
+        } else if (!quoted && (text[i] == '(' || text[i] == '[')) {
+            open++;
+        } else if (!quoted && (text[i] == ')' || text[i] == ']')) {
+            open--;
+        }
+    }
+    while (open < 0 && start > 0) {
+        char c = text[start - 1];
+        if (c == '(' || c == '[') {
+            open++;
+        } else if (!is_space(c)) {
+            break;
+        }
+        start--;
+    }
+    put_clean(t, text + start, end - start);
+}
+
 /* `name(params) -> result` of a function or method, as written. */
 static char *branch_sig(const Reader *r, const char *name, const PlumBranch *b) {
     const char *text = r->source->text;
@@ -200,6 +232,10 @@ static char *branch_sig(const Reader *r, const char *name, const PlumBranch *b) 
         end = b->body->span.offset;
     } else if (b->arrow != NULL) {
         end = b->arrow->span.offset;
+        /* `=> (a or b) and c`: the expression's span starts inside the bracket */
+        while (end > start && (is_space(text[end - 1]) || text[end - 1] == '(')) {
+            end--;
+        }
     }
     while (start < end && text[start] != '(') {
         start++;
@@ -360,11 +396,11 @@ static PlumDocItem read_tree(Reader *r, const PlumStmt *s) {
         text_puts(&t, f->name);
         if (f->type != NULL) {
             text_puts(&t, ": ");
-            put_clean(&t, r->source->text + f->type->span.offset, f->type->span.length);
+            put_node(&t, r, f->type->span);
         }
         if (f->fallback != NULL) {
             text_puts(&t, " = ");
-            put_clean(&t, r->source->text + f->fallback->span.offset, f->fallback->span.length);
+            put_node(&t, r, f->fallback->span);
         }
         keep(&members, make_item(r, PLUM_DOC_FIELD, f->name, tree, text_take(&t), f->span),
              is_private(f->name));
@@ -411,7 +447,7 @@ static PlumDocItem read_constant(Reader *r, const PlumStmt *s) {
     text_puts(&t, name);
     if (s->as.decl.type != NULL) {
         text_puts(&t, ": ");
-        put_clean(&t, r->source->text + s->as.decl.type->span.offset, s->as.decl.type->span.length);
+        put_node(&t, r, s->as.decl.type->span);
     } else if (v != NULL) {
         PlumExprKind k = v->kind == PLUM_EXPR_UNARY ? v->as.unary.operand->kind : v->kind;
         const char *type = k == PLUM_EXPR_INT      ? "int"
@@ -427,7 +463,7 @@ static PlumDocItem read_constant(Reader *r, const PlumStmt *s) {
     /* A literal's value is part of the API; a computed one isn't shown. */
     if (v != NULL && is_literal(v) && v->span.length <= 60) {
         text_puts(&t, " = ");
-        put_clean(&t, r->source->text + v->span.offset, v->span.length);
+        put_node(&t, r, v->span);
     }
     return make_item(r, PLUM_DOC_CONSTANT, name, NULL, text_take(&t), s->span);
 }
@@ -1159,7 +1195,7 @@ static int run_examples(const PlumDocSet *set, const Source *src) {
 static int usage(const char *problem) {
     fprintf(stderr,
             "plum: error: %s\n"
-            "  hint: plum doc [package-dir | file.plum] [--out DIR] [--format html|md|json] "
+            "  hint: plum doc [package-dir | file.plum] [--out DIR] [--format html|md|json|table] "
             "[--test]\n",
             problem);
     return EXIT_USAGE;
@@ -1183,7 +1219,7 @@ int plum_doc_command(int argc, char **argv) {
             out = argv[++i];
         } else if (strcmp(a, "--format") == 0) {
             if (i + 1 >= argc) {
-                return usage("--format needs html, md or json");
+                return usage("--format needs html, md, json or table");
             }
             const char *f = argv[++i];
             if (strcmp(f, "html") == 0) {
@@ -1192,8 +1228,11 @@ int plum_doc_command(int argc, char **argv) {
                 format = PLUM_DOC_MARKDOWN;
             } else if (strcmp(f, "json") == 0) {
                 format = PLUM_DOC_JSON;
+            } else if (strcmp(f, "table") == 0) {
+                format = PLUM_DOC_TABLE;
             } else {
-                fprintf(stderr, "plum: error: unknown format '%s'\n  hint: html, md or json\n", f);
+                fprintf(stderr,
+                        "plum: error: unknown format '%s'\n  hint: html, md, json or table\n", f);
                 return EXIT_USAGE;
             }
         } else if (a[0] == '-' && a[1] != '\0') {

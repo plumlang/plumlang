@@ -129,10 +129,15 @@ tree Duration {
     ## The length in seconds, with a fraction.
     branch seconds() -> float => float(self._us) / 1000000.0
 
+    ## The two lengths added: `a + b`.
     branch plus(other: Duration) -> Duration => Duration(self._us + other._us)
+    ## This length less `other`: `a - b`.
     branch minus(other: Duration) -> Duration => Duration(self._us - other._us)
+    ## The same length, going the other way: `-d`.
     branch negate() -> Duration => Duration(-self._us)
+    ## The length `k` times over, to the microsecond: `d * 1.5`.
     branch times(k: float) -> Duration => Duration(_round_micros("times", float(self._us) * k))
+    ## The length divided by `k`, to the microsecond: `d / 4.0`; a ValueError for 0.
     branch divided_by(k: float) -> Duration {
         if k == 0.0 {
             throw ValueError("divided_by: a duration can't be divided by 0")
@@ -143,7 +148,9 @@ tree Duration {
     ## The same length, going forward.
     branch abs() -> Duration => Duration(if self._us < 0 { -self._us } else { self._us })
 
+    ## -1, 0 or 1 as this length is shorter than, as long as or longer than `other`; `<` and the rest use it.
     branch compare(other: Duration) -> int => _sign(self._us - other._us)
+    ## Are the lengths the same? `==` uses it.
     branch equals(other: Duration) -> bool => self._us == other._us
 
     ## ISO 8601: P1DT2H30M, PT0.5S, -PT1H.
@@ -220,6 +227,7 @@ branch duration(days: int = 0, hours: int = 0, minutes: int = 0, seconds: float 
 ## A time zone: UTC, the local one, a fixed offset, or a zone of the
 ## system's time zone database.
 tree Zone {
+    ## The name it was made with: "UTC", "+05:30", "Europe/Paris", or the local zone's.
     name: str
     _id: str  # what plum.zone knows it by; "" for local time
 
@@ -229,12 +237,14 @@ tree Zone {
     ## The zone's abbreviation at the instant `t`, like CET or CEST.
     branch abbrev_at(t: float) -> str => if self._id == "UTC" { "UTC" } else { tz.abbrev(self._id, _floor(t)) }
 
+    ## Its name.
     branch to_str() -> str => self.name
+    ## Is it the same zone, by the same name?
     branch equals(other: Zone) -> bool => self._id == other._id and self.name == other.name
 }
 
-## UTC.
-root UTC = Zone("UTC", "UTC")
+## The UTC zone.
+root UTC: Zone = Zone("UTC", "UTC")
 
 ## The zone `name`: "UTC", an offset like "+05:30", a name in the system's
 ## time zone database like "Europe/Paris", or a POSIX rule like
@@ -271,10 +281,14 @@ branch _resolve(wall: int, zone: Zone) -> int {
 
 ## A date in the Gregorian calendar, from 0001-01-01 to 9999-12-31.
 tree Date {
+    ## The year, 1 to 9999.
     year: int
+    ## The month, 1 to 12.
     month: int
+    ## The day of the month, 1 to 31.
     day: int
 
+    ## `Date(year, month, day)`; a ValueError for a date that doesn't exist, like `Date(2023, 2, 29)`.
     branch init(year: int, month: int, day: int) {
         self.year = year
         self.month = month
@@ -323,11 +337,14 @@ tree Date {
         )
     }
 
+    ## The date written as `pattern` says (`%Y-%m-%d`, `%A %d %B`), as in docs/stdlib/datetime.md; a time or zone field is a ValueError.
     branch format(pattern: str) -> str {
         return _format(pattern, _Parts(self.year, self.month, self.day, 0, 0, 0, 0, 0, "", "date"))
     }
 
+    ## -1, 0 or 1 as this date comes before, on or after `other`; `<` and the rest use it.
     branch compare(other: Date) -> int => _sign(self._days() - other._days())
+    ## Is it the same day? `==` uses it.
     branch equals(other: Date) -> bool => self._days() == other._days()
 
     ## ISO 8601: 2024-02-29.
@@ -344,11 +361,16 @@ branch _date_of_days(who: str, days: int) -> Date {
 
 ## A time of day, to the microsecond.
 tree Time {
+    ## The hour, 0 to 23.
     hour: int
+    ## The minute, 0 to 59.
     minute: int
+    ## The second, 0 to 59.
     second: int
+    ## The microseconds after the second, 0 to 999999.
     micro: int
 
+    ## `Time(hour, minute, second, micro)`; a ValueError for one out of range.
     branch init(hour: int, minute: int = 0, second: int = 0, micro: int = 0) {
         self.hour = hour
         self.minute = minute
@@ -359,6 +381,7 @@ tree Time {
 
     branch _micros() -> int => ((self.hour * 60 + self.minute) * 60 + self.second) * _US + self.micro
 
+    ## The time written as `pattern` says (`%H:%M`, `%I:%M %p`), as in docs/stdlib/datetime.md; a date or zone field is a ValueError.
     branch format(pattern: str) -> str {
         return _format(pattern, _Parts(
             0,
@@ -374,7 +397,9 @@ tree Time {
         ))
     }
 
+    ## -1, 0 or 1 as this time comes before, at or after `other`; `<` and the rest use it.
     branch compare(other: Time) -> int => _sign(self._micros() - other._micros())
+    ## Is it the same time of day? `==` uses it.
     branch equals(other: Time) -> bool => self._micros() == other._micros()
 
     ## ISO 8601: 13:45:00, or 13:45:00.25 with a fraction.
@@ -389,14 +414,23 @@ tree Time {
 
 ## A date and time of day in a time zone: one instant.
 tree DateTime {
+    ## The year, as the clocks of `zone` show it.
     year: int
+    ## The month, 1 to 12.
     month: int
+    ## The day of the month, 1 to 31.
     day: int
+    ## The hour, 0 to 23.
     hour: int
+    ## The minute, 0 to 59.
     minute: int
+    ## The second, 0 to 59.
     second: int
+    ## The microseconds after the second, 0 to 999999.
     micro: int
-    offset: int  # seconds east of UTC
+    ## Seconds east of UTC.
+    offset: int
+    ## The time zone it is shown in.
     zone: Zone
 
     ## The wall-clock time in `zone` (local if none).
@@ -521,6 +555,7 @@ tree DateTime {
         ))
     }
 
+    ## -1, 0 or 1 as this instant comes before, at or after `other`, whatever the zones; `<` and the rest use it.
     branch compare(other: DateTime) -> int => _sign(self._micros() - other._micros())
 
     ## The same instant, whatever the zones.
@@ -608,7 +643,8 @@ tree _Parts {
     micro: int
     offset: int
     abbrev: str
-    has: str  # "date", "time" or "all"
+    ## "date", "time" or "all".
+    has: str
 }
 
 branch _format(pattern: str, p: _Parts) -> str {
@@ -673,7 +709,8 @@ branch _format(pattern: str, p: _Parts) -> str {
 tree _Reader {
     who: str
     text: str
-    what: str  # what the text should be, for errors
+    ## What the text should be, for errors.
+    what: str
     chars: list[str]
     at: int = 0
 
