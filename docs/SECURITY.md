@@ -49,6 +49,44 @@ Out of scope (but still please tell us, just lower priority):
   ([ffi.md](ffi.md)), which run only with `--allow-ffi`. Foreign functions
   running *without* it, or in a sandboxed run, is in scope.
 
+## Fuzzing
+
+The lexer, parser, checker, compiler and VM, and the modules that read
+untrusted input (`json`, `yaml`, `xml`, `markdown`, `template`, `regex`,
+`bigint`, `decimal`, `compress`, `net.http`, `websocket`, interpolation
+formats) have libFuzzer targets under [`tests/fuzz`](../tests/fuzz/README.md),
+built with AddressSanitizer and UndefinedBehaviorSanitizer. CI runs each
+one for a minute on every pull request and for an hour every night
+([fuzz.yml](../.github/workflows/fuzz.yml)); `make fuzz` runs them locally.
+
+### OSS-Fuzz
+
+The repository is ready for Google's [OSS-Fuzz](https://google.github.io/oss-fuzz/),
+which fuzzes open-source projects without end and reports what it finds
+privately (issue #253). OSS-Fuzz's own files for Plumlang
+(`projects/plumlang/` in [google/oss-fuzz](https://github.com/google/oss-fuzz))
+only clone this repository and run
+
+```sh
+sh tests/fuzz/oss-fuzz-build.sh
+```
+
+which builds every target with the compilers, sanitizer flags and fuzzing
+engine (libFuzzer, AFL++, Honggfuzz) that OSS-Fuzz sets in `CC`, `CXX`,
+`CFLAGS`, `CXXFLAGS` and `LIB_FUZZING_ENGINE`, and puts them in `$OUT` as
+`fuzz_NAME`, each with a seed corpus zipped from
+[`corpus.sh`](../tests/fuzz/corpus.sh), the libFuzzer options of
+`tests/fuzz/run.sh` and, for the targets that read source text, the
+dictionary `plum.dict`. The `fuzz / OSS-Fuzz build` CI job runs the script
+with the environment of OSS-Fuzz's AddressSanitizer build and runs every
+target on its seeds, so a change that would break that build fails here
+first.
+
+Plumlang is not in OSS-Fuzz yet: a project joins when OSS-Fuzz accepts the
+pull request that adds it. Once it does, a crash OSS-Fuzz finds is a
+security report like any other: it is fixed as the [scope](#scope) above
+says, and the input, made small, becomes a test under `tests/lang`.
+
 ## Verifying a release
 
 Every GitHub release is built and published by the
