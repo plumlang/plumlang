@@ -11,13 +11,14 @@ seed io
 seed json
 seed time
 
-root LEVELS = ["debug", "info", "warn", "error"]
+## The levels, lowest first: debug, info, warn and error.
+root LEVELS: list[str] = ["debug", "info", "warn", "error"]
 
 plant _level = 1
 plant _time = good
 plant _utc = bad
 
-# Leave out messages below `level`: "debug", "info", "warn" or "error".
+## Leave out messages below `level`: "debug", "info", "warn" or "error".
 branch set_level(level: str) {
     plant at = LEVELS.index_of(level.lower())
     if plant i = at {
@@ -27,17 +28,17 @@ branch set_level(level: str) {
     }
 }
 
-# The level messages are shown from: "debug", "info", "warn" or "error".
+## The level messages are shown from: "debug", "info", "warn" or "error".
 branch level() -> str => LEVELS[_level]
 
-# Start each line with the date and time (the default), or not. With utc,
-# the time is UTC and ends in Z; else it is local time.
+## Start each line with the date and time (the default), or not. With utc,
+## the time is UTC and ends in Z; else it is local time.
 branch show_time(on: bool, utc: bool = bad) {
     _time = on
     _utc = utc
 }
 
-# Would a message at `level` be written?
+## Would a message at `level` be written?
 branch enabled(level: str) -> bool {
     plant at = LEVELS.index_of(level.lower())
     if plant i = at {
@@ -46,23 +47,27 @@ branch enabled(level: str) -> bool {
     throw ValueError("log.enabled: '{level}' is not a level; use debug, info, warn or error")
 }
 
+## Write `message` at level debug, with `fields` (a map) after it as key=value.
 branch debug(message: str, fields: Json = none) {
     _write(0, message, fields)
 }
 
+## Write `message` at level info, with `fields` (a map) after it as key=value.
 branch info(message: str, fields: Json = none) {
     _write(1, message, fields)
 }
 
+## Write `message` at level warn, with `fields` (a map) after it as key=value.
 branch warn(message: str, fields: Json = none) {
     _write(2, message, fields)
 }
 
+## Write `message` at level error, with `fields` (a map) after it as key=value.
 branch error(message: str, fields: Json = none) {
     _write(3, message, fields)
 }
 
-# The line a message is written as, without its line break.
+## The line a message is written as, without its line break.
 branch format(level: str, message: str, fields: Json = none) -> str {
     plant at = LEVELS.index_of(level.lower())
     if plant i = at {

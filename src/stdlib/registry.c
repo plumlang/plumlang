@@ -33,6 +33,11 @@ static const PlumNativeModule *const modules[] = {
 
 #define MODULE_COUNT (sizeof modules / sizeof modules[0])
 
+/* A function's number is its module's place times 256 plus its own, below
+ * the host program's numbers. */
+_Static_assert(MODULE_COUNT * 256 <= PLUM_NATIVE_HOST_ID,
+               "too many modules for the native numbers below PLUM_NATIVE_HOST_ID");
+
 const PlumNativeModule *plum_native_module(const char *name) {
     for (size_t i = 0; i < MODULE_COUNT; i++) {
         if (strcmp(modules[i]->name, name) == 0) {

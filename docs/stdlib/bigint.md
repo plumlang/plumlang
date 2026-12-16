@@ -95,7 +95,7 @@ WebAssembly build.
 <!-- reference:begin -->
 | Name | Signature | What it does |
 |---|---|---|
-| `BigInt` | `tree BigInt` | an integer of any size |
+| `BigInt` | `tree BigInt` | An integer of any size. Make one with `bigint.of` or `bigint.parse`. |
 | `BigInt.plus` | `BigInt.plus(other: BigInt) -> BigInt` | a + b |
 | `BigInt.minus` | `BigInt.minus(other: BigInt) -> BigInt` | a - b |
 | `BigInt.times` | `BigInt.times(other: BigInt) -> BigInt` | a * b |

@@ -8,6 +8,7 @@
 #   cmake -B build -DPLUM_LTO=ON            link-time optimisation (MSVC: /GL and /LTCG)
 #   cmake -B build -DPLUM_NANBOX=1          a value layout other than the default (src/vm/value.h)
 #   cmake -B build -DPLUM_SQLITE=OFF        without SQLite: the sqlite module says it is unavailable
+#   cmake -B build -DPLUM_SHARED=ON         also libplum as a shared library (docs/embedding.md)
 #   ctest --test-dir build -C Release
 
 cmake_minimum_required(VERSION 3.16)
@@ -20,12 +21,19 @@ set(CMAKE_C_EXTENSIONS OFF)
 option(PLUM_SANITIZE "Build with AddressSanitizer and UBSan (GCC/Clang)" OFF)
 option(PLUM_LTO "Link-time optimisation, for release builds (MSVC: /GL and /LTCG)" OFF)
 option(PLUM_SQLITE "Build SQLite (vendor/sqlite) in, for the sqlite module" ON)
+option(PLUM_SHARED "Also build libplum, the embedding API, as a shared library" OFF)
+if(PLUM_SHARED)
+  # everything a shared libplum links in
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
 
 # Everything but the command-line front end is a static library, which the
 # plum binary and the unit tests both link (src/wasm/bindings.c is built
 # only by `make wasm`, with Emscripten).
+# The embedding API (src/embed) is libplum's, not plum's.
 file(GLOB_RECURSE PLUM_LIB_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.c)
-list(FILTER PLUM_LIB_SOURCES EXCLUDE REGEX "/src/cli/|/src/wasm/bindings\\.c$")
+list(FILTER PLUM_LIB_SOURCES EXCLUDE REGEX "/src/cli/|/src/embed/|/src/wasm/bindings\\.c$")
+file(GLOB_RECURSE PLUM_EMBED_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/embed/*.c)
 file(GLOB_RECURSE PLUM_CLI_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/cli/*.c)
 file(GLOB_RECURSE PLUM_UNIT_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/unit/*.c)
 
@@ -102,6 +110,61 @@ endif()
 target_link_libraries(plumcore PUBLIC ${CMAKE_DL_LIBS})
 add_executable(plum ${PLUM_CLI_SOURCES})
 add_executable(plum_unit_tests ${PLUM_UNIT_SOURCES})
+
+# libplum: the embedding API of include/plum/embed.h (docs/embedding.md).
+# A static library (libplum.a; libplum.lib with MSVC, beside plum.exe),
+# which brings plumcore and the vendored libraries with it in CMake
+# projects; with PLUM_SHARED, a shared one too (libplum.so or .dylib;
+# libplum_shared.dll).
+if(MSVC)
+  set(PLUM_LIB_NAME libplum)
+else()
+  set(PLUM_LIB_NAME plum)
+endif()
+add_library(plum_embed STATIC ${PLUM_EMBED_SOURCES})
+set_target_properties(plum_embed PROPERTIES OUTPUT_NAME ${PLUM_LIB_NAME})
+target_include_directories(plum_embed PUBLIC ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(plum_embed PUBLIC plumcore)
+if(PLUM_SHARED)
+  add_library(plum_embed_shared SHARED ${PLUM_EMBED_SOURCES})
+  # MSVC: libplum_shared.dll and its import library, beside the static libplum.lib
+  if(MSVC)
+    set_target_properties(plum_embed_shared PROPERTIES OUTPUT_NAME libplum_shared)
+  else()
+    set_target_properties(plum_embed_shared PROPERTIES OUTPUT_NAME plum)
+  endif()
+  target_include_directories(plum_embed_shared PUBLIC ${CMAKE_SOURCE_DIR}/include)
+  target_compile_definitions(plum_embed_shared PRIVATE PLUM_SHARED_BUILD INTERFACE PLUM_SHARED)
+  target_link_libraries(plum_embed_shared PRIVATE plumcore)
+  # It exports the API of embed.h and nothing else: not plum's own
+  # functions, nor the vendored SQLite and Mbed TLS, which would clash
+  # with a program's own copies and become part of the library's ABI.
+  # The list comes from the header; a DLL exports only what PLUM_API
+  # marks dllexport already.
+  set_target_properties(plum_embed_shared PROPERTIES C_VISIBILITY_PRESET hidden)
+  file(STRINGS ${CMAKE_SOURCE_DIR}/include/plum/embed.h PLUM_API_LINES REGEX "^PLUM_API ")
+  set(PLUM_API_NAMES "")
+  foreach(line ${PLUM_API_LINES})
+    string(REGEX MATCH "(plum_[a-z0-9_]*)\\(" match "${line}")
+    list(APPEND PLUM_API_NAMES ${CMAKE_MATCH_1})
+  endforeach()
+  if(APPLE)
+    list(TRANSFORM PLUM_API_NAMES PREPEND "_")
+    string(REPLACE ";" "\n" PLUM_EXPORTS "${PLUM_API_NAMES}")
+    file(WRITE ${CMAKE_BINARY_DIR}/libplum.exports "${PLUM_EXPORTS}\n")
+    target_link_options(plum_embed_shared PRIVATE
+                        "LINKER:-exported_symbols_list,${CMAKE_BINARY_DIR}/libplum.exports")
+  elseif(NOT WIN32)
+    string(REPLACE ";" ";\n    " PLUM_EXPORTS "${PLUM_API_NAMES}")
+    file(WRITE ${CMAKE_BINARY_DIR}/libplum.map
+         "{\n  global:\n    ${PLUM_EXPORTS};\n  local:\n    *;\n};\n")
+    target_link_options(plum_embed_shared PRIVATE
+                        "LINKER:--version-script=${CMAKE_BINARY_DIR}/libplum.map")
+  endif()
+endif()
+# The example of docs/embedding.md, built only from the public header
+add_executable(plum_embed_example examples/embed/main.c)
+target_link_libraries(plum_embed_example PRIVATE plum_embed)
 target_link_libraries(plum PRIVATE plumcore)
 # The same 8 MB stack as Linux and macOS give the main thread; Windows gives
 # 1 MB. The parser's nesting limit (E0218) leaves room within either.
@@ -110,7 +173,7 @@ if(MSVC)
 elseif(WIN32)
   target_link_options(plum PRIVATE -Wl,--stack,8388608)
 endif()
-target_link_libraries(plum_unit_tests PRIVATE plumcore)
+target_link_libraries(plum_unit_tests PRIVATE plumcore plum_embed)
 
 find_package(Git QUIET)
 set(PLUM_COMMIT "unknown")
@@ -128,7 +191,11 @@ if(GIT_FOUND)
 endif()
 target_compile_definitions(plum PRIVATE PLUM_COMMIT="${PLUM_COMMIT}")
 
-foreach(target plumcore plum plum_unit_tests)
+set(PLUM_OWN_TARGETS plumcore plum plum_unit_tests plum_embed plum_embed_example)
+if(PLUM_SHARED)
+  list(APPEND PLUM_OWN_TARGETS plum_embed_shared)
+endif()
+foreach(target ${PLUM_OWN_TARGETS})
   target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /WX /utf-8)
@@ -154,7 +221,7 @@ if(PLUM_LTO)
   include(CheckIPOSupported)
   check_ipo_supported(RESULT PLUM_IPO_OK OUTPUT PLUM_IPO_ERROR LANGUAGES C)
   if(PLUM_IPO_OK)
-    set_property(TARGET plum_mbedtls plumcore plum plum_unit_tests
+    set_property(TARGET plum_mbedtls ${PLUM_OWN_TARGETS}
                  PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
     if(PLUM_SQLITE)
       set_property(TARGET plum_sqlite PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
@@ -170,6 +237,7 @@ set_target_properties(plumffi_test PROPERTIES OUTPUT_NAME plumffi PREFIX "")
 
 enable_testing()
 add_test(NAME unit COMMAND plum_unit_tests)
+add_test(NAME embed-example COMMAND plum_embed_example)
 find_program(PLUM_SH sh)
 if(PLUM_SH)
   add_test(NAME smoke COMMAND ${PLUM_SH} ${CMAKE_SOURCE_DIR}/tests/smoke.sh $<TARGET_FILE:plum>)

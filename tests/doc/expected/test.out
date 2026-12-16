@@ -1,7 +1,7 @@
 garden.plum
   ok   line 6     garden_tools
-  ok   line 107   pots
-  ok   line 139   unclosed
+  ok   line 112   pots
+  ok   line 144   unclosed
 soil/ph.plum
   ok   line 4     garden_tools.soil.ph
   FAIL line 21    reading

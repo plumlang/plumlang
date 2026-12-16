@@ -207,7 +207,9 @@ static void emit_loop(Compiler *c, size_t start, PlumSpan span) {
  * strings and collections of them. Not for objects, whose weak references
  * read none once they go, nor for files, sockets, functions (which may
  * hold objects) or tasks: moving such a value on its last use (moves.c)
- * could free it before the variable goes out of scope.
+ * could free it before the variable goes out of scope. Nor for a heap,
+ * whatever its items: one ordered by a key holds the key function, and
+ * the type doesn't say which heaps have one.
  */
 static bool freed_unseen(const PlumTy *t) {
     if (t == NULL) {
@@ -225,6 +227,8 @@ static bool freed_unseen(const PlumTy *t) {
     case PLUM_TY_LIST:
     case PLUM_TY_SET:
     case PLUM_TY_OPTIONAL:
+    case PLUM_TY_DEQUE:
+    case PLUM_TY_COUNTER:
         return freed_unseen(t->as.elem);
     case PLUM_TY_MAP:
         return freed_unseen(t->as.map.key) && freed_unseen(t->as.map.value);
@@ -1506,7 +1510,7 @@ static void compile_native_call(Compiler *c, const PlumExpr *e, const PlumNative
     }
     compile_args_raw(c, e, fty, NULL, raw);
     uint16_t argc = (uint16_t)(fty->as.func.param_count + (method ? 1 : 0));
-    op2(c, PLUM_OP_CALL_NATIVE, (uint16_t)plum_native_id(fn), argc, line);
+    op2(c, PLUM_OP_CALL_NATIVE, (uint16_t)plum_callee_native_id(callee, fn), argc, line);
     if (optional) {
         patch_jump(c, skip, e->span);
     }

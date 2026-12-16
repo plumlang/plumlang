@@ -57,6 +57,7 @@ input[type=search]{width:100%;padding:.4rem .6rem;font:inherit;color:inherit;bac
 <li><a href="#Pot">Pot</a></li>
 <li><a href="#TimedPot">TimedPot</a></li>
 <li><a href="#soil_of">soil_of</a></li>
+<li><a href="#in_range">in_range</a></li>
 <li><a href="#pots">pots</a></li>
 <li><a href="#lonely">lonely</a></li>
 <li><a href="#unclosed">unclosed</a></li>
@@ -184,6 +185,12 @@ and a <a href="https://plum.elixpo.com/">good link</a> keeps it. See
 <p>Seconds since the epoch, or <code>none</code> before the first watering.</p>
 </div>
 </div>
+<div class="item" id="TimedPot.on_water">
+<h4 class="sig"><a href="#TimedPot.on_water"><strong>on_water</strong></a>: ((float) -&gt; none)? = none</h4>
+<div class="doc">
+<p>Called after each watering, if set; a <code>|</code> here stays in its table cell.</p>
+</div>
+</div>
 <div class="item" id="TimedPot.init">
 <h4 class="sig"><a href="#TimedPot.init"><strong>TimedPot</strong></a>(name: str, litres: float = DEFAULT_LITRES)</h4>
 <div class="doc">
@@ -198,6 +205,12 @@ and a <a href="https://plum.elixpo.com/">good link</a> keeps it. See
 <div class="doc">
 <p>The soil reading of a pot, through the <code>soil</code> module: see
 <a href="garden_tools.soil.ph.html#reading"><code>ph.reading</code></a> and <a href="garden_tools.soil.ph.html#NEUTRAL"><code>garden_tools.soil.ph.NEUTRAL</code></a>.</p>
+</div>
+</section>
+<section class="item" id="in_range">
+<h3 class="sig"><span class="kw">branch</span> <a href="#in_range"><strong>in_range</strong></a>(value: float, low: float, high: float) -&gt; bool</h3>
+<div class="doc">
+<p>Is <code>value</code> within <code>low</code> to <code>high</code>?</p>
 </div>
 </section>
 <section class="item" id="pots">

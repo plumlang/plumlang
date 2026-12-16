@@ -55,7 +55,22 @@ typedef struct PlumRunOptions {
      * one per probe of PlumCompiled.probes. NULL: the probes count nothing. */
     uint64_t *cover_hits;
     size_t cover_count;
+    /* Embedding (include/plum/embed.h): an error that ends a run, a call
+     * or an entry (one nothing caught, a deadlock, a limit) is kept for
+     * plum_vm_error instead of being printed to `err`. */
+    bool keep_errors;
 } PlumRunOptions;
+
+/* An error that ended a run, kept with PlumRunOptions.keep_errors. */
+typedef struct PlumVMError {
+    bool set;
+    bool limit;    /* a step, memory or sleep limit stopped the program */
+    char kind[64]; /* the error's tree: "ValueError"; "Error" for a deadlock or a limit */
+    char *message;
+    char *path;    /* the file it happened in */
+    uint32_t line; /* 0: not known */
+    char *trace;   /* the whole report, as plum run prints it */
+} PlumVMError;
 
 /*
  * Run a compiled program. Output from drop goes to `out`, errors to `err`.
@@ -82,9 +97,47 @@ PlumVM *plum_vm_new(const PlumRunOptions *options, FILE *out, FILE *err);
  */
 int plum_vm_run_entry(PlumVM *vm, const PlumCompiled *program, const PlumSource *source);
 
+/*
+ * Embedding: make each entry and call a whole run, as `plum run` is. When
+ * its main task ends, the tasks it spawned take their last turns (spec
+ * 12.4) and their errors are its errors; the ones still waiting are
+ * stopped. Nothing carries over to the next entry, as it does in the REPL.
+ */
+void plum_vm_whole_runs(PlumVM *vm);
+
 /* Has a program called exit()? */
 bool plum_vm_exited(const PlumVM *vm);
 
 void plum_vm_free(PlumVM *vm);
+
+/* ---- Embedding (src/embed, include/plum/embed.h) ------------------- */
+
+/*
+ * Call `fn` (a function or closure value) with `argc` arguments (borrowed)
+ * as a session's next entry would run: as its main task, until it ends.
+ * The step and memory limits of the options count from zero for each call
+ * and entry. Returns 0 with the result's reference in *result (if not
+ * NULL), 1 after an error, or the code given to exit().
+ */
+int plum_vm_call(PlumVM *vm, PlumValue fn, const PlumValue *args, int argc, PlumValue *result);
+
+/* Global slot `slot` (borrowed), if it is set. */
+bool plum_vm_global(const PlumVM *vm, int slot, PlumValue *out);
+
+/* The error that ended the last run, entry or call (keep_errors); its
+ * `set` is false when there was none. */
+const PlumVMError *plum_vm_error(const PlumVM *vm);
+
+/* Where drop, io and the like write from now on. */
+void plum_vm_set_output(PlumVM *vm, FILE *out, FILE *err);
+
+/*
+ * The host program's own native functions (src/embed): CALL_NATIVE number
+ * PLUM_NATIVE_HOST_ID + i calls host->functions[i], which can ask for
+ * `ctx` and i with plum_native_host. `host` must outlive the VM; it may
+ * gain functions between runs, never lose them.
+ */
+struct PlumNativeModule;
+void plum_vm_set_host(PlumVM *vm, const struct PlumNativeModule *host, void *ctx);
 
 #endif /* PLUM_VM_VM_H */
