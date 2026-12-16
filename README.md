@@ -221,6 +221,7 @@ Published packages (the full list is at [plum.elixpo.com/docs/ecosystem](https:/
 | [Plumlang](https://marketplace.visualstudio.com/items?itemName=plum-lang.plum-lang) | VS Code Marketplace, [Open VSX](https://open-vsx.org/extension/plum-lang/plum-lang) (verified) | The editor extension |
 | [`plumlang/tap/plum`](https://github.com/plumlang/homebrew-tap) | Homebrew | `brew install plumlang/tap/plum` |
 | `Elixpo.Plumlang` | winget | `winget install Elixpo.Plumlang`, in review ([winget-pkgs#490397](https://github.com/microsoft/winget-pkgs/pull/490397)) |
+| `plum` | Chocolatey | `choco install plum`; coming: the package is in [`packaging/chocolatey`](packaging/README.md#chocolatey) and goes to the community repository's moderation with the next release |
 | [`elixpo/plumlang`](https://hub.docker.com/r/elixpo/plumlang) | Docker Hub, also `ghcr.io/plumlang/plum` | `docker run --rm -v "$PWD":/src elixpo/plumlang run app.plum` (amd64, arm64, riscv64) |
 | [`plumlang/plumlang`](https://github.com/aquaproj/aqua-registry/tree/main/pkgs/plumlang/plumlang) | aqua, mise | `aqua g -i plumlang/plumlang`, `mise use aqua:plumlang/plumlang` |
 | `plum` | Nix / NixOS | In review ([NixOS/nixpkgs#592489](https://github.com/NixOS/nixpkgs/pull/592489)); build today with [`packaging/nix`](packaging/README.md#nixpkgs) |

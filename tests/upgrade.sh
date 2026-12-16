@@ -157,6 +157,11 @@ cp "$PLUM" "$tmp/Cellar/plum/2.0.0/bin/$exe"
 check "homebrew" 1 "installed by Homebrew; upgrade it with that instead" -- "$tmp/Cellar/plum/2.0.0/bin/$exe" upgrade
 check "homebrew hint" 1 "hint: brew upgrade plumlang/tap/plum" -- "$tmp/Cellar/plum/2.0.0/bin/$exe" upgrade
 check "homebrew check" 0 "Upgrade with Homebrew: brew upgrade" -- "$tmp/Cellar/plum/2.0.0/bin/$exe" upgrade --check
+choco="$tmp/chocolatey/lib/plum/tools/plum-2.0.0-windows-x86_64"
+mkdir -p "$choco"
+cp "$PLUM" "$choco/$exe"
+check "chocolatey" 1 "installed by Chocolatey; upgrade it with that instead" -- "$choco/$exe" upgrade
+check "chocolatey hint" 1 "hint: choco upgrade plum" -- "$choco/$exe" upgrade
 
 # ---- Upgrading ----
 

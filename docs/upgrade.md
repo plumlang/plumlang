@@ -63,6 +63,7 @@ the command to use instead:
 | Homebrew | `brew upgrade plumlang/tap/plum` |
 | npm | `npm install -g @plumlang/plumlang@latest` |
 | winget | `winget upgrade Elixpo.Plumlang` |
+| Chocolatey | `choco upgrade plum` |
 | Scoop | `scoop update plum` |
 | Nix | `nix profile upgrade plum`, or your Nix configuration |
 | mise | `mise upgrade plumlang` |

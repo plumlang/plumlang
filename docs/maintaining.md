@@ -17,7 +17,7 @@ is the [roadmap](https://github.com/plumlang/plumlang/issues/36).
 
 | Repository | What | Published as |
 |---|---|---|
-| [plumlang](https://github.com/plumlang/plumlang) | Compiler, VM, standard library, `plum` CLI, LSP, spec, tests, benchmarks | GitHub releases (archives, .deb, .rpm), Homebrew, winget, npm (WebAssembly), Docker |
+| [plumlang](https://github.com/plumlang/plumlang) | Compiler, VM, standard library, `plum` CLI, LSP, spec, tests, benchmarks | GitHub releases (archives, .deb, .rpm), Homebrew, winget, Chocolatey, npm (WebAssembly), Docker |
 | [plum.elixpo](https://github.com/plumlang/plum.elixpo) | The website: docs (a synced snapshot of this repo's `docs/`), tour, playground, Orchard browser, FAQ | plum.elixpo.com (Cloudflare Pages) |
 | [registry](https://github.com/plumlang/registry) | Orchard, the package index | read by `plum add` / `plum install` |
 | [branding](https://github.com/plumlang/branding) | Logos, colours, social cards, and the VS Code extension | VS Code Marketplace and Open VSX, publisher `plum-lang` |
@@ -84,7 +84,8 @@ easy to miss:
    `git tag -s vX.Y.Z && git push origin vX.Y.Z`. The Release workflow
    builds eight archives and the .deb and .rpm packages, checks each on a
    clean runner or container, publishes the
-   release, updates Homebrew, opens the winget PR, publishes npm; the Docker
+   release, updates Homebrew, opens the winget PR, pushes the Chocolatey
+   package for moderation, publishes npm; the Docker
    workflow then pushes `elixpo/plumlang` and `ghcr.io/plumlang/plum`.
    Run a dry run first: Actions › Release › Run workflow on the release branch.
 4. **Website**: in plum.elixpo, `node scripts/sync-docs.mjs <plumlang checkout at the tag>`
@@ -99,6 +100,10 @@ Things that have gone wrong before:
 - **winget**: "the forked repository could not be synced" means the
   publishing account's fork of `microsoft/winget-pkgs` is behind. Sync it
   (`gh repo sync OWNER/winget-pkgs --force`) and re-run the failed job.
+- **Chocolatey**: the `chocolatey` job never fails the release. If it
+  didn't push (Chocolatey down, or the secret missing), push the `.nupkg`
+  from the run's `chocolatey` artifact by hand (packaging/README.md), or
+  re-run the job. Each version waits in moderation before it is listed.
 - **npm** can take a few minutes to show a new version after publishing.
 - **GHCR** packages are private when first created; set
   `ghcr.io/plumlang/plum` public in the package settings (done for 2.3.0).
@@ -113,7 +118,7 @@ Secret *names* only; the values are with the organisation owners.
 | | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | Docker Hub `elixpo/plumlang` |
 | | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | the website |
 | | `ELIXPOO_*`, `ELIXPO_POLLINATIONS_API_KEY`; variables `ELIXPO_GITHUB_PROJECT_*` | the Elixpoo triage/review bots and the org project board |
-| plumlang repo | `HOMEBREW_TAP_TOKEN`, `WINGET_TOKEN` | the release workflow's Homebrew and winget steps |
+| plumlang repo | `HOMEBREW_TAP_TOKEN`, `WINGET_TOKEN`, `CHOCOLATEY_API_KEY` | the release workflow's Homebrew, winget and Chocolatey steps |
 | branding, `vscode` environment | `VSCE_PAT`, `OVSX_PAT` | publishing the VS Code extension |
 | pygments-plum, `pypi` environment | (trusted publishing, no token) | PyPI |
 

@@ -133,6 +133,9 @@ mkdir -p "$tmp/Cellar/plum/9.9.9/bin" "$HOME/.plum/bin"
 cp "$PLUM" "$tmp/Cellar/plum/9.9.9/bin/$exe"
 cp "$PLUM" "$HOME/.plum/bin/$exe"
 check "homebrew" 0 '^OK +binary: .*Cellar.*, installed by Homebrew' -- "$tmp/Cellar/plum/9.9.9/bin/$exe" doctor
+mkdir -p "$tmp/chocolatey/lib/plum/tools/plum-9.9.9-windows-x86_64"
+cp "$PLUM" "$tmp/chocolatey/lib/plum/tools/plum-9.9.9-windows-x86_64/$exe"
+check "chocolatey" 0 '^OK +binary: .*chocolatey.*, installed by Chocolatey' -- "$tmp/chocolatey/lib/plum/tools/plum-9.9.9-windows-x86_64/$exe" doctor
 check "install script" 0 '^OK +binary: .*, installed by the install script' -- "$HOME/.plum/bin/$exe" doctor
 
 echo "doctor: $pass passed, $fail failed"

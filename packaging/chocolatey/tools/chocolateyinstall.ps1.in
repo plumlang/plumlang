@@ -1,0 +1,26 @@
+$ErrorActionPreference = 'Stop'
+
+$toolsDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
+$version = '@VERSION@'
+
+# The native arm64 build on Windows on ARM, read from the registry so that
+# an x64-emulated PowerShell still sees ARM64; x86_64 everywhere else.
+$environment = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+$arch = (Get-ItemProperty -Path $environment -Name PROCESSOR_ARCHITECTURE).PROCESSOR_ARCHITECTURE
+if ($arch -eq 'ARM64') {
+  $target = 'windows-arm64'
+  $checksum = '@SHA_windows-arm64@'
+} else {
+  $target = 'windows-x86_64'
+  $checksum = '@SHA_windows-x86_64@'
+}
+
+$packageArgs = @{
+  packageName    = $env:ChocolateyPackageName
+  unzipLocation  = $toolsDir
+  url64bit       = "https://github.com/plumlang/plumlang/releases/download/v$version/plum-$version-$target.zip"
+  checksum64     = $checksum
+  checksumType64 = 'sha256'
+}
+
+Install-ChocolateyZipPackage @packageArgs
