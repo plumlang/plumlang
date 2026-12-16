@@ -45,7 +45,7 @@ for an unknown option.
 | Check | What it looks at |
 |---|---|
 | version | The first line: what `plum version` prints, with the commit, system and compiler. |
-| binary | Where the running plum is, with links resolved, and what installed it: the install script (`~/.plum/bin`, `%LOCALAPPDATA%\Plumlang\bin` or `PLUM_INSTALL`), Homebrew, npm, winget, Scoop, Nix, mise, asdf, aqua, the AUR package `plum-bin`, or the container image. `plum upgrade` uses the same answer. On the BSDs the system doesn't say, and the line is `INFO`. |
+| binary | Where the running plum is, with links resolved, and what installed it: the install script (`~/.plum/bin`, `%LOCALAPPDATA%\Plumlang\bin` or `PLUM_INSTALL`), Homebrew, npm, winget, Chocolatey, Scoop, Nix, mise, asdf, aqua, the AUR package `plum-bin`, or the container image. `plum upgrade` uses the same answer. On the BSDs the system doesn't say, and the line is `INFO`. |
 | PATH | Every `plum` (`plum.exe` on Windows) on `PATH`, in order. `WARN` if this binary isn't on PATH, if another plum comes first (typing `plum` runs that one), or if another plum comes later (left over from an older install). |
 | Orchard cache | The package cache (`$PLUM_HOME/orchard`, or `~/.plum/orchard`): whether it exists, how many packages it holds, and whether plum can write to it, tried with a file it removes at once. If it doesn't exist yet, the nearest directory above it must be writable. `FAIL` if it can't be written. |
 | Orchard | The registry URL: `PLUM_ORCHARD` if it is set, else Orchard's own. `FAIL` for a URL that isn't `https://`, `http://` or `file://`; `WARN` for plain `http://`. |

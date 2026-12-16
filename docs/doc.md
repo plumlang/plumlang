@@ -1,8 +1,8 @@
 # API documentation: `plum doc`
 
 `plum doc` makes API documentation of a package or a file from its doc
-comments: a static HTML site, a Markdown page per module, or one JSON
-file. With `--test` it runs the examples in the doc comments instead.
+comments: a static HTML site, a Markdown page per module, one JSON
+file, or a Markdown reference table per module. With `--test` it runs the examples in the doc comments instead.
 
 ```
 plum doc                           # the package here: HTML in doc/
@@ -10,6 +10,7 @@ plum doc ../money                  # another package: HTML in ../money/doc/
 plum doc shapes.plum               # one file: HTML in ./doc/
 plum doc --format md               # a Markdown page per module, for GitHub
 plum doc --format json             # doc/doc.json, for the website and Orchard
+plum doc --format table            # a Markdown reference table per module
 plum doc --format json --out -     # the JSON on standard output
 plum doc --out site/api            # anywhere else
 plum doc --test                    # run the ```plum examples of the doc comments
@@ -115,6 +116,26 @@ page's, a code block left open closed, and `<` before a tag written
 `&lt;`), with each item's signature in a `plum` code block. GitHub shows
 them as they are.
 
+## Tables
+
+`--format table` writes `MODULE.md` for each module (and no index): one
+Markdown table of its items, to put under a heading of a page written by
+hand, as the pages in `docs/stdlib/` do. There is no title and no module
+doc comment. Each row is an item, in the order they are written, with
+the members of a tree, trait or kind after it: its name (`Pot.describe`),
+its signature in a code span (`tree Pot : Waterable`,
+`Pot.describe() -> str`, `Pot(name: str)` for a constructor), and the
+first paragraph of its doc comment on one line. A doc comment that says
+more than its first paragraph follows the table in full, under a
+`### Pot` heading. A `|` is written `\|`, so it stays in its cell.
+
+```markdown
+| Name | Signature | What it does |
+|---|---|---|
+| `Pot` | `tree Pot : Waterable` | A pot with a plant in it. |
+| `Pot.describe` | `Pot.describe() -> str` | A line for the label, like `Basil: 2.0 l`. |
+```
+
 ## JSON
 
 `--format json` writes `doc.json` (or, with `--out -`, standard output):
@@ -206,13 +227,17 @@ The exit code is 1 when an example failed, as for `plum test`.
 
 ## The standard library
 
-`plum doc --stdlib` documents the standard library in the same three
-formats (in `./doc` by default): every module `plum stdlib` lists, with
-the functions and constants of the modules written in C and their one
-line of description, the methods of `str`, `list`, `map` and `set`, and
-the modules written in Plumlang (`net.http`, `test`) from their doc
-comments. The pages in `docs/stdlib/` are still written by hand around
-the tables `make stdlib-doc` fills in.
+`plum doc --stdlib` documents the standard library in the same formats
+(in `./doc` by default): every module `plum stdlib` lists, with the
+functions and constants of the modules written in C and their one line
+of description, the methods of `str`, `list`, `map`, `set` and the other
+collections, and the modules written in Plumlang (`net.http`, `datetime`,
+`test` and the others) from their doc comments. The Reference section of
+each page in `docs/stdlib/` is `plum doc --stdlib --format table`'s table
+for its module, between `<!-- reference:begin -->` and
+`<!-- reference:end -->`; the prose above it is written by hand.
+`make stdlib-doc` (`tools/stdlib-docs.sh`) rewrites the tables, and
+`make test` fails when a page is out of date or has no markers.
 
 ## Exit codes
 

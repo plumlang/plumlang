@@ -365,6 +365,9 @@ struct PlumStmt {
             /* A file's module: its exported names (name -> PlumSymbol*), set by
              * the module loader before resolution. NULL for a standard module. */
             const struct PlumMap *exports;
+            /* A standard module (or the host program's, src/embed): set by
+             * name resolution. NULL for a file's module. */
+            const struct PlumNativeModule *native;
         } seed;
     } as;
 };

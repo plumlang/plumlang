@@ -120,7 +120,9 @@ and install into `~/.plum/bin` (Windows:
 `%LOCALAPPDATA%\Plumlang\bin`) without administrator rights.
 `PLUM_VERSION` picks a version and `PLUM_INSTALL` the folder. Before
 publishing, the workflow runs both installers against the new builds on
-Linux x86_64, Linux arm64, macOS and Windows.
+Linux x86_64, Linux arm64, macOS and Windows. On Windows it also packs the
+Chocolatey package from the new builds, installs it with `choco`, runs
+`plum` through its shim, and uninstalls it.
 
 On Debian and Ubuntu, or Fedora and RHEL, install the
 package from the [release](https://github.com/plumlang/plumlang/releases/latest)
@@ -153,9 +155,10 @@ organisation), and print a notice and skip when they are not.
 | npm | `NPM_TOKEN`: an npm automation token that can publish to the `@plumlang` scope | Create the `plumlang` organisation on npm. The `npm` job (`.github/workflows/npm.yml`) publishes the release's `plum-X.Y.Z-wasm.tar.gz` as [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang), with provenance. To publish a release again, or one tagged before the secret was set: Actions > npm > Run workflow, with the tag. |
 | Docker Hub | `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`: a Docker Hub access token with *Read & Write* for the `elixpo` namespace | The Docker Hub repository is `elixpo/plumlang`. `.github/workflows/docker.yml` runs after each tagged release and pushes `elixpo/plumlang` and `ghcr.io/plumlang/plum` (amd64, arm64, riscv64) from the release's own static binaries, checked against `SHA256SUMS`; without these secrets the image goes to GHCR only. To publish a release again: Actions > Docker > Run workflow, with the version. |
 | winget | `WINGET_TOKEN`: a classic token with `public_repo`, for the account that opens pull requests on `microsoft/winget-pkgs` | None; the first submission is reviewed by the winget maintainers. Users then run `winget install Elixpo.Plumlang`. |
+| Chocolatey | `CHOCOLATEY_API_KEY`: the API key of the account that owns the `plum` package on community.chocolatey.org | An account on [community.chocolatey.org](https://community.chocolatey.org) ([packaging/README.md](../packaging/README.md#chocolatey)). The `chocolatey` job packs `plum.X.Y.Z.nupkg`, attaches it to the run as the `chocolatey` artifact, and pushes it; every version is moderated before it is listed. The job never fails the release. Users then run `choco install plum`. |
 
-The Homebrew formula, the winget manifests, the AUR `plum-bin` package and
-the Scoop manifest are generated from the templates in
+The Homebrew formula, the winget manifests, the Chocolatey package, the AUR
+`plum-bin` package and the Scoop manifest are generated from the templates in
 [`packaging/`](../packaging/) by `tools/release/packaging.sh`, and attached
 to the workflow run as the `packaging` artifact even when the secrets are
 missing, so they can be submitted by hand. The AUR has no token: push its

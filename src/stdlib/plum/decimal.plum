@@ -19,10 +19,14 @@ root DIVISION_DIGITS: int = 28
 
 ## how to round away digits: to the nearest (a tie to the even digit, or away from zero), toward zero, or away from zero
 kind Rounding {
-    HalfEven  # to the nearest; a tie to the even digit: 2.5 to 2, 3.5 to 4 (banker's rounding)
-    HalfUp    # to the nearest; a tie away from zero: 2.5 to 3, -2.5 to -3
-    Down      # toward zero: 2.99 to 2, -2.99 to -2
-    Up        # away from zero: 2.01 to 3, -2.01 to -3
+    ## To the nearest; a tie to the even digit: 2.5 to 2, 3.5 to 4 (banker's rounding).
+    HalfEven
+    ## To the nearest; a tie away from zero: 2.5 to 3, -2.5 to -3.
+    HalfUp
+    ## Toward zero: 2.99 to 2, -2.99 to -2.
+    Down
+    ## Away from zero: 2.01 to 3, -2.01 to -3.
+    Up
 }
 
 branch _mode(mode: Rounding) -> int => match mode {

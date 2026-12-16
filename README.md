@@ -23,6 +23,7 @@
   <a href="https://github.com/plumlang/plumlang/blob/main/LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-6b3fa0?style=flat-square"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=plum-lang.plum-lang"><img alt="VS Code extension" src="https://img.shields.io/badge/VS_Code-extension-007acc?style=flat-square&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xNyAyIDcgMTEgMyA4IDEgOXY2bDIgMSA0LTMgMTAgOSA0LTJWNHoiLz48L3N2Zz4="></a>
   <a href="https://github.com/plumlang/plumlang/discussions"><img alt="Discussions" src="https://img.shields.io/badge/discussions-join-24292f?style=flat-square&logo=github"></a>
+  <a href="https://discord.gg/j22vEqEy4b"><img alt="Discord" src="https://img.shields.io/badge/discord-chat-5865f2?style=flat-square&logo=discord&logoColor=white"></a>
 </p>
 
 ---
@@ -134,6 +135,7 @@ plum run --mem-stats program.plum   # report how much memory the program used
 | [pre-commit](docs/pre-commit.md) | The `plum-fmt` and `plum-check` hooks, and a sample `.pre-commit-config.yaml`. |
 | [Stability](docs/stability.md) | What stays the same across 2.x releases, how deprecations work, and which releases get fixes. |
 | [Playground](docs/playground.md) | Plumlang in the browser: `make wasm`, the npm package [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang), and the JavaScript API for embedding it. |
+| [Embedding](docs/embedding.md) | libplum: running Plumlang inside a C or C++ program, calling its functions and giving it C functions to call. |
 
 The same documentation, with a guided tour, is published at [plum.elixpo.com](https://plum.elixpo.com/docs/).
 
@@ -222,6 +224,7 @@ Published packages (the full list is at [plum.elixpo.com/docs/ecosystem](https:/
 | [Plumlang](https://marketplace.visualstudio.com/items?itemName=plum-lang.plum-lang) | VS Code Marketplace, [Open VSX](https://open-vsx.org/extension/plum-lang/plum-lang) (verified) | The editor extension |
 | [`plumlang/tap/plum`](https://github.com/plumlang/homebrew-tap) | Homebrew | `brew install plumlang/tap/plum` |
 | `Elixpo.Plumlang` | winget | `winget install Elixpo.Plumlang`, in review ([winget-pkgs#490397](https://github.com/microsoft/winget-pkgs/pull/490397)) |
+| `plum` | Chocolatey | `choco install plum`; coming: the package is in [`packaging/chocolatey`](packaging/README.md#chocolatey) and goes to the community repository's moderation with the next release |
 | [`elixpo/plumlang`](https://hub.docker.com/r/elixpo/plumlang) | Docker Hub, also `ghcr.io/plumlang/plum` | `docker run --rm -v "$PWD":/src elixpo/plumlang run app.plum` (amd64, arm64, riscv64) |
 | [`plumlang/plumlang`](https://github.com/aquaproj/aqua-registry/tree/main/pkgs/plumlang/plumlang) | aqua, mise | `aqua g -i plumlang/plumlang`, `mise use aqua:plumlang/plumlang` |
 | `plum` | Nix / NixOS | In review ([NixOS/nixpkgs#592489](https://github.com/NixOS/nixpkgs/pull/592489)); build today with [`packaging/nix`](packaging/README.md#nixpkgs) |
@@ -255,9 +258,13 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and the rules in
 [PREAMBLE.md](PREAMBLE.md); coding agents start at [AGENTS.md](AGENTS.md).
 Issues labelled [good first issue](https://github.com/plumlang/plumlang/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
 are a good place to begin, and [writing a standard module](docs/stdlib/writing-a-module.md)
-walks through adding to the library. Questions go to
+walks through adding to the library. Larger changes start with a
+[proposal](docs/proposals/README.md); how decisions are made is in
+[GOVERNANCE.md](docs/GOVERNANCE.md). Questions go to
 [Discussions](https://github.com/plumlang/plumlang/discussions) or
 **hello@elixpo.com**; see [SUPPORT.md](SUPPORT.md).
+
+For help in real time, join the [Elixpo Discord](https://discord.gg/j22vEqEy4b).
 
 ## Licence
 

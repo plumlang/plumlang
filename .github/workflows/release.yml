@@ -412,6 +412,43 @@ jobs:
           Set-Content -Path (Join-Path $env:RUNNER_TEMP 'hello.plum') -Value 'drop("hello")'
           $out = & $exe run (Join-Path $env:RUNNER_TEMP 'hello.plum')
           if ($out -ne 'hello') { throw "unexpected output: $out" }
+      # The Chocolatey package (packaging/chocolatey), filled from these
+      # builds with its URLs pointed at the local server, then packed,
+      # installed, run and uninstalled with choco.
+      - if: runner.os == 'Windows'
+        name: Chocolatey package
+        shell: bash
+        run: sh tools/release/packaging.sh "$VERSION" "serve/v$VERSION/SHA256SUMS" "$RUNNER_TEMP/packaging"
+      - if: runner.os == 'Windows'
+        name: choco pack, install, uninstall
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'packaging\chocolatey\plum'
+          $script = Join-Path $pkg 'tools\chocolateyinstall.ps1'
+          $text = (Get-Content -Raw $script).Replace('https://github.com/plumlang/plumlang/releases/download/', 'http://127.0.0.1:8766/')
+          Set-Content -Path $script -Value $text -NoNewline
+          Start-Process python -ArgumentList '-m', 'http.server', '8766', '--directory', 'serve' -WindowStyle Hidden
+          Start-Sleep -Seconds 3
+          $nupkgs = Join-Path $env:RUNNER_TEMP 'nupkg'
+          New-Item -ItemType Directory -Force -Path $nupkgs | Out-Null
+          choco pack (Join-Path $pkg 'plum.nuspec') --output-directory $nupkgs
+          if ($LASTEXITCODE -ne 0) { throw 'choco pack failed' }
+          choco install plum --source $nupkgs --version $env:VERSION -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'choco install failed' }
+          $shim = Join-Path $env:ChocolateyInstall 'bin\plum.exe'
+          $v = & $shim version
+          if (-not $v.StartsWith("plum $env:VERSION ")) { throw "unexpected version: $v" }
+          $out = & $shim run (Join-Path $env:RUNNER_TEMP 'hello.plum')
+          if ($out -ne 'hello') { throw "unexpected output: $out" }
+          # plum upgrade leaves a Chocolatey install to choco.
+          $ErrorActionPreference = 'Continue'
+          $up = (& $shim upgrade 2>&1 | Out-String)
+          $ErrorActionPreference = 'Stop'
+          if ($up -notmatch 'installed by Chocolatey') { throw "plum upgrade did not see Chocolatey: $up" }
+          choco uninstall plum -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'choco uninstall failed' }
+          if (Test-Path $shim) { throw 'the plum shim is still there after uninstall' }
+          if (Test-Path (Join-Path $env:ChocolateyInstall 'lib\plum')) { throw 'lib\plum is still there after uninstall' }
 
   publish:
     name: publish
@@ -582,3 +619,42 @@ jobs:
           Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
           .\wingetcreate.exe submit --token $env:WINGET_TOKEN `
             "packaging-out\winget\manifests\e\Elixpo\Plumlang\$env:VERSION"
+
+  # Chocolatey community repository (packaging/chocolatey). Each version is
+  # moderated there before it is listed. A failure here (Chocolatey down, a
+  # version already pushed) doesn't fail the release, which is already out:
+  # re-run the job, or push the attached .nupkg by hand.
+  chocolatey:
+    name: chocolatey
+    needs: [version, publish]
+    runs-on: windows-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: packaging
+          path: packaging-out
+      - name: choco pack
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path nupkg | Out-Null
+          choco pack packaging-out\chocolatey\plum\plum.nuspec --output-directory nupkg
+          if ($LASTEXITCODE -ne 0) { throw 'choco pack failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: chocolatey
+          path: nupkg/*.nupkg
+          if-no-files-found: error
+      - name: choco push
+        shell: pwsh
+        run: |
+          if (-not $env:CHOCOLATEY_API_KEY) {
+            Write-Host "::notice::Chocolatey skipped: CHOCOLATEY_API_KEY is not set (docs/releasing.md)"
+            exit 0
+          }
+          choco push "nupkg\plum.$env:VERSION.nupkg" --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY
+          if ($LASTEXITCODE -ne 0) { throw 'choco push failed' }

@@ -42,6 +42,20 @@ is saved in `build/fuzz/crashes/NAME/` and its log in
 code, never the target, and add the input (made small) as a golden test
 under `tests/lang`.
 
+`oss-fuzz-build.sh` builds the same targets for
+[OSS-Fuzz](https://google.github.io/oss-fuzz/), with the compilers, flags
+and fuzzing engine it sets in the environment, into `$OUT` with their
+seed corpora, options and dictionaries; see
+[docs/SECURITY.md](../../docs/SECURITY.md#oss-fuzz). The Makefile takes the
+same knobs: `FUZZ_CFLAGS` and `FUZZ_LDFLAGS` for the sanitizers,
+`LIB_FUZZING_ENGINE` for the engine (`-fsanitize=fuzzer` by default) and
+`FUZZ_LD` for the linker.
+
+[ClusterFuzzLite](https://google.github.io/clusterfuzzlite/) uses the
+same script (`.clusterfuzzlite/build.sh`) to fuzz pull requests and to
+fuzz every day in CI, keeping its corpus between runs; see
+[docs/SECURITY.md](../../docs/SECURITY.md#clusterfuzzlite).
+
 The `run` target uses `PlumRunOptions` limits that the command line does
 not offer: `max_steps`, `max_memory` and `sandbox` (no files, network,
 commands or sleeping), so a fuzzed program can neither touch the machine

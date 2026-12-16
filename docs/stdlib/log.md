@@ -53,15 +53,17 @@ log.set_level(os.env("LOG_LEVEL") ?? "info")
 
 ## Reference
 
+<!-- reference:begin -->
 | Name | Signature | What it does |
 |---|---|---|
-| `debug` | `debug(message: str, fields: Json = none)` | write a message at level debug |
-| `info` | `info(message: str, fields: Json = none)` | write a message at level info |
-| `warn` | `warn(message: str, fields: Json = none)` | write a message at level warn |
-| `error` | `error(message: str, fields: Json = none)` | write a message at level error |
-| `set_level` | `set_level(level: str)` | leave out messages below `level`: `"debug"`, `"info"` (the start), `"warn"` or `"error"` |
-| `level` | `level() -> str` | the level messages are written from |
-| `enabled` | `enabled(level: str) -> bool` | would a message at `level` be written? |
-| `show_time` | `show_time(on: bool, utc: bool = bad)` | start each line with the date and time (the default), or not; in UTC with `utc` |
-| `format` | `format(level: str, message: str, fields: Json = none) -> str` | the line a message is written as, without its line break |
-| `LEVELS` | `LEVELS: list[str]` | `["debug", "info", "warn", "error"]` |
+| `LEVELS` | `LEVELS: list[str]` | The levels, lowest first: debug, info, warn and error. |
+| `set_level` | `set_level(level: str)` | Leave out messages below `level`: "debug", "info", "warn" or "error". |
+| `level` | `level() -> str` | The level messages are shown from: "debug", "info", "warn" or "error". |
+| `show_time` | `show_time(on: bool, utc: bool = bad)` | Start each line with the date and time (the default), or not. With utc, the time is UTC and ends in Z; else it is local time. |
+| `enabled` | `enabled(level: str) -> bool` | Would a message at `level` be written? |
+| `debug` | `debug(message: str, fields: Json = none)` | Write `message` at level debug, with `fields` (a map) after it as key=value. |
+| `info` | `info(message: str, fields: Json = none)` | Write `message` at level info, with `fields` (a map) after it as key=value. |
+| `warn` | `warn(message: str, fields: Json = none)` | Write `message` at level warn, with `fields` (a map) after it as key=value. |
+| `error` | `error(message: str, fields: Json = none)` | Write `message` at level error, with `fields` (a map) after it as key=value. |
+| `format` | `format(level: str, message: str, fields: Json = none) -> str` | The line a message is written as, without its line break. |
+<!-- reference:end -->

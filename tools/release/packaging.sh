@@ -8,8 +8,10 @@
 #
 # Writes <outdir>/homebrew/plum.rb, <outdir>/winget/manifests/e/Elixpo/
 # Plumlang/<version>/*.yaml (the layout winget-pkgs expects),
-# <outdir>/aur/PKGBUILD and .SRCINFO (the plum-bin AUR package) and
-# <outdir>/scoop/plum.json. Fails if a checksum a template needs is missing.
+# <outdir>/aur/PKGBUILD and .SRCINFO (the plum-bin AUR package),
+# <outdir>/scoop/plum.json and <outdir>/chocolatey/plum/ (plum.nuspec and
+# tools/chocolateyinstall.ps1, for choco pack). Fails if a checksum a
+# template needs is missing.
 # packaging/README.md says where each one goes.
 set -eu
 [ $# -eq 3 ] || { echo "usage: packaging.sh <version> <SHA256SUMS> <outdir>" >&2; exit 2; }
@@ -49,7 +51,10 @@ done
 fill "$root/packaging/aur/PKGBUILD.in" "$out/aur/PKGBUILD"
 fill "$root/packaging/aur/.SRCINFO.in" "$out/aur/.SRCINFO"
 fill "$root/packaging/scoop/plum.json.in" "$out/scoop/plum.json"
+fill "$root/packaging/chocolatey/plum.nuspec.in" "$out/chocolatey/plum/plum.nuspec"
+fill "$root/packaging/chocolatey/tools/chocolateyinstall.ps1.in" "$out/chocolatey/plum/tools/chocolateyinstall.ps1"
 echo "$out/homebrew/plum.rb"
 echo "$w"
 echo "$out/aur"
 echo "$out/scoop/plum.json"
+echo "$out/chocolatey/plum"

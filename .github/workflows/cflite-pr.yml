@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0
+#
+# ClusterFuzzLite on pull requests (issue #253): build the fuzz targets in
+# .clusterfuzzlite/ with AddressSanitizer and with UndefinedBehaviorSanitizer,
+# and fuzz the targets the change affects for five minutes in all, starting
+# from the corpus the daily batch run (cflite-batch.yml) keeps. A crash
+# fails the job and is uploaded as an artifact.
+#
+# The corpus, the latest builds and the coverage reports are stored as
+# Actions artifacts of the scheduled runs, ClusterFuzzLite's default:
+# keeping them in a git repository (storage-repo) needs a token that can
+# push to it, which the repository does not have. GITHUB_TOKEN is only
+# used to download those artifacts (actions: read).
+name: ClusterFuzzLite PR
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "include/**"
+      - "vendor/**"
+      - "tests/fuzz/**"
+      - "Makefile"
+      - ".clusterfuzzlite/**"
+      - ".github/workflows/cflite-pr.yml"
+
+permissions: {}
+
+concurrency:
+  group: cflite-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr:
+    name: ClusterFuzzLite / ${{ matrix.sanitizer }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read   # download the corpus and builds of earlier runs
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, undefined]
+    steps:
+      - name: Build fuzzers (${{ matrix.sanitizer }})
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: c
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          sanitizer: ${{ matrix.sanitizer }}
+      - name: Run fuzzers (${{ matrix.sanitizer }})
+        id: run
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: 300
+          mode: code-change
+          sanitizer: ${{ matrix.sanitizer }}

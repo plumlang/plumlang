@@ -8,7 +8,9 @@ body:
       value: |
         Language changes land as a change to `docs/spec.md`, with tests and
         the implementation, in one pull request. Agree on the design here
-        first. Easy to write comes first (PREAMBLE 2.3).
+        first. Easy to write comes first (PREAMBLE 2.3). If the idea fits, a
+        maintainer will ask for a written proposal in docs/proposals/
+        (docs/proposals/README.md says how).
 
   - type: textarea
     id: problem

@@ -15,5 +15,6 @@ void plum_test_lsp(void);
 void plum_test_playground(void);
 void plum_test_doc(void);
 void plum_test_methods(void);
+void plum_test_embed(void);
 
 #endif /* PLUM_TEST_SUITES_H */
