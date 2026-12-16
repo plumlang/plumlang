@@ -256,9 +256,10 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and the rules in
 Issues labelled [good first issue](https://github.com/plumlang/plumlang/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
 are a good place to begin, and [writing a standard module](docs/stdlib/writing-a-module.md)
 walks through adding to the library. Questions go to
-[Discussions](https://github.com/plumlang/plumlang/discussions), the
-[Elixpo Discord](https://discord.gg/j22vEqEy4b) for a quick answer, or **hello@elixpo.com**; see
-[SUPPORT.md](SUPPORT.md).
+[Discussions](https://github.com/plumlang/plumlang/discussions) or
+**hello@elixpo.com**; see [SUPPORT.md](SUPPORT.md).
+
+For help in real time, join the [Elixpo Discord](https://discord.gg/j22vEqEy4b).
 
 ## Licence
 
