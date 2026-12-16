@@ -154,6 +154,14 @@ last: float? = none
 
 Seconds since the epoch, or `none` before the first watering.
 
+#### TimedPot.on_water
+
+```plum
+on_water: ((float) -> none)? = none
+```
+
+Called after each watering, if set; a `|` here stays in its table cell.
+
 #### TimedPot.init
 
 ```plum
@@ -172,6 +180,14 @@ branch soil_of(pot: Pot, value: float) -> str
 
 The soil reading of a pot, through the `soil` module: see
 `ph.reading` and `garden_tools.soil.ph.NEUTRAL`.
+
+### in_range
+
+```plum
+branch in_range(value: float, low: float, high: float) -> bool
+```
+
+Is `value` within `low` to `high`?
 
 ### pots
 

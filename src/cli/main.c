@@ -87,7 +87,7 @@ static void print_help(FILE *out) {
           "    --coverage[=lcov FILE]    ...and show which lines of your code ran (LCOV to FILE)\n"
           "    --allow-ffi               ...and let foreign functions call C (docs/ffi.md)\n"
           "  plum doc [package | file]   API docs from ## comments, as HTML in doc/ (docs/doc.md)\n"
-          "    --format md|json          ...as Markdown pages, or one JSON file\n"
+          "    --format md|json|table    ...as Markdown pages, one JSON file, or Markdown tables\n"
           "    --out DIR                 ...into DIR (json: - for standard output)\n"
           "    --test                    ...or run the ```plum examples in them instead\n"
           "  plum doc --stdlib           The standard library's docs, the same ways\n"

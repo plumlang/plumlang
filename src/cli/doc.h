@@ -66,6 +66,7 @@ typedef enum PlumDocFormat {
     PLUM_DOC_HTML,
     PLUM_DOC_MARKDOWN,
     PLUM_DOC_JSON,
+    PLUM_DOC_TABLE, /* a Markdown reference table per module, as docs/stdlib has */
 } PlumDocFormat;
 
 /* The keyword a kind of item is declared with ("branch", "tree", ...),
@@ -76,7 +77,8 @@ const char *plum_doc_kind_name(PlumDocKind kind);
 /*
  * Write `set` into the directory `out` (made if it isn't there): for HTML
  * index.html and a page per module, for Markdown index.md and a page per
- * module, for JSON doc.json; `out` "-" writes JSON to standard output.
+ * module, for tables a page per module, for JSON doc.json; `out` "-"
+ * writes JSON to standard output.
  * Returns 0, or an errno code after printing which file failed.
  */
 int plum_doc_write(const PlumDocSet *set, PlumDocFormat format, const char *out);

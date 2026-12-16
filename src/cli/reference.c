@@ -186,6 +186,10 @@ static char *branch_sig(const Reader *r, const PlumBranch *b) {
         end = b->body->span.offset;
     } else if (b->arrow != NULL) {
         end = b->arrow->span.offset;
+        /* `=> (a or b) and c`: the expression's span starts inside the bracket */
+        while (end > start && (is_space(text[end - 1]) || text[end - 1] == '(')) {
+            end--;
+        }
     }
     while (start < end && text[start] != '(') {
         start++;

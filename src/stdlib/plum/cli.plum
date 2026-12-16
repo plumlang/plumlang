@@ -14,12 +14,15 @@
 
 seed io
 
-# A mistake in the arguments a program was given. `hint` suggests a fix
-# ("did you mean '--name'?") and `usage` is the usage line of the
-# command it happened in.
+## A mistake in the arguments a program was given. `hint` suggests a fix
+## ("did you mean '--name'?") and `usage` is the usage line of the
+## command it happened in.
 tree UsageError : Error {
+    ## A suggested fix, like "did you mean '--name'?", or "".
     hint: str = ""
+    ## The usage line of the command the mistake was made in.
     usage: str = ""
+    ## The program's name, as messages start with it.
     program: str = ""
 }
 
@@ -28,7 +31,8 @@ tree _Spec {
     name: str
     help: str
     short: str
-    role: str  # "flag", "option", "positional" or "rest"
+    ## "flag", "option", "positional" or "rest".
+    role: str
     default: str? = none
     required: bool = bad
     many: bool = bad
@@ -43,10 +47,12 @@ tree _Spec {
     }
 }
 
-# The arguments as parsed, read by name.
+## The arguments as parsed, read by name.
 tree Args {
-    command: str? = none  # the subcommand given, if the program has them
-    sub: Args? = none     # its arguments
+    ## The subcommand given, if the program has them.
+    command: str? = none
+    ## Its arguments.
+    sub: Args? = none
     _values: map[str, list[str]] = {:}
     _kinds: map[str, str] = {:}
     _defaults: map[str, str] = {:}
@@ -54,14 +60,14 @@ tree Args {
     _usage: str = ""
     _exits: bool = bad  # made by parse(): a bad number exits like any mistake
 
-    # Was the flag given?
+    ## Was the flag given?
     branch flag(name: str) -> bool {
         self._expect(name, "flag")
         return name in self._values
     }
 
-    # The value of an option or positional: the last one given, else its
-    # default, else none.
+    ## The value of an option or positional: the last one given, else its
+    ## default, else none.
     branch get(name: str) -> str? {
         self._expect(name, "")
         if plant given = self._values.get(name) {
@@ -70,7 +76,7 @@ tree Args {
         return self._defaults.get(name)
     }
 
-    # The value, which must be there: given, or a default.
+    ## The value, which must be there: given, or a default.
     branch str(name: str) -> str {
         if plant v = self.get(name) {
             return v
@@ -78,7 +84,7 @@ tree Args {
         throw ValueError("cli: '{name}' wasn't given and has no default; use get() for a value that may be missing")
     }
 
-    # The value as an int; text that isn't one is a mistake in the arguments.
+    ## The value as an int; text that isn't one is a mistake in the arguments.
     branch int(name: str) -> int {
         plant text = self.str(name)
         if plant n = try int(text) {
@@ -87,7 +93,7 @@ tree Args {
         throw self._bad_number(name, text, "a whole number")
     }
 
-    # The value as a float; text that isn't one is a mistake in the arguments.
+    ## The value as a float; text that isn't one is a mistake in the arguments.
     branch float(name: str) -> float {
         plant text = self.str(name)
         if plant n = try float(text) {
@@ -96,12 +102,13 @@ tree Args {
         throw self._bad_number(name, text, "a number")
     }
 
-    # Every value of a `many` option or of the rest, in order.
+    ## Every value of a `many` option or of the rest, in order.
     branch list(name: str) -> list[str] {
         self._expect(name, "")
         return self._values.get(name) ?? []
     }
 
+    ## The arguments given, by name: `Args(loud, name=["ada"])`.
     branch to_str() -> str {
         plant parts: list[str] = []
         for name, values in self._values {
@@ -139,23 +146,26 @@ tree Args {
     }
 }
 
-# A program, or one of its subcommands, and what it takes.
+## A program, or one of its subcommands, and what it takes.
 tree App {
+    ## The program's name, or the subcommand's.
     name: str
+    ## What it does, in a line, for `--help`.
     about: str = ""
+    ## What `--version` prints; with none, there is no `--version`.
     version: str = ""
     _specs: list[_Spec] = []
     _commands: list[App] = []
     _path: str = ""  # the full name in messages, "notes add" for a subcommand
 
-    # A switch that is given or not: --name, or -s with a short name.
+    ## A switch that is given or not: --name, or -s with a short name.
     branch flag(name: str, help: str = "", short: str = "") -> App {
         self._declare(_Spec(name, help, short, "flag"))
         return self
     }
 
-    # A named value: --name VALUE, --name=VALUE, -s VALUE or -sVALUE. With
-    # many, every value given is kept (list()); else the last one is.
+    ## A named value: --name VALUE, --name=VALUE, -s VALUE or -sVALUE. With
+    ## many, every value given is kept (list()); else the last one is.
     branch option(name: str, help: str = "", short: str = "", default: str? = none, required: bool = bad, many: bool = bad) -> App {
         if required and default != none {
             throw ValueError("cli: option '{name}' can't be required and have a default")
@@ -164,8 +174,8 @@ tree App {
         return self
     }
 
-    # The next argument that isn't an option. A required one can't follow
-    # an optional one.
+    ## The next argument that isn't an option. A required one can't follow
+    ## an optional one.
     branch positional(name: str, help: str = "", required: bool = good, default: str? = none) -> App {
         for s in self._specs {
             if s.role == "rest" {
@@ -182,7 +192,7 @@ tree App {
         return self
     }
 
-    # Every argument left over after the positionals (list()).
+    ## Every argument left over after the positionals (list()).
     branch rest(name: str, help: str = "") -> App {
         for s in self._specs {
             if s.role == "rest" {
@@ -193,8 +203,8 @@ tree App {
         return self
     }
 
-    # A subcommand, git style: `notes add TEXT`. Give it flags and options
-    # of its own; its arguments are args.sub, and its name args.command.
+    ## A subcommand, git style: `notes add TEXT`. Give it flags and options
+    ## of its own; its arguments are args.sub, and its name args.command.
     branch command(name: str, about: str = "") -> App {
         _check_name(name)
         for s in self._specs {
@@ -213,9 +223,9 @@ tree App {
         return sub
     }
 
-    # Parse the arguments (os.args()). --help and --version print and exit
-    # with 0; a mistake prints why and the usage on standard error and
-    # exits with 2.
+    ## Parse the arguments (os.args()). --help and --version print and exit
+    ## with 0; a mistake prints why and the usage on standard error and
+    ## exits with 2.
     branch parse(argv: list[str]) -> Args {
         try {
             plant args = self._parse(argv, good)
@@ -227,11 +237,11 @@ tree App {
         }
     }
 
-    # Parse the arguments, throwing a UsageError for a mistake. --help and
-    # --version are flags like any other: args.flag("help").
+    ## Parse the arguments, throwing a UsageError for a mistake. --help and
+    ## --version are flags like any other: args.flag("help").
     branch try_parse(argv: list[str]) -> Args => self._parse(argv, bad)
 
-    # The usage line: "Usage: greet [options] <name> [files...]".
+    ## The usage line: `Usage: greet [options] <name> [files...]`.
     branch usage() -> str {
         plant line = "Usage: {self._full()} [options]"
         for s in self._specs {
@@ -245,7 +255,7 @@ tree App {
         return line
     }
 
-    # The text --help prints.
+    ## The text --help prints.
     branch help() -> str {
         plant out = ""
         if self.about != "" {

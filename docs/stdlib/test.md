@@ -18,9 +18,11 @@ branch test_bad_number() {
 
 ## Reference
 
+<!-- reference:begin -->
 | Name | Signature | What it does |
 |---|---|---|
-| `throws` | `throws(f: () -> none) -> Error` | run `f` and return the error it throws; if it throws none, throw an `AssertError` ("expected an error, but none was thrown") |
+| `throws` | `throws(f: () -> none) -> Error` | Run `f` and return the error it throws, to check with `is`: `test.throws(() => { int("abc") }) is ParseError`. If it throws nothing, the test fails with an AssertError ("expected an error, but none was thrown"). |
+<!-- reference:end -->
 
 Check which error came back with `is` (`e is ParseError`, or your own
 error tree); its `message` is `e.message`.

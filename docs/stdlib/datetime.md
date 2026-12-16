@@ -177,3 +177,96 @@ fraction); years and months have no fixed length, so they are a
   `parse_format` can't read, with what is wrong and where; a pattern
   `format` doesn't know; a time zone that isn't there; a duration divided
   by 0.
+
+## Reference
+
+<!-- reference:begin -->
+| Name | Signature | What it does |
+|---|---|---|
+| `is_leap_year` | `is_leap_year(year: int) -> bool` | Is `year` a leap year (366 days)? |
+| `days_in_month` | `days_in_month(year: int, month: int) -> int` | How many days `month` (1 to 12) of `year` has. |
+| `Duration` | `tree Duration` | A length of time, to the microsecond; negative for one going back. |
+| `Duration.micros` | `Duration.micros() -> int` | The whole length in microseconds. |
+| `Duration.seconds` | `Duration.seconds() -> float` | The length in seconds, with a fraction. |
+| `Duration.plus` | `Duration.plus(other: Duration) -> Duration` | The two lengths added: `a + b`. |
+| `Duration.minus` | `Duration.minus(other: Duration) -> Duration` | This length less `other`: `a - b`. |
+| `Duration.negate` | `Duration.negate() -> Duration` | The same length, going the other way: `-d`. |
+| `Duration.times` | `Duration.times(k: float) -> Duration` | The length `k` times over, to the microsecond: `d * 1.5`. |
+| `Duration.divided_by` | `Duration.divided_by(k: float) -> Duration` | The length divided by `k`, to the microsecond: `d / 4.0`; a ValueError for 0. |
+| `Duration.abs` | `Duration.abs() -> Duration` | The same length, going forward. |
+| `Duration.compare` | `Duration.compare(other: Duration) -> int` | -1, 0 or 1 as this length is shorter than, as long as or longer than `other`; `<` and the rest use it. |
+| `Duration.equals` | `Duration.equals(other: Duration) -> bool` | Are the lengths the same? `==` uses it. |
+| `Duration.to_str` | `Duration.to_str() -> str` | ISO 8601: P1DT2H30M, PT0.5S, -PT1H. |
+| `duration` | `duration(days: int = 0, hours: int = 0, minutes: int = 0, seconds: float = 0.0) -> Duration` | A duration of so many days, hours, minutes and seconds, added up. |
+| `Zone` | `tree Zone` | A time zone: UTC, the local one, a fixed offset, or a zone of the system's time zone database. |
+| `Zone.name` | `Zone.name: str` | The name it was made with: "UTC", "+05:30", "Europe/Paris", or the local zone's. |
+| `Zone.offset_at` | `Zone.offset_at(t: float) -> int` | Seconds east of UTC in this zone at the instant `t` (seconds since 1970). |
+| `Zone.abbrev_at` | `Zone.abbrev_at(t: float) -> str` | The zone's abbreviation at the instant `t`, like CET or CEST. |
+| `Zone.to_str` | `Zone.to_str() -> str` | Its name. |
+| `Zone.equals` | `Zone.equals(other: Zone) -> bool` | Is it the same zone, by the same name? |
+| `UTC` | `UTC: Zone` | The UTC zone. |
+| `zone` | `zone(name: str) -> Zone` | The zone `name`: "UTC", an offset like "+05:30", a name in the system's time zone database like "Europe/Paris", or a POSIX rule like "EST5EDT,M3.2.0,M11.1.0". |
+| `local` | `local() -> Zone` | The system's local time zone. |
+| `Date` | `tree Date` | A date in the Gregorian calendar, from 0001-01-01 to 9999-12-31. |
+| `Date.year` | `Date.year: int` | The year, 1 to 9999. |
+| `Date.month` | `Date.month: int` | The month, 1 to 12. |
+| `Date.day` | `Date.day: int` | The day of the month, 1 to 31. |
+| `Date.init` | `Date(year: int, month: int, day: int)` | `Date(year, month, day)`; a ValueError for a date that doesn't exist, like `Date(2023, 2, 29)`. |
+| `Date.weekday` | `Date.weekday() -> int` | 1 for Monday to 7 for Sunday. |
+| `Date.yearday` | `Date.yearday() -> int` | The day of the year, 1 to 366. |
+| `Date.add_days` | `Date.add_days(days: int) -> Date` | The date `days` later (earlier if negative). |
+| `Date.add_months` | `Date.add_months(months: int) -> Date` | The date `months` later: the same day, or the month's last if it is shorter. |
+| `Date.add_years` | `Date.add_years(years: int) -> Date` | The date `years` later: Feb 29 becomes Feb 28 in a year that isn't a leap year. |
+| `Date.days_until` | `Date.days_until(other: Date) -> int` | How many days from this date to `other` (negative if it is earlier). |
+| `Date.at` | `Date.at(time: Time? = none, zone: Zone? = none) -> DateTime` | This date at `time` (midnight if none) in `zone` (local if none). |
+| `Date.format` | `Date.format(pattern: str) -> str` | The date written as `pattern` says (`%Y-%m-%d`, `%A %d %B`), as in docs/stdlib/datetime.md; a time or zone field is a ValueError. |
+| `Date.compare` | `Date.compare(other: Date) -> int` | -1, 0 or 1 as this date comes before, on or after `other`; `<` and the rest use it. |
+| `Date.equals` | `Date.equals(other: Date) -> bool` | Is it the same day? `==` uses it. |
+| `Date.to_str` | `Date.to_str() -> str` | ISO 8601: 2024-02-29. |
+| `Time` | `tree Time` | A time of day, to the microsecond. |
+| `Time.hour` | `Time.hour: int` | The hour, 0 to 23. |
+| `Time.minute` | `Time.minute: int` | The minute, 0 to 59. |
+| `Time.second` | `Time.second: int` | The second, 0 to 59. |
+| `Time.micro` | `Time.micro: int` | The microseconds after the second, 0 to 999999. |
+| `Time.init` | `Time(hour: int, minute: int = 0, second: int = 0, micro: int = 0)` | `Time(hour, minute, second, micro)`; a ValueError for one out of range. |
+| `Time.format` | `Time.format(pattern: str) -> str` | The time written as `pattern` says (`%H:%M`, `%I:%M %p`), as in docs/stdlib/datetime.md; a date or zone field is a ValueError. |
+| `Time.compare` | `Time.compare(other: Time) -> int` | -1, 0 or 1 as this time comes before, at or after `other`; `<` and the rest use it. |
+| `Time.equals` | `Time.equals(other: Time) -> bool` | Is it the same time of day? `==` uses it. |
+| `Time.to_str` | `Time.to_str() -> str` | ISO 8601: 13:45:00, or 13:45:00.25 with a fraction. |
+| `DateTime` | `tree DateTime` | A date and time of day in a time zone: one instant. |
+| `DateTime.year` | `DateTime.year: int` | The year, as the clocks of `zone` show it. |
+| `DateTime.month` | `DateTime.month: int` | The month, 1 to 12. |
+| `DateTime.day` | `DateTime.day: int` | The day of the month, 1 to 31. |
+| `DateTime.hour` | `DateTime.hour: int` | The hour, 0 to 23. |
+| `DateTime.minute` | `DateTime.minute: int` | The minute, 0 to 59. |
+| `DateTime.second` | `DateTime.second: int` | The second, 0 to 59. |
+| `DateTime.micro` | `DateTime.micro: int` | The microseconds after the second, 0 to 999999. |
+| `DateTime.offset` | `DateTime.offset: int` | Seconds east of UTC. |
+| `DateTime.zone` | `DateTime.zone: Zone` | The time zone it is shown in. |
+| `DateTime.init` | `DateTime(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0, micro: int = 0, zone: Zone? = none)` | The wall-clock time in `zone` (local if none). |
+| `DateTime.date` | `DateTime.date() -> Date` | The date, without the time. |
+| `DateTime.time` | `DateTime.time() -> Time` | The time of day, without the date. |
+| `DateTime.timestamp` | `DateTime.timestamp() -> float` | Seconds since 1970-01-01 00:00 UTC, as time.now() gives them. |
+| `DateTime.weekday` | `DateTime.weekday() -> int` | 1 for Monday to 7 for Sunday. |
+| `DateTime.yearday` | `DateTime.yearday() -> int` | The day of the year, 1 to 366. |
+| `DateTime.to_zone` | `DateTime.to_zone(zone: Zone) -> DateTime` | The same instant in another zone. |
+| `DateTime.to_utc` | `DateTime.to_utc() -> DateTime` | The same instant in UTC. |
+| `DateTime.to_local` | `DateTime.to_local() -> DateTime` | The same instant in local time. |
+| `DateTime.add` | `DateTime.add(d: Duration) -> DateTime` | The instant `d` later (earlier if negative): elapsed time, whatever the clocks do. |
+| `DateTime.since` | `DateTime.since(other: DateTime) -> Duration` | How long from `other` to this (negative if this is earlier). |
+| `DateTime.add_days` | `DateTime.add_days(days: int) -> DateTime` | The same time of day `days` later on the calendar, in the same zone. |
+| `DateTime.add_months` | `DateTime.add_months(months: int) -> DateTime` | The same day and time `months` later (or the month's last day). |
+| `DateTime.add_years` | `DateTime.add_years(years: int) -> DateTime` | The same day and time `years` later. |
+| `DateTime.format` | `DateTime.format(pattern: str) -> str` | The time as text, with the patterns of time.format and more. |
+| `DateTime.compare` | `DateTime.compare(other: DateTime) -> int` | -1, 0 or 1 as this instant comes before, at or after `other`, whatever the zones; `<` and the rest use it. |
+| `DateTime.equals` | `DateTime.equals(other: DateTime) -> bool` | The same instant, whatever the zones. |
+| `DateTime.to_str` | `DateTime.to_str() -> str` | ISO 8601 (RFC 3339): 2024-03-10T03:30:00-04:00, with Z for UTC. |
+| `now` | `now(zone: Zone? = none) -> DateTime` | The time now, in `zone` (local if none). |
+| `today` | `today(zone: Zone? = none) -> Date` | Today's date, in `zone` (local if none). |
+| `from_timestamp` | `from_timestamp(t: float, zone: Zone? = none) -> DateTime` | The instant `t`, in seconds since 1970-01-01 00:00 UTC, in `zone` (local if none). |
+| `parse` | `parse(text: str, zone: Zone? = none) -> DateTime` | A date and time in ISO 8601 (RFC 3339): 2024-02-29T13:45:00Z, 2024-02-29 13:45+05:30, 2024-02-29. Without an offset, it is a time in `zone` (local if none); with one, the zone is that offset (Z gives UTC). |
+| `parse_date` | `parse_date(text: str) -> Date` | A date in ISO 8601: 2024-02-29. |
+| `parse_time` | `parse_time(text: str) -> Time` | A time of day in ISO 8601: 13:45, 13:45:00, 13:45:00.250. |
+| `parse_duration` | `parse_duration(text: str) -> Duration` | A duration in ISO 8601: P1DT2H30M, PT0.5S, P2W, -PT1H. Years and months aren't taken, since their length depends on the date. |
+| `parse_format` | `parse_format(text: str, pattern: str, zone: Zone? = none) -> DateTime` | A date and time written as `pattern` says, with the patterns of format (%Z can't be read). Without %z, it is a time in `zone` (local if none). |
+<!-- reference:end -->

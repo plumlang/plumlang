@@ -73,6 +73,8 @@ input[type=search]{width:100%;padding:.4rem .6rem;font:inherit;color:inherit;bac
 <dd>A pot that knows when it was last watered.</dd>
 <dt><span class="kw">branch</span> <a href="garden_tools.html#soil_of">soil_of</a></dt>
 <dd>The soil reading of a pot, through the <code>soil</code> module: see <a href="garden_tools.soil.ph.html#reading"><code>ph.reading</code></a> and <a href="garden_tools.soil.ph.html#NEUTRAL"><code>garden_tools.soil.ph.NEUTRAL</code></a>.</dd>
+<dt><span class="kw">branch</span> <a href="garden_tools.html#in_range">in_range</a></dt>
+<dd>Is <code>value</code> within <code>low</code> to <code>high</code>?</dd>
 <dt><span class="kw">branch</span> <a href="garden_tools.html#pots">pots</a></dt>
 <dd>Pots for a list of names, each with <code>litres</code> of soil.</dd>
 <dt><span class="kw">branch</span> <a href="garden_tools.html#lonely">lonely</a></dt>
@@ -110,8 +112,10 @@ input[type=search]{width:100%;padding:.4rem .6rem;font:inherit;color:inherit;bac
 ["Pot.describe","method","garden_tools.html#Pot.describe","A line for the label, like Basil: 2.0 l, watered 0.5 l."],
 ["TimedPot","tree","garden_tools.html#TimedPot","A pot that knows when it was last watered."],
 ["TimedPot.last","field","garden_tools.html#TimedPot.last","Seconds since the epoch, or none before the first watering."],
+["TimedPot.on_water","field","garden_tools.html#TimedPot.on_water","Called after each watering, if set; a | here stays in its table cell."],
 ["TimedPot.init","method","garden_tools.html#TimedPot.init","Make one for name, with litres of soil."],
 ["soil_of","function","garden_tools.html#soil_of","The soil reading of a pot, through the soil module: see ph.reading and garden_tools.soil.ph.NEUTRAL."],
+["in_range","function","garden_tools.html#in_range","Is value within low to high?"],
 ["pots","function","garden_tools.html#pots","Pots for a list of names, each with litres of soil."],
 ["lonely","function","garden_tools.html#lonely",""],
 ["unclosed","function","garden_tools.html#unclosed","Broken: this code block is never closed."],

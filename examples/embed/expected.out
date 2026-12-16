@@ -1,0 +1,10 @@
+script loaded
+total: 33.00
+refused: total(): argument 2 ('tax'): expected float, got a list
+count: plum = 2
+count: pear = 1
+welcome: Hello, Ada!
+error: Error: greeting: the name is empty (rules.plum, line 24)
+compile error: E0402 at broken.plum:1:16
+runtime error: IndexError at failing.plum:2
+ok

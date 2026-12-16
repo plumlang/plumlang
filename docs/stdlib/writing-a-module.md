@@ -106,9 +106,13 @@ it throws, and an empty reference section:
 <!-- reference:end -->
 ```
 
-Run `make stdlib-doc` to fill the table from your signatures and doc
-lines. Add the module to `docs/stdlib/README.md`'s table. `make test`
-fails if a module has no page or its table is out of date.
+Run `make stdlib-doc` to fill the table between the markers, which
+`plum doc --stdlib --format table` writes: from your signatures and doc
+lines for a module in C, and from the `##` doc comments for one in
+Plumlang. Leave the prose above the markers to you; the table is
+rewritten every time. Add the module to `docs/stdlib/README.md`'s table.
+`make test` fails if a module has no page, a page has no markers, or
+its table is out of date.
 
 ## 5. Test it
 

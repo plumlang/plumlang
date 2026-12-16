@@ -123,6 +123,31 @@ jobs:
       - run: make CC=gcc test
       - run: ./plum version
 
+  # libplum, the embedding API (docs/embedding.md): build the library and
+  # examples/embed against it from the public header alone, and run it.
+  embed:
+    name: embed / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - if: runner.os != 'Windows'
+        run: make -j3 lib && make embed-example
+      - if: runner.os == 'Windows'
+        run: |
+          cmake -S . -B build
+          cmake --build build --config Release --target plum_embed_example
+          build\Release\plum_embed_example.exe > out.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $diff = Compare-Object (Get-Content out.txt) (Get-Content examples\embed\expected.out)
+          if ($diff) { $diff; exit 1 }
+
   # The browser build (make wasm, docs/playground.md), with Emscripten
   # from the image the Makefile pins, checked against native plum.
   wasm:
