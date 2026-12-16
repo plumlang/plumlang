@@ -6,7 +6,7 @@
     <version>@VERSION@</version>
     <title>Plumlang</title>
     <authors>Elixpo</authors>
-    <owners>plumlang</owners>
+    <owners>elixpo</owners>
     <projectUrl>https://plum.elixpo.com</projectUrl>
     <iconUrl>https://cdn.jsdelivr.net/gh/plumlang/branding@ee17223efb10956c2ee978c657a20426a24f7367/icons/plum-mark-256.png</iconUrl>
     <licenseUrl>https://github.com/plumlang/plumlang/blob/v@VERSION@/LICENSE</licenseUrl>
