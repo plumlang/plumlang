@@ -133,6 +133,7 @@ plum run --mem-stats program.plum   # report how much memory the program used
 | [API documentation](docs/doc.md) | `plum doc`: HTML, Markdown and JSON docs of a package from its doc comments, and running their examples. |
 | [Language server](docs/lsp.md) | `plum lsp`: what editors get, and how to set it up in each. |
 | [pre-commit](docs/pre-commit.md) | The `plum-fmt` and `plum-check` hooks, and a sample `.pre-commit-config.yaml`. |
+| [Stability](docs/stability.md) | What stays the same across 2.x releases, how deprecations work, and which releases get fixes. |
 | [Playground](docs/playground.md) | Plumlang in the browser: `make wasm`, the npm package [`@plumlang/plumlang`](https://www.npmjs.com/package/@plumlang/plumlang), and the JavaScript API for embedding it. |
 | [Embedding](docs/embedding.md) | libplum: running Plumlang inside a C or C++ program, calling its functions and giving it C functions to call. |
 
@@ -157,7 +158,8 @@ release: 24 new standard modules (`regex`, `datetime`, `decimal`, `sqlite`,
 and `counter`, foreign functions, Orchard 1.0, `plum explain`, `plum doc`,
 `plum test --coverage`, `plum upgrade` and `plum doctor`. JSON's `null` is now
 a value of its own; [CHANGELOG.md](CHANGELOG.md) lists that and the other
-deliberate behaviour changes.
+deliberate behaviour changes. What a release may change, and for how long
+each release gets fixes, is in the [stability policy](docs/stability.md).
 
 ## Roadmap
 
