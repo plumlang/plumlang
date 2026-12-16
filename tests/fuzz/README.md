@@ -51,6 +51,11 @@ same knobs: `FUZZ_CFLAGS` and `FUZZ_LDFLAGS` for the sanitizers,
 `LIB_FUZZING_ENGINE` for the engine (`-fsanitize=fuzzer` by default) and
 `FUZZ_LD` for the linker.
 
+[ClusterFuzzLite](https://google.github.io/clusterfuzzlite/) uses the
+same script (`.clusterfuzzlite/build.sh`) to fuzz pull requests and to
+fuzz every day in CI, keeping its corpus between runs; see
+[docs/SECURITY.md](../../docs/SECURITY.md#clusterfuzzlite).
+
 The `run` target uses `PlumRunOptions` limits that the command line does
 not offer: `max_steps`, `max_memory` and `sandbox` (no files, network,
 commands or sleeping), so a fuzzed program can neither touch the machine

@@ -59,6 +59,27 @@ built with AddressSanitizer and UndefinedBehaviorSanitizer. CI runs each
 one for a minute on every pull request and for an hour every night
 ([fuzz.yml](../.github/workflows/fuzz.yml)); `make fuzz` runs them locally.
 
+### ClusterFuzzLite
+
+[ClusterFuzzLite](https://google.github.io/clusterfuzzlite/) runs the same
+targets in this repository's own CI (issue #253), built by
+[`.clusterfuzzlite/`](../.clusterfuzzlite) through `oss-fuzz-build.sh` in
+OSS-Fuzz's build image, with AddressSanitizer and with
+UndefinedBehaviorSanitizer:
+
+- [cflite-pr.yml](../.github/workflows/cflite-pr.yml): on a pull request
+  to `main` that changes the sources, the targets it affects are fuzzed for
+  five minutes, starting from the shared corpus.
+- [cflite-batch.yml](../.github/workflows/cflite-batch.yml): every day,
+  every target is fuzzed for an hour in total, which grows the corpus.
+- [cflite-cron.yml](../.github/workflows/cflite-cron.yml): every day, the
+  corpus is pruned and a coverage report is made.
+
+The corpus, the latest builds and the coverage reports are kept as GitHub
+Actions artifacts of those runs (ClusterFuzzLite's default); a crash fails
+the run and its input is uploaded as an artifact, to reproduce with the
+target as `tests/fuzz/README.md` says.
+
 ### OSS-Fuzz
 
 The repository is ready for Google's [OSS-Fuzz](https://google.github.io/oss-fuzz/),

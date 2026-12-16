@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0
+#
+# ClusterFuzzLite upkeep (issue #253), every day after the batch run
+# (cflite-batch.yml):
+#   prune     shrinks the corpus to the inputs that add coverage, so the
+#             batch and pull request runs start from a small one;
+#   coverage  builds the targets with coverage instrumentation, runs the
+#             corpus through them and uploads the HTML report, which also
+#             tells pull request runs which targets a change affects.
+#
+# The corpus and coverage reports are kept as Actions artifacts,
+# ClusterFuzzLite's default, not in a git repository: storage-repo needs a
+# token that can push to it, which the repository does not have.
+name: ClusterFuzzLite cron
+
+on:
+  schedule:
+    - cron: "11 7 * * *"   # daily, 07:11 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cflite-cron-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    name: ClusterFuzzLite / prune
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read   # download the corpus to prune
+    steps:
+      - name: Build fuzzers
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: c
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          sanitizer: address
+      - name: Prune the corpus
+        id: run
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: 600
+          mode: prune
+          sanitizer: address
+
+  coverage:
+    name: ClusterFuzzLite / coverage
+    needs: prune
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read   # download the pruned corpus
+    steps:
+      - name: Build fuzzers (coverage)
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: c
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          sanitizer: coverage
+      - name: Coverage report
+        id: run
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: 600
+          mode: coverage
+          sanitizer: coverage

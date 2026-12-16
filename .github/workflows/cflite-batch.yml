@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0 OR LicenseRef-Plumlang-Commercial-1.0
+#
+# ClusterFuzzLite batch fuzzing (issue #253): every day, build the fuzz
+# targets in .clusterfuzzlite/ with AddressSanitizer and with
+# UndefinedBehaviorSanitizer and fuzz all of them for an hour in total,
+# growing the corpus that pull requests (cflite-pr.yml) start from. A crash
+# fails the job and is uploaded as an artifact. The builds are uploaded
+# too, so a pull request can tell a new crash from one already on main.
+#
+# The corpus and builds are kept as Actions artifacts, ClusterFuzzLite's
+# default, not in a git repository: storage-repo needs a token that can
+# push to it, which the repository does not have.
+name: ClusterFuzzLite batch
+
+on:
+  schedule:
+    - cron: "41 4 * * *"   # daily, 04:41 UTC (fuzz.yml's nightly run is 02:17)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cflite-batch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  batch:
+    name: ClusterFuzzLite batch / ${{ matrix.sanitizer }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read   # download the corpus of the last run
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, undefined]
+    steps:
+      - name: Build fuzzers (${{ matrix.sanitizer }})
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: c
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          sanitizer: ${{ matrix.sanitizer }}
+          upload-build: true
+      - name: Run fuzzers (${{ matrix.sanitizer }})
+        id: run
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: 3600
+          mode: batch
+          sanitizer: ${{ matrix.sanitizer }}
