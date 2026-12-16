@@ -23,6 +23,7 @@
   <a href="https://github.com/plumlang/plumlang/blob/main/LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-6b3fa0?style=flat-square"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=plum-lang.plum-lang"><img alt="VS Code extension" src="https://img.shields.io/badge/VS_Code-extension-007acc?style=flat-square&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xNyAyIDcgMTEgMyA4IDEgOXY2bDIgMSA0LTMgMTAgOSA0LTJWNHoiLz48L3N2Zz4="></a>
   <a href="https://github.com/plumlang/plumlang/discussions"><img alt="Discussions" src="https://img.shields.io/badge/discussions-join-24292f?style=flat-square&logo=github"></a>
+  <a href="https://discord.gg/j22vEqEy4b"><img alt="Discord" src="https://img.shields.io/badge/discord-chat-5865f2?style=flat-square&logo=discord&logoColor=white"></a>
 </p>
 
 ---
@@ -260,6 +261,8 @@ walks through adding to the library. Larger changes start with a
 [GOVERNANCE.md](docs/GOVERNANCE.md). Questions go to
 [Discussions](https://github.com/plumlang/plumlang/discussions) or
 **hello@elixpo.com**; see [SUPPORT.md](SUPPORT.md).
+
+For help in real time, join the [Elixpo Discord](https://discord.gg/j22vEqEy4b).
 
 ## Licence
 

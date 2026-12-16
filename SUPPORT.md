@@ -11,6 +11,7 @@ A quick map of where to take what:
 | Disclose a security issue | [Security policy](docs/SECURITY.md) |
 | Ask about the optional commercial licence (warranty, support, indemnity) | Email **hello@elixpo.com** |
 | Ask a general question | [Discussions](https://github.com/plumlang/plumlang/discussions) or **hello@elixpo.com** |
+| Chat in real time | The [Elixpo Discord](https://discord.gg/j22vEqEy4b); the [Code of Conduct](CODE_OF_CONDUCT.md) applies there too |
 | Read the rules | [Code of Conduct](CODE_OF_CONDUCT.md) |
 
 ## Response times

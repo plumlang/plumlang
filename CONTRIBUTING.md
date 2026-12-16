@@ -126,5 +126,6 @@ comes next. Roles and decisions are in [docs/GOVERNANCE.md](docs/GOVERNANCE.md).
 ## Questions
 
 Open a thread in [Discussions](https://github.com/plumlang/plumlang/discussions),
-or email **hello@elixpo.com**. Response times are in [SUPPORT.md](SUPPORT.md).
+ask in the [Elixpo Discord](https://discord.gg/j22vEqEy4b) for help in real time, or email
+**hello@elixpo.com**. Response times are in [SUPPORT.md](SUPPORT.md).
 We're glad you're here.
