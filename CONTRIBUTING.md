@@ -46,6 +46,13 @@ Anything else (tooling, docs, the website) goes in the
 [other idea form](https://github.com/plumlang/plumlang/issues/new?template=feature_request.yml).
 A typo or a one-line fix can go straight to a pull request.
 
+Larger changes (the language, a new standard module, a new `plum` command,
+package formats, the embedding API, anything that breaks existing code)
+need a written proposal before the implementation:
+[docs/proposals/](docs/proposals/README.md) says when and how. How the
+project is run, who decides, and how to become a maintainer is in
+[docs/GOVERNANCE.md](docs/GOVERNANCE.md).
+
 ## Build and test
 
 You need a C11 compiler (GCC, Clang or MSVC) and `make` (or CMake).
@@ -114,7 +121,7 @@ See [LICENSE](LICENSE), [NOTICE](LICENSES/NOTICE) and
 
 [docs/maintaining.md](docs/maintaining.md) is for the people who run the project:
 the repositories, releases, accounts and secrets, outside listings, and what
-comes next.
+comes next. Roles and decisions are in [docs/GOVERNANCE.md](docs/GOVERNANCE.md).
 
 ## Questions
 

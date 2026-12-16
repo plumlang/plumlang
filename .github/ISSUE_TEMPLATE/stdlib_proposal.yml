@@ -3,6 +3,13 @@ description: A new standard library module, or new functions in an existing one.
 title: "stdlib: "
 labels: ["area-stdlib", "enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        A few functions in an existing module need only this issue. A new
+        module or a new public type also needs a written proposal in
+        docs/proposals/ (docs/proposals/README.md says how).
+
   - type: dropdown
     id: module
     attributes:
