@@ -146,6 +146,11 @@ arithmetic and text, and about even on deep recursion and method calls
 ([benchmarks](bench/README.md)). Its HTTP server answers about 120,000
 requests a second on one thread, and 10,000 idle connections open in 0.16 s.
 
+How the VM gets its speed from static types, with measurements against
+CPython and Node.js, is the subject of the paper
+[*Static Types, Fast Bytecode: Compile-Time Specialisation in a
+Reference-Counted Virtual Machine*](https://arxiv.org/abs/2612.35530) (arXiv:2612.35530).
+
 ## Releases
 
 The current release, **2.6.0**, is on [Releases](https://github.com/plumlang/plumlang/releases):
